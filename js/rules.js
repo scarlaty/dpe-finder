@@ -260,4 +260,4 @@ function wideningPlan(d) {
   return steps;
 }
 
-if (typeof module !== "undefined") module.exports = { rulesNum, rentalStatus, dpeValidity, etiquetteDouble, avant2026, consoCompatible, etiqCompatible, rowMatchesForm, matchInfo, scoreDpe, confidence, countCriteria, smallSurfaceNotice, wideningPlan };
+if (typeof module !== "undefined") module.exports = { RULES_EP_SEUILS, RULES_GES_SEUILS, RULES_EP_SEUILS_ALT, RULES_GES_SEUILS_ALT, rulesAltitude, rulesNum, rentalStatus, dpeValidity, etiquetteDouble, avant2026, consoCompatible, etiqCompatible, rowMatchesForm, matchInfo, scoreDpe, confidence, countCriteria, smallSurfaceNotice, wideningPlan };

@@ -6,7 +6,8 @@ name: Données DVF par commune
 #
 # Déclenchement : contrôle MENSUEL léger (un cron mensuel garde aussi le workflow actif : GitHub désactive les workflows planifiés
 # après 60 jours sans activité du dépôt). Le contrôle compare les fichiers geo-dvf (ETag / date / taille) à la signature stockée dans
-# meta.json de la dernière archive ; la reconstruction complète n'a lieu que s'ils ont changé (ou en lancement manuel).
+# meta.json de la dernière archive ; la reconstruction complète n'a lieu que s'ils ont changé, si la version du format (meta.json, v ;
+# FORMAT_VERSION de scripts/communes/agregats.js) a changé, ou en lancement manuel.
 on:
   schedule:
     - cron: "0 4 1 * *"   # le 1er de chaque mois à 04:00 UTC
@@ -158,9 +159,11 @@ jobs:
       - name: Garde-fou (baisse du nombre de communes)
         run: |
           opts=""
-          [ "$FORCER" = "true" ] && opts="--forcer"
+          if [ "$FORCER" = "true" ]; then opts="--forcer"; fi
+          if [ -n "$DEPS" ]; then opts="$opts --partiel"; fi   # partiel + changement de version du format : refusé (garde.js)
           if [ "${{ steps.prec.outputs.existe }}" = "true" ]; then
-            tar -xzf precedent/communes.tar.gz -C precedent communes/meta.json
+            # meta.json absent de l'archive : garde.js le lit comme illisible (partiel refusé, complet accepté).
+            tar -xzf precedent/communes.tar.gz -C precedent communes/meta.json 2>/dev/null || true
             node scripts/communes/garde.js data/communes/meta.json precedent/communes/meta.json $opts
           else
             node scripts/communes/garde.js data/communes/meta.json $opts

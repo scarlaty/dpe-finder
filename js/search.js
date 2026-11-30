@@ -13,17 +13,23 @@ function consoRange(conso, tol) {
 // Faut-il filtrer côté client les lignes renvoyées par l'API ?
 const needsClientFilter = d => !d.numero && (numFr(d.conso) != null || !!d.etiq);
 
+const SRCH_MSG_LOC = "Localisation : choisissez une commune dans la liste, ou saisissez des codes postaux à 5 chiffres ou un numéro de département.";
+const SRCH_MSG_VIDE = "Renseignez au moins une localisation (commune, code postal, département ou adresse) ou un numéro de DPE.";
 function buildParams(d) {
   const p = new URLSearchParams({ size: MAX, select: SEARCH_SELECT.join(","), sort: "-date_etablissement_dpe" });
   // Champs optionnels : une recherche enregistrée (favCleanSearch) n'a que les champs non vides → undefined, jamais "".
   const has = v => v != null && v !== "";
   if (has(d.numero)) { p.set("numero_dpe_eq", String(d.numero).trim().toUpperCase()); return p; }
 
+  // Adresse + rayon (P0.4) : filtre géographique de l'API (data-fair geo_distance=lon,lat,rayon en mètres), cumulable avec loc.
+  const geo = srchGeoParam(d);
+  if (geo) p.set("geo_distance", geo);
   const loc = String(d.loc ?? "").split(/[,;\s]+/).filter(Boolean);
-  if (!loc.length) throw new Error("Indiquez un code postal ou un département.");
-  if (loc.every(x => /^\d{5}$/.test(x))) p.set("code_postal_ban_in", loc.join(","));
+  if (!loc.length && !geo) throw new Error("Indiquez une commune, un code postal, un département ou une adresse.");
+  if (!loc.length) { /* adresse + rayon seule */ }
+  else if (loc.every(x => /^\d{5}$/.test(x))) p.set("code_postal_ban_in", loc.join(","));
   else if (loc.length === 1 && /^(\d{2,3}|2[AB])$/i.test(loc[0])) p.set("code_departement_ban_eq", loc[0].toUpperCase());
-  else throw new Error("Localisation : codes postaux à 5 chiffres ou un numéro de département.");
+  else throw new Error(SRCH_MSG_LOC);
 
   const range = (field, v, tol) => {
     if (v == null) return;
@@ -52,6 +58,80 @@ function buildParams(d) {
   return p;
 }
 
+// === Localisation souple (P0.4) : commune (geo.api.gouv.fr) → codes postaux ; adresse (géocodeur IGN) + rayon → geo_distance.
+// Fonctions pures (testées dans tests/search-api.test.js). Le hash reste compatible : loc garde des codes postaux ou un
+// département ; l'adresse ajoute adr, lat, lon et rayon (ignorés tant que lat/lon ne sont pas valides).
+// (Pas de ligne de tirets ici : tests/recalcul2026.test.js extrait le haut du fichier jusqu'à la première.)
+const SRCH_RAYONS = [100, 200, 300, 500, 1000, 2000]; // rayons proposés (m)
+const SRCH_RAYON_DEF = 300;
+const SRCH_COMMUNES = "https://geo.api.gouv.fr/communes";
+const SRCH_GEO_KEYS = ["adr", "lat", "lon", "rayon"];
+// Coordonnée WGS84 (|v| ≤ max) arrondie à 6 décimales (~10 cm), ou null.
+const srchCoord = (v, max) => { const n = numFr(v); return n != null && Math.abs(n) <= max ? Math.round(n * 1e6) / 1e6 : null; };
+// Critères normalisés : avec lat et lon valides, adr (200 car.), lat, lon et rayon (hors liste → 300 m) ; sinon ces 4 champs sont retirés.
+function srchGeoClean(d) {
+  const out = { ...(d || {}) };
+  for (const k of SRCH_GEO_KEYS) delete out[k];
+  const lat = srchCoord(d && d.lat, 90), lon = srchCoord(d && d.lon, 180);
+  if (lat == null || lon == null) return out;
+  const adr = String((d && d.adr) ?? "").trim().slice(0, 200), r = Number(d && d.rayon);
+  if (adr) out.adr = adr;
+  Object.assign(out, { lat: String(lat), lon: String(lon), rayon: String(SRCH_RAYONS.includes(r) ? r : SRCH_RAYON_DEF) });
+  return out;
+}
+// Valeur du paramètre ADEME geo_distance (« lon,lat,rayon ») ou null.
+function srchGeoParam(d) {
+  const g = srchGeoClean(d);
+  return g.lat ? `${g.lon},${g.lat},${g.rayon}` : null;
+}
+// Dernier élément de la saisie de localisation (après la dernière virgule ou le dernier point-virgule) : { head, token }.
+function srchLocSplit(v) {
+  const s = String(v ?? ""), i = Math.max(s.lastIndexOf(","), s.lastIndexOf(";"));
+  return { head: i >= 0 ? s.slice(0, i + 1) : "", token: s.slice(i + 1).trim() };
+}
+// Éléments de la saisie de localisation (séparés par virgules ou points-virgules), sans vide.
+const srchLocTokens = v => String(v ?? "").split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+// Un élément contenant au moins deux lettres est un nom de commune à chercher (« 2A » reste un département).
+const srchWantsCommune = t => /\p{L}.*\p{L}/u.test(String(t ?? ""));
+const srchCommunesUrl = q => `${SRCH_COMMUNES}?nom=${encodeURIComponent(String(q).trim())}&fields=nom,code,codesPostaux,centre&boost=population&limit=8`;
+// Réponse de geo.api.gouv.fr/communes → [{ nom, code, codesPostaux }] (codes à 5 chiffres, triés, sans doublon ; communes sans code écartées).
+function srchCommunes(json) {
+  return (Array.isArray(json) ? json : []).map(c => {
+    const cps = c && Array.isArray(c.codesPostaux) ? [...new Set(c.codesPostaux.map(String).filter(x => /^\d{5}$/.test(x)))].sort() : [];
+    return c && typeof c.nom === "string" && cps.length ? { nom: c.nom, code: String(c.code || ""), codesPostaux: cps } : null;
+  }).filter(Boolean);
+}
+// Libellé d'une suggestion : « Villeurbanne (69100) », « Lyon (69001 à 69009, 9 codes postaux) ».
+function srchCommuneLabel(c) {
+  const cp = c.codesPostaux;
+  return `${c.nom} (${cp.length > 3 ? `${cp[0]} à ${cp[cp.length - 1]}, ${cp.length} codes postaux` : cp.join(", ")})`;
+}
+// Remplace le dernier élément de la saisie par les codes postaux de la commune, sans doublon avec ceux déjà saisis.
+function srchApplyCommune(v, c) {
+  const all = srchLocSplit(v).head.split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+  for (const cp of c.codesPostaux) if (!all.includes(cp)) all.push(cp);
+  return all.join(", ");
+}
+// Libellé lisible d'une recherche autour d'une adresse : « 12 rue X, Lyon · 300 m » (null sans coordonnées).
+function srchGeoLabel(d) {
+  const g = srchGeoClean(d);
+  return g.lat ? `${g.adr || "point " + g.lat + ", " + g.lon} · ${g.rayon} m` : null;
+}
+
+// Erreurs de saisie du formulaire de recherche : [{ champ (id du champ), message }], dans l'ordre de l'écran. d : valeurs brutes du formulaire
+// (l'adresse saisie compte même sans coordonnées : elle est géocodée à la validation). resolu : les noms de commune ont déjà été remplacés
+// par leurs codes postaux, la forme de la localisation est alors contrôlée comme le fait buildParams. Un numéro de DPE suffit seul.
+function srchErreurs(d, { resolu = false } = {}) {
+  d = d || {};
+  if (String(d.numero ?? "").trim()) return [];
+  const loc = String(d.loc ?? "").split(/[,;\s]+/).filter(Boolean);
+  const adr = !!String(d.adr ?? "").trim() || !!srchGeoParam(d);
+  if (!loc.length) return adr ? [] : [{ champ: "f-loc", message: SRCH_MSG_VIDE }];
+  if (!resolu) return [];
+  const ok = loc.every(x => /^\d{5}$/.test(x)) || (loc.length === 1 && /^(\d{2,3}|2[AB])$/i.test(loc[0]));
+  return ok ? [] : [{ champ: "f-loc", message: SRCH_MSG_LOC }];
+}
+
 // ---------------------------------------------------------------------------
 // Formulaire : champs, mode simple / expert, remplissage depuis une annonce
 // ---------------------------------------------------------------------------
@@ -63,14 +143,22 @@ const FIELD_LABELS = { numero:"n° de DPE", loc:"localisation", conso:"consommat
   etiq:"étiquette DPE", etiqGes:"étiquette GES", coutMin:"coût min", coutMax:"coût max", anMin:"année min", anMax:"année max" };
 const EXAMPLE = { loc:"69003", conso:"531", ges:"21", surf:"32.5", type:"appartement" }; // 1 DPE réel (Lyon 3e), vérifié sur l'API
 
-const formData = () => Object.fromEntries(new FormData(form));
+// Champs adresse + rayon normalisés (retirés sans coordonnées) : le hash d'une recherche sans adresse ne change pas.
+const formData = () => srchGeoClean(Object.fromEntries(new FormData(form)));
 
 function fillForm(values) {
+  formEffacerErreurs(form); // remplissage programmatique : erreurs de la saisie précédente périmées
   const annonce = $("#annonce").value;
   form.reset();
   $("#annonce").value = annonce;
   for (const [k, v] of Object.entries(values)) if (form.elements[k] && v != null) form.elements[k].value = v;
   syncMode();
+  srchSyncGeo();
+}
+// Bloc « autour d'une adresse » : ouvert dès qu'une adresse est saisie ou retenue.
+function srchSyncGeo() {
+  const box = $("#f-geo");
+  if (box && (form.elements.adr.value.trim() || form.elements.lat.value)) box.open = true;
 }
 
 function advancedActive() {
@@ -105,10 +193,12 @@ function fillFromAnnonce() {
   const { values, found } = parseAnnonce(text);
   const keys = found.filter(k => form.elements[k]);
   // Repartir de zéro : les critères d'une annonce précédente ne doivent pas rester appliqués.
+  formEffacerErreurs(form);
   const oldLoc = form.elements.loc.value, keepLoc = !keys.includes("loc") && oldLoc;
-  for (const k of ["conso", "ges", "surf", "loc", "type", "etiq", "etiqGes", "coutMin", "coutMax", "numero", "anMin", "anMax"])
+  for (const k of ["conso", "ges", "surf", "loc", "type", "etiq", "etiqGes", "coutMin", "coutMax", "numero", "anMin", "anMax", "adr", "lat", "lon"])
     if (form.elements[k]) form.elements[k].value = "";
   for (const k of TOL_KEYS) form.elements[k].value = form.elements[k].defaultValue;
+  if (form.elements.rayon) form.elements.rayon.value = String(SRCH_RAYON_DEF); // adresse + rayon d'une recherche précédente : retirés aussi
   if (keepLoc) form.elements.loc.value = oldLoc;
   keys.forEach(k => { form.elements[k].value = values[k]; highlight(form.elements[k]); });
   syncMode();
@@ -201,7 +291,7 @@ const widenNote = step => `Résultats trouvés en élargissant : ${step.desc}. `
 async function runSearch(d, listHash, opts = {}) {
   const token = ++S.token;
   let params;
-  try { params = buildParams(d); } catch (err) { busy(false); setStatus(err.message); return; }
+  try { params = buildParams(d); } catch (err) { busy(false); setStatus("Recherche impossible : corrigez la localisation."); formErreurs(form, [{ champ: "f-loc", message: err.message }], { resume: "f-resume", focus: false }); return; } // ++S.token ci-dessus : une requête en vol est périmée
   busy(true); setStatus("Recherche en cours…");
   try {
     const j = await fetchRows(`${API}?${params}`, d, token);
@@ -293,7 +383,8 @@ function builtYear(r) {
 const COLS = [
   { k:"conf", h:"Confiance", get:r => r._s, cell:confBadge },
   { k:"adr", h:"Adresse", get:r => r.adresse_ban || "",
-    cell:r => `${esc(r.adresse_ban)}${r.numero_dpe === S.best ? ` <span class="bdg best">Meilleure correspondance</span>` : ""}<br><span class="hint">${esc([r.type_batiment, r.numero_dpe, complOf(r)].filter(Boolean).join(" · "))}</span>` },
+    cell:r => `${esc(r.adresse_ban)}${r.numero_dpe === S.best ? ` <span class="bdg best">Meilleure correspondance</span>` : ""}<br><span class="hint">${esc([r.type_batiment, r.numero_dpe, complOf(r),
+      Number.isFinite(r._geo_distance) ? `à ${Math.round(r._geo_distance)} m` : ""].filter(Boolean).join(" · "))}</span>` },
   { k:"surf", h:"Surface", get:r => r.surface_habitable_logement, cell:r => `${r.surface_habitable_logement ?? ""} m²` },
   { k:"dpe", h:"DPE", get:r => r.etiquette_dpe || null, cell:r => `${lbl(r.etiquette_dpe)} ${lbl(r.etiquette_ges)}` },
   { k:"conso", h:"Conso", get:r => r.conso_5_usages_par_m2_ep, cell:r => `${r.conso_5_usages_par_m2_ep ?? ""}${r._avant ? `<br><span class="hint">${esc(avantNote(r))}</span>` : ""}` },
@@ -384,6 +475,12 @@ function renderMap(fit) {
       .bindTooltip(`${esc(r.adresse_ban)} · ${r.surface_habitable_logement ?? "?"} m² · ${esc(r.etiquette_dpe)} ${r.conso_5_usages_par_m2_ep}`)
       .on("click", () => Router.openBien(r.numero_dpe)).addTo(layer);
   }
+  // Recherche autour d'une adresse : cercle du rayon (affiché même sans résultat, pour voir la zone couverte).
+  const g = S.d ? srchGeoClean(S.d) : {};
+  if (g.lat) {
+    const c = L.circle([Number(g.lat), Number(g.lon)], { radius:Number(g.rayon), weight:1, color:"#1f6feb", fillOpacity:.06, interactive:false }).addTo(layer);
+    if (fit && !resultPts.length) map.fitBounds(c.getBounds(), { padding:[20,20] });
+  }
   if (fit) fitResults();
 }
 const fitResults = () => { if (resultPts.length) map.fitBounds(resultPts, { padding:[20,20], maxZoom:17 }); };
@@ -409,6 +506,7 @@ function renderAll(fit) { renderTable(); renderMap(fit); updateStatus(); }
 function resetResults() {
   Object.assign(S, { d:null, rows:[], total:0, next:null, dropped:0, filtered:false, listHash:null, note:"", sel:null, best:null });
   ++S.token; busy(false);
+  formEffacerErreurs(form);
   closeDetail(false); renderTable(); renderMap(false);
   setStatus("Renseignez au moins une localisation ou un numéro de DPE.");
 }
@@ -416,8 +514,23 @@ function resetResults() {
 // ---------------------------------------------------------------------------
 // Branchements
 // ---------------------------------------------------------------------------
-form.addEventListener("submit", e => {
+// Erreurs affichées sous les champs concernés, résumé près du bouton, focus sur le premier champ (js/formulaires.js).
+function srchMontrerErreurs(erreurs, opts) { return formErreurs(form, erreurs, { resume: "f-resume", ...opts }); }
+form.addEventListener("submit", async e => {
   e.preventDefault();
+  formEffacerErreurs(form);
+  const brut = () => Object.fromEntries(new FormData(form));
+  let errs = srchErreurs(brut());
+  if (errs.length) { srchMontrerErreurs(errs); return; }
+  try { await srchResolve(); }
+  catch (err) {
+    setStatus("Recherche impossible : corrigez la saisie."); // détail dans le résumé (role=alert) : pas de double annonce
+    if (err.champ) srchMontrerErreurs([{ champ: err.champ, message: err.message }]);
+    else formResume(form, err.message, "f-resume"); // réseau : le message du statut est hors écran depuis le bas du formulaire
+    return;
+  }
+  errs = srchErreurs(brut(), { resolu: true });
+  if (errs.length) { setStatus("Recherche impossible : corrigez la localisation."); srchMontrerErreurs(errs); return; }
   Router.navigate(Router.hashFor(formData()), true);
 });
 $("#resCsv").addEventListener("click", exportResults);
@@ -430,5 +543,117 @@ $("#example").addEventListener("click", () => {
   Router.navigate(Router.hashFor(EXAMPLE), true);
 });
 form.addEventListener("input", () => { if (document.body.dataset.mode === "simple") $("#advNote").hidden = !advancedActive(); });
+
+// ---------------------------------------------------------------------------
+// Suggestions accessibles (combobox ARIA, liste déroulante) : commune (#f-loc) et adresse (#f-adr)
+// ---------------------------------------------------------------------------
+const srchStatus = t => { const s = $("#f-sugStatus"); if (s) s.textContent = t; };
+async function srchFetchCommunes(q) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const res = await fetch(srchCommunesUrl(q), { signal:ctl.signal });
+    if (!res.ok) throw new Error(`geo.api.gouv.fr : HTTP ${res.status}`);
+    return srchCommunes(await res.json());
+  } finally { clearTimeout(timer); }
+}
+// Géocodeur IGN de la vue Estimer (estGeocode, js/estimer.js) : { adresse, insee, lat, lon }[], abandonné après 8 s.
+function srchGeocode(q, limit) {
+  if (typeof estGeocode !== "function") return Promise.reject(new Error("Géocodeur indisponible : rechargez la page."));
+  let timer;
+  const delai = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("le géocodeur IGN n'a pas répondu en 8 s")), 8000); });
+  return Promise.race([estGeocode(q, limit), delai]).finally(() => clearTimeout(timer));
+}
+// o : { input, list, query() → texte à chercher ("" : rien), fetch(q) → Promise<items>, label(item), pick(item), onInput?() }
+function srchCombo(o) {
+  let items = [], active = -1, timer = null, tk = 0;
+  const close = () => {
+    ++tk; clearTimeout(timer); // une réponse encore en vol ne rouvre pas la liste
+    o.list.hidden = true; o.list.innerHTML = ""; items = []; active = -1;
+    o.input.setAttribute("aria-expanded", "false"); o.input.removeAttribute("aria-activedescendant");
+  };
+  const show = arr => {
+    items = arr; active = -1;
+    o.list.innerHTML = arr.map((it, k) => `<li role="option" id="${o.list.id}-${k}" data-i="${k}" aria-selected="false">${esc(o.label(it))}</li>`).join("");
+    o.list.hidden = !arr.length;
+    o.input.setAttribute("aria-expanded", String(!!arr.length)); o.input.removeAttribute("aria-activedescendant");
+    srchStatus(arr.length ? `${arr.length} suggestion${arr.length > 1 ? "s" : ""} : flèches haut et bas pour choisir, Entrée pour valider.` : "Aucune suggestion.");
+  };
+  const setActive = k => {
+    const opts = [...o.list.children];
+    if (!opts.length) return;
+    active = (k + opts.length) % opts.length;
+    opts.forEach((li, j) => li.setAttribute("aria-selected", String(j === active)));
+    o.input.setAttribute("aria-activedescendant", opts[active].id);
+    opts[active].scrollIntoView({ block:"nearest" });
+  };
+  const choose = k => { const it = items[k]; if (!it) return; close(); o.pick(it); };
+  const lookup = () => {
+    clearTimeout(timer);
+    const q = o.query();
+    const t = ++tk; // toute réponse antérieure est périmée dès la frappe
+    if (!q) { close(); return; }
+    timer = setTimeout(async () => {
+      if (t !== tk) return;
+      try {
+        const arr = await o.fetch(q);
+        if (t === tk && document.activeElement === o.input) show(arr); // pas de réouverture après la perte du focus
+      } catch { if (t === tk) { close(); srchStatus("Suggestions indisponibles pour le moment."); } }
+    }, 250);
+  };
+  o.input.addEventListener("input", () => { if (o.onInput) o.onInput(); lookup(); });
+  o.input.addEventListener("keydown", e => {
+    const open = !o.list.hidden;
+    if (e.key === "ArrowDown") { e.preventDefault(); if (open) setActive(active + 1); else lookup(); }
+    else if (e.key === "ArrowUp" && open) { e.preventDefault(); setActive(active <= 0 ? -1 : active - 1); } // sans sélection : dernier élément
+    else if (e.key === "Enter" && open && active >= 0) { e.preventDefault(); choose(active); }
+    else if (e.key === "Escape" && open) { e.preventDefault(); close(); }
+  });
+  o.input.addEventListener("blur", () => setTimeout(close, 150));
+  o.list.addEventListener("mousedown", e => { // mousedown : avant la perte du focus du champ
+    const li = e.target.closest("li[data-i]");
+    if (li) { e.preventDefault(); choose(Number(li.dataset.i)); }
+  });
+}
+// Saisie non choisie dans les listes : l'adresse est géocodée (1er résultat) et le nom de commune remplacé par ses codes postaux
+// (commune la plus peuplée de ce nom), avant de construire le hash. Lève une Error lisible en cas d'échec.
+async function srchResolve() {
+  const el = form.elements, adr = el.adr.value.trim();
+  if (String(el.numero.value).trim()) return; // un numéro de DPE suffit : pas de résolution (un échec ne doit pas bloquer)
+  const toResolve = srchLocTokens(el.loc.value).some(srchWantsCommune);
+  if (!(adr && !(el.lat.value && el.lon.value)) && !toResolve) return;
+  ++S.token; busy(true); // pas de double soumission pendant la résolution ; une recherche en vol est périmée
+  try {
+    if (adr && !(el.lat.value && el.lon.value)) {
+      setStatus("Recherche de l'adresse…");
+      const [g] = await srchGeocode(adr, 1);
+      if (!g) throw Object.assign(new Error("Adresse introuvable : choisissez-la dans la liste des suggestions."), { champ: "f-adr" });
+      el.adr.value = g.adresse; el.lat.value = g.lat; el.lon.value = g.lon; // libellé retenu visible dans le champ
+    }
+    // Chaque nom de commune saisi (pas seulement le dernier) est remplacé par ses codes postaux.
+    const out = [];
+    for (const t of srchLocTokens(el.loc.value)) {
+      if (!srchWantsCommune(t)) { if (!out.includes(t)) out.push(t); continue; }
+      setStatus(`Recherche de la commune « ${t} »…`);
+      const [c] = await srchFetchCommunes(t);
+      if (!c) throw Object.assign(new Error(`Commune « ${t} » introuvable : vérifiez l'orthographe ou saisissez son code postal.`), { champ: "f-loc" });
+      for (const cp of c.codesPostaux) if (!out.includes(cp)) out.push(cp);
+    }
+    el.loc.value = out.join(", ");
+  } finally { busy(false); }
+}
+function initLocCombos() {
+  const loc = form.elements.loc, adr = form.elements.adr;
+  if ($("#f-locList")) srchCombo({ input:loc, list:$("#f-locList"),
+    query:() => { const t = srchLocSplit(loc.value).token; return srchWantsCommune(t) ? t : ""; },
+    fetch:srchFetchCommunes, label:srchCommuneLabel,
+    pick:c => { loc.value = srchApplyCommune(loc.value, c); formErreurChamp(loc, null); srchStatus(`${c.nom} : code${c.codesPostaux.length > 1 ? "s" : ""} postal${c.codesPostaux.length > 1 ? "aux" : ""} ${c.codesPostaux.join(", ")} retenu${c.codesPostaux.length > 1 ? "s" : ""}.`); } });
+  if (adr && $("#f-adrList")) srchCombo({ input:adr, list:$("#f-adrList"),
+    query:() => adr.value.trim().length >= 3 ? adr.value.trim() : "",
+    fetch:q => srchGeocode(q, 6), label:s => s.adresse,
+    onInput:() => { form.elements.lat.value = ""; form.elements.lon.value = ""; }, // texte modifié : coordonnées à redéterminer
+    pick:s => { adr.value = s.adresse; formErreurChamp(adr, null); form.elements.lat.value = s.lat; form.elements.lon.value = s.lon; srchStatus(`Adresse retenue : ${s.adresse}.`); } });
+}
+
 buildHead();
 initMode();
+initLocCombos();

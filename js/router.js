@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
 // Routeur : l'état de la vue vit dans le hash de l'URL (lien partageable, Précédent/Suivant).
 //   #/dpe?loc=69003&conso=250   recherche (formulaire rempli puis lancée)
+//   #/dpe?adr=…&lat=…&lon=…&rayon=300   recherche autour d'une adresse (seule ou avec loc ; js/search.js, srchGeoClean)
 //   #/dpe?…&elargi=<n>          recherche élargie automatiquement : critères d'origine + index d'étape de wideningPlan
 //   #/bien/<numero_dpe>[/<onglet>]  fiche d'un DPE (onglet : bien par défaut, photos, marche, risques…)
 //   #/favoris                   favoris et recherches enregistrées
@@ -10,15 +11,17 @@
 //   #/prospection?…             DPE récents d'un secteur (js/prospection.js)
 //   #/commune?insee=…           marché de la commune, valeur verte, passoires (js/commune.js, js/passoires.js)
 // ---------------------------------------------------------------------------
-// Onglets : seuls ceux marqués visible s'affichent. Les autres sont prêts pour les prochains lots.
+// Onglets : seuls ceux marqués visible s'affichent. sub : sous-titre du bandeau (le titre principal reste « DPE Finder »).
+// (L'ancien onglet « historique », invisible et sans route, a été retiré : l'historique vit dans la fiche, #/bien/<n°>/historique.)
+const APP_NAME = "DPE Finder";
 const TABS = [
-  { id:"dpe", label:"Retrouver un DPE", hash:"#/dpe", visible:true },
-  { id:"estimer", label:"Estimer", hash:"#/estimer", visible:true },
-  { id:"investir", label:"Investir", hash:"#/investir", visible:true },
-  { id:"commune", label:"Commune", hash:"#/commune", visible:true },
-  { id:"prospection", label:"Prospection", hash:"#/prospection", visible:true },
-  { id:"favoris", label:"Favoris", hash:"#/favoris", visible:true },
-  { id:"historique", label:"Historique", hash:"#/historique", visible:false },
+  { id:"dpe", label:"Retrouver un DPE", hash:"#/dpe", visible:true,
+    sub:"Retrouver le DPE d'une annonce dans la base ADEME « DPE Logements existants (depuis juillet 2021) »." },
+  { id:"estimer", label:"Estimer", hash:"#/estimer", visible:true, sub:"Estimer un bien sans DPE à partir des ventes DVF voisines." },
+  { id:"investir", label:"Investir", hash:"#/investir", visible:true, sub:"Loyer estimé et rendement locatif d'un bien." },
+  { id:"commune", label:"Commune", hash:"#/commune", visible:true, sub:"Marché immobilier d'une commune, valeur verte et passoires énergétiques." },
+  { id:"prospection", label:"Prospection", hash:"#/prospection", visible:true, sub:"DPE récents d'un secteur, sur carte et en tableau." },
+  { id:"favoris", label:"Favoris", hash:"#/favoris", visible:true, sub:"Favoris, recherches enregistrées, comparateur et sauvegarde de vos données." },
 ];
 // Vue d'un onglet autonome (Estimer, Investir, Prospection) : la fonction de route vit dans son module (js/estimer.js…).
 // Module absent ou en échec de chargement : message dans le volet plutôt qu'une page blanche.
@@ -77,7 +80,9 @@ function route(force) {
     if (m) {
       markTab(r.tab); setView(r.view || r.tab);
       const t = TABS.find(x => x.id === r.tab);
-      document.title = t && r.tab !== "dpe" ? `${t.label} — Retrouver un DPE` : "Retrouver un DPE"; // titre d'onglet et d'historique
+      document.title = t ? `${t.label} — ${APP_NAME}` : APP_NAME; // titre d'onglet et d'historique
+      const sub = document.getElementById("subtitle");
+      if (sub && t && t.sub) sub.textContent = t.sub;
       return r.run(m, force);
     }
   }
@@ -93,6 +98,7 @@ function setView(v) {
 }
 function routeFavoris() {
   renderFavoris();
+  if (typeof SavUI !== "undefined" && SavUI.goto) { SavUI.goto = false; savFocusBloc(); return; } // lien « mes données » du pied de page
   window.scrollTo(0, 0);
   $("#favTitle")?.focus({ preventScroll:true });
 }
@@ -117,7 +123,7 @@ async function routeDpe(query, force) {
   delete params.elargi;
   fillForm(params);
   const orig = formData();
-  if (!orig.loc && !orig.numero) { resetResults(); return; }
+  if (!orig.loc && !orig.numero && !orig.lat) { resetResults(); return; }
   const step = n >= 1 ? wideningPlan(orig)[n - 1] : null;
   if (!step && "elargi" in Object.fromEntries(new URLSearchParams(query))) {
     // elargi hors plage : on relance la recherche d'origine et on normalise le hash (sans elargi)
@@ -180,5 +186,22 @@ window.addEventListener("hashchange", e => {
   else Router.origin = null;
   route();
 });
+// Pied de page : date de mise à jour des agrégats par commune (data/communes/meta.json, publié avec le site). Fichier absent
+// (développement, file://) ou illisible : rien n'est affiché.
+function piedDateMaj(meta) {
+  const m = meta && typeof meta.genere === "string" ? meta.genere.match(/^(\d{4})-(\d{2})-(\d{2})/) : null;
+  if (!m) return "";
+  const p = meta.periode, an = s => typeof s === "string" && /^\d{4}/.test(s) ? s.slice(0, 4) : "";
+  const per = p && an(p.debut) && an(p.fin) ? ` (ventes ${an(p.debut)}–${an(p.fin)})` : "";
+  return ` Agrégats par commune (DVF × DPE) mis à jour le ${m[3]}/${m[2]}/${m[1]}${per}.`;
+}
+async function piedInit() {
+  const el = document.getElementById("piedMaj");
+  if (!el) return;
+  try {
+    const res = await fetch("data/communes/meta.json", { cache:"no-cache" });
+    if (res.ok) el.textContent = piedDateMaj(await res.json());
+  } catch { /* hors ligne, file:// ou fichier absent */ }
+}
 // Scripts en fin de body : DOMContentLoaded suffit (inutile d'attendre tuiles et CDN du « load »).
-document.addEventListener("DOMContentLoaded", () => { renderTabs(); route(); });
+document.addEventListener("DOMContentLoaded", () => { renderTabs(); route(); piedInit(); });

@@ -33,6 +33,95 @@ function parseLetter(t, keywords) {
   return null;
 }
 
+// ---- Prix de vente ----
+// Nombre d'un prix : milliers séparés par une espace, un point ou une apostrophe (« 1 250 000 », « 245.000 », « 1'250'000 »),
+// sinon nombre simple avec décimale éventuelle (« 245000 », « 1,25 » devant M€, « 245.5 » devant k€).
+const PARSE_PRIX_N = "\\d{1,3}(?:[ .'’]\\d{3})+(?:,\\d+)?|\\d+(?:[.,]\\d+)?";
+const PARSE_PRIX_MIN = 10000, PARSE_PRIX_MAX = 30000000; // bornes d'un prix de logement plausible (en €)
+// Annonce dont le prix n'est pas celui d'un bien libre en pleine propriété : aucun prix lu.
+const PARSE_PRIX_HORS = /\bviager\b|\bbouquet\b[^.]{0,80}\brente\b|\brente\b[^.]{0,80}\bbouquet\b|nue[- ]propri[ée]t[ée]|\busufruit\b|mise\s+[àa]\s+prix|\bench[èe]res?\b/i;
+// Offre de location : mot de location dans l'en-tête (avant le premier montant) et aucun mot de vente dans l'annonce. Ailleurs, « location
+// saisonnière autorisée » ou « actuellement en location » n'annulent pas le prix (les loyers sont écartés montant par montant).
+const PARSE_PRIX_LOUER = /(?<!\p{L})[àa]\s+louer(?!\p{L})|(?<!\p{L})location(?![- ]vente)(?!\p{L})/iu;
+const PARSE_PRIX_VENTE = /(?<!\p{L})(?:[àa]\s+vendre|vente|vendu|prix|fai|hai|honoraires|net\s+vendeur)(?!\p{L})/iu;
+// Contexte (même membre de phrase, avant le montant) d'un montant qui n'est pas le prix : loyer, charges, taxe, honoraires seuls…
+const PARSE_PRIX_AVANT_KO = /(?:loyer|charges?|taxe|fonci[èe]re|honoraires|commission|frais|d[ée]penses?|[ée]nergie|consommation|co[ûu]t|budget|d[ée]p[ôo]t|caution|garantie|revenus?|rentabilit|provision|mensualit|cr[ée]dit|apport|fourchette|\bentre\b|\bdont\b|ancien\s+prix|prix\s+initial|avant\s+baisse|[ée]conomi|au\s+m(?:\s?[²2]|[èe]tre)|\/\s*m\s?[²2]|r[ée]nov|mobilier|\bPTZ\b|\bpr[êe]ts?\b|\bvaleur\b|subvention|\baides?\b|acqu[ée]rir\s+(?:le|la|les|un|une)\s+(?:garage|parking|box|cave|place))/i;
+// Mots qui n'écartent le montant que s'ils le précèdent immédiatement (« parking : 15 000 € », mais « avec cave et parking » plus loin
+// dans la phrase reste possible) : dépendance vendue à part, travaux, baisse, estimation. Plusieurs qualificatifs possibles (« parking en
+// sus : »). Une dépendance comprise dans le prix (« appartement + parking 260 000 € », « avec garage ») n'écarte pas le montant.
+const PARSE_PRIX_JUSTE_AVANT_KO = /(?<![+&]\s*|avec\s+|et\s+)(?:parking|garage|box|cave|place|travaux(?:\s+[àa]\s+pr[ée]voir)?|baisse(?:\s+de)?|estimation|estim[ée]e?)(?:\s*(?:[:=–-]|en\s+sus|en\s+option|de|d'environ|d'|à|a|seule?|environ))*\s*$/i;
+// Juste après le montant : périodicité (loyer, charges), prix au m², montant accessoire.
+const PARSE_PRIX_APRES_KO = /^\s*(?:ht\b\s*)?(?:\/|par\b|le\b|du\b|de\s+l'|chaque\b)\s*(?:mois|m\s?[²2]|m[èe]tre|an\b|ann[ée]e|trimestre|semaine|nuit|jour)|^\s*(?:hc|cc|c\.c\.|charges?|mensuel|annuel|de\s+charges|de\s+taxe|de\s+frais|d'honoraires|de\s+travaux|en\s+sus|en\s+plus|en\s+option|suppl)/i;
+// Prix « frais d'agence inclus » (affiché au public), à préférer à un prix net vendeur cité à côté.
+const PARSE_PRIX_FAI = /\b(?:FAI|HAI|TTC\s+FAI)\b|honoraires?\s+(?:d'agence\s+)?inclus|frais\s+d'agence\s+inclus|charge\s+acqu[ée]reur\s+incluse?/i;
+const PARSE_PRIX_NET = /net\s+vendeur|hors\s+honoraires|honoraires\s+exclus|\bHH\b/i;
+
+// « 1 250 000 » -> 1250000 ; « 245.000 » -> 245000 ; « 1,25 » -> 1.25 ; « 245.5 » -> 245.5.
+function parsePrixNum(s) {
+  const t = String(s).trim();
+  const m = /^\d{1,3}((?:[ .'’]\d{3})+)(?:,(\d+))?$/.exec(t);
+  const n = m ? Number(t.replace(/,\d+$/, "").replace(/[ .'’]/g, "") + (m[2] ? "." + m[2] : "")) : Number(t.replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+
+// Prix de vente d'une annonce (texte normalisé par parseNormalize) → nombre en € (entier) ou null (voir parsePrixDetail).
+function parsePrix(t) { return parsePrixDetail(t).prix; }
+
+// Prix de vente d'une annonce → { prix, net } (entiers en €, ou null).
+// Formats : « 245 000 € », « 245000€ », « 245 000 euros », « Prix : 1 250 000 € », « 245 k€ », « 1,25 M€ », « Prix : 89000 FAI ».
+// Écartés : loyers et charges (« €/mois », « CC »), taxe foncière, prix au m², honoraires seuls, fourchettes « entre … et … »,
+// annonces en viager, nue-propriété, enchères ou location. Montant hors 10 000 – 30 000 000 € ignoré.
+// Plusieurs prix : celui « FAI / honoraires inclus » d'abord, puis celui introduit par « prix », puis le plus grand ; un prix net vendeur
+// (hors honoraires) n'est retenu comme prix qu'à défaut d'autre. net : prix net vendeur explicitement cité (plus proche des prix DVF,
+// qui excluent en général les honoraires à la charge de l'acquéreur), seulement s'il est inférieur au prix retenu. Plusieurs lots
+// (« Lot 1 : … Lot 2 : … ») : aucun prix.
+function parsePrixDetail(t) {
+  t = String(t == null ? "" : t);
+  const rien = { prix: null, net: null };
+  if (!t.trim() || PARSE_PRIX_HORS.test(t)) return rien;
+  const iMontant = t.search(/\d\s*(?:k|M)?\s*(?:€|euros?\b)/i); // en-tête : avant le premier montant, 60 caractères au plus
+  if (PARSE_PRIX_LOUER.test(t.slice(0, Math.min(60, iMontant < 0 ? 60 : iMontant))) && !PARSE_PRIX_VENTE.test(t)) return rien;
+  if ((t.match(/\blot\s*(?:n°\s*)?\d+\s*:/gi) || []).length >= 2) return rien;
+  const cands = [];
+  const add = (m, num, mult, idxNum) => {
+    let v = parsePrixNum(num);
+    if (v == null) return;
+    v *= mult;
+    if (!(v >= PARSE_PRIX_MIN && v <= PARSE_PRIX_MAX)) return;
+    const fin = m.index + m[0].length;
+    // Membre de phrase avant le montant (coupé aux fins de ligne, puces, points-virgules et points suivis d'une espace).
+    const avant = t.slice(Math.max(0, idxNum - 60), idxNum).split(/\n|[;|•·,()]|\.\s|\s[–—-]\s|!|\?|\bsoit\b/i).pop();
+    const apres = t.slice(fin, fin + 40), apresProche = apres.split(/\n|[;|•·,]|\.\s|\d/)[0];
+    // Qualificatif du montant : celui qui le suit immédiatement, sinon le plus proche avant lui (« 336 000 € FAI (320 000 € hors honoraires) »).
+    const dernier = (re, s) => { let i = -1; for (const x of s.matchAll(new RegExp(re.source, "gi"))) i = x.index; return i; };
+    const fA = PARSE_PRIX_FAI.test(apresProche), nA = PARSE_PRIX_NET.test(apresProche);
+    const lf = dernier(PARSE_PRIX_FAI, avant), ln = dernier(PARSE_PRIX_NET, avant);
+    const fai = fA || nA ? fA : lf > ln, net = fA || nA ? nA && !fA : ln > lf;
+    // Les mentions d'honoraires qui qualifient le prix (« honoraires inclus », « hors honoraires ») ne l'écartent pas.
+    const avantNeutre = avant.replace(/honoraires?\s+(?:d'agence\s+)?(?:inclus|exclus)|hors\s+honoraires|frais\s+d'agence\s+inclus|charge\s+(?:de\s+l'|des?\s+)?acqu[ée]reurs?\s+incluse?|net\s+vendeur/gi, " ");
+    if (PARSE_PRIX_AVANT_KO.test(avantNeutre) || PARSE_PRIX_JUSTE_AVANT_KO.test(avantNeutre) || PARSE_PRIX_APRES_KO.test(apres)) return;
+    const kw = /\bprix\b|\bvendu\b|[àa]\s+vendre|\bvente\b/i.test(avant);
+    if (!cands.some(c => c.idx === idxNum)) cands.push({ v: Math.round(v), idx: idxNum, fai, net: net && !fai, kw });
+  };
+  const mult = u => /^m/i.test(u) ? 1e6 : /^k/i.test(u) ? 1e3 : 1;
+  // Montant suivi d'une devise : « 245 000 € », « 245 k€ », « 1,25 M€ », « 245 000 euros », « 1,2 million d'euros ».
+  const reDev = new RegExp("(?<![\\d.,'’])(" + PARSE_PRIX_N + ")\\s*(k|M|millions?(?:\\s+d')?|mds?)?\\s*(?:€|euros?\\b|eur\\b)", "gi");
+  for (const m of t.matchAll(reDev)) {
+    if (/^mds?$/i.test(m[2] || "")) continue; // milliards : pas un logement
+    add(m, m[1], mult(m[2] || ""), m.index);
+  }
+  // « Prix : 89000 FAI », « Prix de vente 245 000 » (sans devise) : nombre introduit par « prix », sans unité de surface ni %.
+  const reKw = new RegExp("\\bprix(?:\\s+de\\s+vente)?(?:\\s+(?:FAI|HAI|net\\s+vendeur|honoraires\\s+inclus))?\\s*[:=]?\\s*(" + PARSE_PRIX_N + ")(?!\\s*(?:[kKM]\\s*€|millions?|€|euros?\\b|eur\\b|%|m\\s?[²2]|m[èe]tres?|kwh|kg|[\\d.,]))", "gi");
+  for (const m of t.matchAll(reKw)) add(m, m[1], 1, m.index + m[0].lastIndexOf(m[1]));
+  if (!cands.length) return rien;
+  // Sans mot-clé ni mention FAI (rang 2), le plus grand montant l'emporte : un montant accessoire cité avant le prix (travaux réalisés,
+  // terrain seul, dépendance) est en général plus petit que le prix du logement.
+  const rang = c => c.net ? 3 : c.fai ? 0 : c.kw ? 1 : 2;
+  cands.sort((a, b) => rang(a) - rang(b) || (rang(a) === 2 ? b.v - a.v : 0) || a.idx - b.idx);
+  const prix = cands[0].v, net = cands.find(c => c.net && c.v < prix);
+  return { prix, net: net ? net.v : null };
+}
+
 function parseAnnonce(text) {
   const values = {};
   try {
@@ -129,10 +218,15 @@ function parseAnnonce(text) {
       values.type = (iMai < 0 || (iApp >= 0 && iApp < iMai)) ? "appartement" : "maison";
     }
 
+    // Prix de vente (sert au verdict d'annonce ; reste dans le navigateur)
+    const px = parsePrixDetail(t);
+    if (px.prix != null) values.prix = String(px.prix);
+    if (px.net != null) values.prixNet = String(px.net);
+
   } catch (e) {
     // Jamais d'exception : on renvoie ce qui a été trouvé.
   }
   return { values, found: Object.keys(values) };
 }
 
-if (typeof module !== "undefined") module.exports = { parseAnnonce };
+if (typeof module !== "undefined") module.exports = { parseAnnonce, parsePrix, parsePrixDetail, parsePrixNum };

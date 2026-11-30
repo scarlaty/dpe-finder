@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { parseAnnonce } = require("../js/parse.js");
+const { parseAnnonce, parsePrixDetail } = require("../js/parse.js");
 
 const has = (text, expected) => {
   const { values, found } = parseAnnonce(text);
@@ -143,4 +143,254 @@ test("DPE en cours / vierge : pas de fausse étiquette", () => {
 
 test("outre-mer : code postal 97x", () => {
   assert.equal(parseAnnonce("Villa Saint-Denis (97400)").values.loc, "97400");
+});
+
+// ---- Prix de vente ----
+const prixDe = t => { const v = parseAnnonce(t).values.prix; return v == null ? null : Number(v); };
+
+test("prix : formats courants", () => {
+  for (const [t, p] of [
+    ["Appartement 3 pièces 245 000 €", 245000],
+    ["Maison 245000€ à saisir", 245000],
+    ["Prix : 1 250 000 €", 1250000],
+    ["Prix 1 250 000 euros", 1250000],
+    ["245.000 € - appartement lumineux", 245000],
+    ["Prix 245 k€ FAI", 245000],
+    ["Superbe T3, 245K€", 245000],
+    ["Villa d'architecte 1,25 M€", 1250000],
+    ["Propriété - 1,2 million d'euros", 1200000],
+    ["Prix : 89000 FAI", 89000],
+    ["Prix de vente 245 000", 245000],
+    ["Appartement 75 m² Lyon 69003 au prix de 320 000 €", 320000],
+    ["Bien vendu 245 000 €", 245000],
+    ["Prix : 245 000 € (honoraires inclus)", 245000],
+    ["245 000 € HAI", 245000],
+  ]) assert.equal(prixDe(t), p, t);
+});
+
+test("prix : espaces insécables et fines du copier-coller", () => {
+  assert.equal(prixDe("Prix : 1 250 000 €"), 1250000);
+  assert.equal(prixDe("245 000 €"), 245000);
+});
+
+test("prix : FAI préféré au net vendeur, net vendeur à défaut", () => {
+  assert.equal(prixDe("Prix de vente : 262 500 € honoraires inclus, dont 5 % TTC à la charge de l'acquéreur (prix hors honoraires : 250 000 €)"), 262500);
+  assert.equal(prixDe("Prix net vendeur 250 000 €, prix FAI 262 500 €"), 262500);
+  assert.equal(prixDe("Prix hors honoraires : 250 000 €"), 250000);
+  assert.equal(prixDe("Prix : 245 000€ dont honoraires 10 000 €"), 245000);
+});
+
+test("prix : le prix introduit par « prix » l'emporte sur un montant cité avant", () => {
+  assert.equal(prixDe("Baisse de 15 000 €. Prix : 230 000 €"), 230000);
+  assert.equal(prixDe("Travaux à prévoir : 30 000 €. Prix 180 000 €"), 180000);
+  assert.equal(prixDe("Rentabilité 5 %, revenus locatifs 12 000 € par an, prix 200 000 €"), 200000);
+});
+
+test("prix : dépendances, baisse et contexte ne font pas rejeter le prix", () => {
+  assert.equal(prixDe("Appartement avec cave et parking, 245 000 €"), 245000);
+  assert.equal(prixDe("Appartement 245 000 €. Parking en sus 15 000 €"), 245000);
+  assert.equal(prixDe("Baisse de prix ! 245 000 €"), 245000);
+  assert.equal(prixDe("Maison à vendre 450 000 € - 120 m² - fourchette entre 430 000 € et 470 000 €"), 450000);
+  assert.equal(prixDe("Réf 12345 - Appartement 45 m2 - 250000 € - Nantes 44000"), 250000);
+});
+
+test("prix : faux positifs écartés (loyers, charges, taxe, prix au m², honoraires seuls, énergie)", () => {
+  for (const t of [
+    "Loyer 850 €/mois charges comprises",
+    "Appartement à louer 850 € CC",
+    "Loyer : 1 250 € par mois",
+    "Taxe foncière : 1 200 €",
+    "Taxe foncière 15 000 €", // valeur aberrante mais contexte explicite
+    "Charges de copropriété : 1 800 € par an",
+    "Charges annuelles 24 000 €",
+    "Prix au m² : 3 900 €",
+    "Prix au m² 12 500 €",
+    "12 500 €/m²",
+    "Studio 22 m2, prix 3 900 €/m², charges 85 €/mois, taxe foncière 640 €",
+    "Honoraires : 12 000 € à la charge de l'acquéreur",
+    "Dépenses énergie entre 1 230 € et 1 710 € par an",
+    "Montant estimé des dépenses annuelles d'énergie : entre 11 230 € et 15 710 € par an",
+    "Dépôt de garantie 17 000 €",
+    "Appartement 5 000 €", // trop faible pour un logement
+    "Prix 245 m2",
+    "Code postal 75011, 3 pièces",
+    "Budget travaux 45 000 €",
+  ]) assert.equal(prixDe(t), null, t);
+});
+
+test("prix : viager, nue-propriété, enchères et location : aucun prix lu", () => {
+  for (const t of [
+    "Viager occupé, bouquet 50 000 €, rente 800 €/mois",
+    "Vente en nue-propriété 180 000 €",
+    "Mise à prix : 80 000 € (vente aux enchères)",
+    "Location appartement T3, 950 € hors charges, dépôt de garantie 950 €",
+  ]) assert.equal(prixDe(t), null, t);
+});
+
+test("prix : montant accessoire cité avant le prix (revue)", () => {
+  for (const t of [
+    "Rénovation complète en 2021 pour 45 000 €. Appartement 245 000 €",
+    "Travaux réalisés pour 30 000 €. Appartement 245 000 €",
+    "Mobilier inclus (valeur 12 000 €). Maison 245 000 €",
+    "Possibilité d'acquérir le garage pour 20 000 €. Appartement 245 000 €",
+    "Éligible PTZ jusqu'à 80 000 €. Maison 245 000 €",
+    "Terrain 500 m² 80 000 €. Maison 245 000 €",
+  ]) assert.equal(prixDe(t), 245000, t);
+});
+
+test("prix : devises en majuscules", () => {
+  assert.equal(prixDe("245 000 Euros"), 245000);
+  assert.equal(prixDe("PRIX 199 000 EUR"), 199000);
+  assert.equal(prixDe("1,2 Million d'euros"), 1200000);
+});
+
+test("prix : n'altère pas les autres champs (code postal, surface)", () => {
+  has("Appartement 3 pièces 64 m² - Lyon (69003) - Prix : 245 000 € FAI - DPE D", { prix: "245000", surf: "64", loc: "69003", etiq: "D", type: "appartement" });
+  assert.equal(parseAnnonce("Prix : 89000 FAI").values.loc, undefined);
+});
+
+// ---- Batteries de la revue adversariale (lot 6) ----
+test("prix : batterie de la revue (61 annonces)", () => {
+  for (const [t, p] of [
+    ["Appartement T3 65 m² - 1 250 000 €", 1250000],
+    ["Maison 5 pièces 120 m²\n250 000 € FAI dont 10 000 € d'honoraires", 250000],
+    ["Prix : 199 000 € (soit 3 500 €/m²)", 199000],
+    ["Appartement à louer, loyer 850 €/mois charges comprises", null],
+    ["Maison 90 m² 245 000 €. Taxe foncière 1 200 €", 245000],
+    ["Viager occupé, bouquet 50 000 €, rente 800 €/mois", null],
+    ["Prix 320 000 € honoraires inclus (300 000 € hors honoraires)", 320000],
+    ["320 000 € net vendeur, soit 336 000 € FAI", 336000],
+    ["Bel appartement 3 pièces 68 m². 285 000 €", 285000],
+    ["Appartement 2 pièces 45m2 189000€", 189000],
+    ["Studio 22 m² 98.000 €", 98000],
+    ["Prix : 1,25 M€", 1250000],
+    ["Prix 245 k€", 245000],
+    ["Maison 4 pièces 95 m² terrain 600 m² 349 900 € Honoraires à la charge du vendeur", 349900],
+    ["Appartement 3 pièces, 70 m², charges de copropriété 1 800 €/an, 275 000 €", 275000],
+    ["Prix de vente : 410 000 euros", 410000],
+    ["410 000 euros", 410000],
+    ["Prix en baisse ! Ancien prix 300 000 €, nouveau prix 279 000 €", 279000],
+    ["Appartement 72 m² au prix de 312 000 € dont 12 000 € d'honoraires à la charge de l'acquéreur soit 300 000 € hors honoraires", 312000],
+    ["Maison 110 m² - Prix 380 000 € - travaux à prévoir 50 000 €", 380000],
+    ["Appartement 60 m² 230 000 € + parking 15 000 € en sus", 230000],
+    ["Copropriété de 40 lots. Charges annuelles : 2 400 €. Prix : 215 000 €", 215000],
+    ["Bien soumis au statut de la copropriété. 450 000 € FAI. Montant estimé des dépenses annuelles d'énergie : entre 1 230 € et 1 700 €", 450000],
+    ["Prix 285000 FAI", 285000],
+    ["Prix: 285000", 285000],
+    ["285 000€ - Appartement 3 pièces", 285000],
+    ["Appartement vendu loué, loyer actuel 750 € HC, prix 160 000 €", 160000],
+    ["Investissement locatif : rentabilité 6 %, 120 000 €", 120000],
+    ["Maison 130 m² à vendre 520 000 € honoraires charge vendeur", 520000],
+    ["Location-vente possible, 180 000 €", 180000],
+    ["PRIX 245 000 € FAI", 245000],
+    ["Appartement 3 pièces 65 m² Lyon 3e 1 250 000€", 1250000],
+    ["Prix 245 000 € (dont honoraires 5% TTC à la charge de l'acquéreur, soit 233 333 € hors honoraires)", 245000],
+    ["Les honoraires sont de 10 000 €. Prix : 250 000 €", 250000],
+    ["Appartement 3 p 70 m² en nue-propriété 150 000 €", null],
+    ["Vente aux enchères, mise à prix 80 000 €", null],
+    ["Maison avec garage et jardin 315 000 €", 315000],
+    ["Appartement 65 m², 3e étage, 245.000€", 245000],
+    ["Appartement 65 m² 245.000,00 €", 245000],
+    ["Appartement 65 m² prix 245000 euros FAI", 245000],
+    ["DPE : D (180 kWh/m²/an). Prix : 210 000 €. Estimation des coûts annuels d'énergie : 1 100 €", 210000],
+    ["Superbe T4 de 85 m² pour 299 000 € seulement", 299000],
+    ["Budget travaux 30 000 €. Maison 100 m² 200 000 €", 200000],
+    ["Maison 100 m² 200 000 €. Prévoir 30 000 € de travaux", 200000],
+    ["Appartement 2 pièces 40 m² - 1 250 € par mois", null],
+    ["Studio 18 m², 650 € CC", null],
+    ["Prix au m² du quartier : 4 500 €. Ce T2 de 45 m² est proposé à 199 000 €", 199000],
+    ["Appartement de 70 m². Valeur estimée 280 000 €. Prix demandé 265 000 €", 265000],
+    ["Appartement 3 pièces. Prix 189 000 € (frais d'agence inclus). Taxe foncière : 900 €. Charges : 120 € / mois", 189000],
+    ["Maison - 6 pièces - 150 m² - 1 250 000 € - Réf 12345", 1250000],
+    ["Appartement 50 m², 2 pièces, 3ème étage, 75012 Paris, 520 000 €", 520000],
+    ["Maison 2 000 000 € terrain 5 000 m²", 2000000],
+    ["Appartement 50 m² 520K€", 520000],
+    ["Appartement 50 m² 520 000 EUR", 520000],
+    ["Appartement, coût du crédit 1 000 €/mois, prix 200 000 €", 200000],
+    ["Prix : 245 000 € soit 3 769 € le m²", 245000],
+    ["Appartement 65 m² vendu 245 000 €, dont 5 000 € de mobilier", 245000],
+    ["Appartement 65 m², prix 260 000 € hors frais de notaire (frais de notaire estimés 20 000 €)", 260000],
+    ["Appartement T3 - 65 m2 - Prix : 260 000 € - Frais de notaire réduits", 260000],
+    ["Appartement 65 m². Possibilité d'acquérir un parking pour 20 000 €. 260 000 €", 260000],
+    ["Appartement 65 m². 260 000 €. Possibilité d'acquérir le parking pour 20 000 € supplémentaires", 260000],
+  ]) assert.equal(prixDe(t), p, t);
+});
+
+test("prix : location citée dans une annonce de vente, lots, dépendances, meublé (revue)", () => {
+  for (const [t, p] of [
+    ["Appartement 65 m² 245 000 €. Idéal investissement, location saisonnière autorisée.", 245000],
+    ["Appartement 65 m² 245 000 €. Actuellement en location (loyer 800 €).", 245000],
+    ["Maison 100 m² 300 000 €. Garage à louer à proximité.", 300000],
+    ["Appartement 65 m² 245 000 €. Ancienne location étudiante.", 245000],
+    ["Prix hors honoraires : 300 000 €. Honoraires : 15 000 € TTC à la charge de l'acquéreur. Prix honoraires inclus : 315 000 €", 315000],
+    ["Prix : 245 000 € au lieu de 260 000 €", 245000],
+    ["Lot 1 : 150 000 €. Lot 2 : 180 000 €", null],
+    ["Appartement + parking 260 000 € (appartement seul 245 000 €)", 260000],
+    ["Revenu locatif 12 000 €/an, prix 180 000 €", 180000],
+    ["Appartement vendu meublé 210 000 €", 210000],
+    ["Appartement 3 pièces, 65 m². Prix : 245 000 € dont 3 000 € de mobilier", 245000],
+    ["Appartement 65 m² en bon état, 1er étage, 245 000 € - Copropriété de 20 lots - Charges annuelles 1 200 €", 245000],
+    ["Maison 120 m²\nPrix\n349 000 €", 349000],
+    ["Prix\n349 000 €\nHonoraires inclus", 349000],
+    ["349 000 €\n339 000 € hors honoraires", 349000],
+    ["Appartement 65 m² 245 000 € (5 000 € de baisse)", 245000],
+    ["En baisse de 20 000 € ! Appartement 65 m² 245 000 €", 245000],
+    ["Appartement 65 m² 245 000 € ; travaux de copropriété votés 15 000 €", 245000],
+    ["Appartement 65 m²  Prix  245 000 €", 245000],
+    ["Appartement 65 m² Prix 245 000 € Mensualités dès 1 100 €/mois", 245000],
+    ["Appartement 3 pièces 1 250 000 € | 19 231 €/m²", 1250000],
+    ["Appartement 65 m² 1 250 000 €. Frais de notaire 95 000 €.", 1250000],
+    ["Appartement 65 m², 4ème étage avec ascenseur, cave, 2 parkings. 245 000 €", 245000],
+    ["Appartement 65 m². Prix du parking en sus : 15 000 €. Prix : 245 000 €", 245000],
+    ["Appartement 65 m² 245000 €.", 245000],
+    ["Maison 245 000 € - 5 pièces", 245000],
+    ["Maison 5 pièces 245000", null],
+    ["Appartement à vendre 245 000 € (bouquet garni de commodités)", 245000],
+    ["Location appartement T3 meublé, 1 200 € charges comprises, dépôt de garantie 2 400 €", null],
+    ["À louer : maison 5 pièces, loyer 1 800 € par mois", null],
+  ]) assert.equal(prixDe(t), p, t);
+});
+
+test("prix : batterie de la contre-revue (prix et net vendeur)", () => {
+  for (const [t, p, net] of [
+    ["Prix : 245 000 € (honoraires 5 % TTC à la charge de l'acquéreur inclus), soit 233 333 € hors honoraires", 245000, 233333],
+    ["Maison d'exception 1 200 000 € dont mobilier 20 000 €", 1200000],
+    ["Loyer actuel 650 € — vendu loué 120 000 €", 120000],
+    ["99 000 € frais d'agence inclus", 99000],
+    ["Prix en baisse : 260 000 € → 245 000 €", 245000],
+    ["À VENDRE / À LOUER\nAppartement 3 pièces 65 m²\n245 000 €", 245000],
+    ["À LOUER / À VENDRE - Appartement 65 m² 850 € CC", null],
+    ["Appartement 65 m² 245 000 € (honoraires à la charge du vendeur)", 245000, null],
+    ["Prix : 312 000 € honoraires inclus, soit 300 000 € net vendeur + 12 000 € d'honoraires (4 % TTC)", 312000, 300000],
+    ["Appartement 2 pièces. Prix 189 000 € FAI. Prix net vendeur 180 000 €. Parking possible en sus 12 000 €.", 189000, 180000],
+    ["Appartement 65 m² 245 000 € ; place de parking en option : 15 000 €", 245000],
+    ["Location-vente possible. Maison 120 m² 300 000 €", 300000],
+    ["Investisseurs : appartement loué 700 €/mois, rentabilité 4,5 %, prix 185 000 €", 185000],
+    ["Prix : 245 000 € (au lieu de 260 000 €)", 245000],
+    ["Appartement 65 m² à 3 769 €/m² soit 245 000 €", 245000],
+    ["Appartement 65 m², 245 000 € honoraires inclus de 5 % TTC à la charge de l'acquéreur (prix hors honoraires : 233 333 €)", 245000, 233333],
+    ["Appartement 65 m² vendu meublé. Prix : 245 000 € ; mobilier valorisé 8 000 €", 245000],
+    ["Maison 4 pièces : 349 000 € avec garage. Garage seul 25 000 €", 349000],
+    ["Studio étudiant à louer meublé 550 €/mois. Possibilité de vente.", null],
+  ]) {
+    const v = parseAnnonce(t).values;
+    assert.equal(v.prix == null ? null : Number(v.prix), p, t);
+    if (net !== undefined) assert.equal(v.prixNet == null ? null : Number(v.prixNet), net, t + " (net)");
+  }
+});
+
+test("prix : coupures de membre de phrase (tiret cadratin, parenthèse, « soit »)", () => {
+  for (const t of ["Loyer actuel 650 € — vendu loué 120 000 €", "Taxe foncière 900 € — Prix 245 000 €", "Charges 150 €/mois — 245 000 €",
+    "(3 769 €/m²) 245 000 €", "à 3 769 €/m² soit 245 000 €"]) assert.ok(prixDe(t) >= 120000, t);
+  assert.equal(prixDe("Taxe foncière 900 € — Prix 245 000 €"), 245000);
+});
+
+test("prix : net vendeur lu en plus du prix FAI (comparaison aux prix DVF)", () => {
+  const v = parseAnnonce("320 000 € net vendeur, soit 336 000 € FAI").values;
+  assert.equal(v.prix, "336000"); assert.equal(v.prixNet, "320000");
+  assert.equal(parseAnnonce("Prix 320 000 € honoraires inclus (300 000 € hors honoraires)").values.prixNet, "300000");
+  assert.equal(parseAnnonce("Prix hors honoraires : 300 000 €. Prix honoraires inclus : 315 000 €").values.prixNet, "300000");
+  assert.equal(parseAnnonce("Prix : 245 000 € FAI").values.prixNet, undefined);
+  assert.equal(parseAnnonce("Prix hors honoraires : 250 000 €").values.prixNet, undefined); // seul prix connu : c'est le prix
+  assert.deepEqual(parsePrixDetail(""), { prix: null, net: null });
 });

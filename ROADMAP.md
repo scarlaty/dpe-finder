@@ -57,6 +57,8 @@ Sans ces fondations, chaque fonctionnalité ajoutée allonge une page déjà lon
 - Bouton « Essayer avec un exemple » pour la découverte.
 
 ### P0.4 Localisation souple — 🏠💼 — S
+
+> **Réalisé (lot 6)** : suggestions de communes à la saisie (geo.api.gouv.fr) et recherche « autour d'une adresse » (géocodeur IGN + `geo_distance` ADEME, rayon 100 m à 2 km). Pas d'étiquettes supprimables : le nom choisi est remplacé par ses codes postaux.
 - Autocomplétion par commune, code postal ou département (geo.api.gouv.fr), avec des étiquettes supprimables.
 - Option **adresse et rayon** (API Adresse), filtrée côté navigateur sur les coordonnées.
 
@@ -77,6 +79,8 @@ Sans ces fondations, chaque fonctionnalité ajoutée allonge une page déjà lon
 - Contraste des étiquettes D et E, cibles tactiles d'au moins 44 px, hauteur des cartes sur mobile.
 
 ### P0.8 Pédagogie et confiance — 🏠 — S
+
+> **Pied de page réalisé (lot 6)** : sources, date des données par commune, mentions DVF, « pas une expertise ». Les infobulles restent à faire.
 - Infobulles explicatives : énergie primaire et finale, GES, DVF, « prix constaté » et « prix estimé ».
 - Pied de page : sources, dates de mise à jour, « ce n'est pas une expertise », mentions DVF.
 - États de chargement par bloc (squelettes), erreurs avec un bouton « Réessayer ».
@@ -174,7 +178,7 @@ Les fichiers DVF par commune ne sont pas lisibles depuis le navigateur (pas d'en
 
 ### P3.1 Onglet Marché — 🏠💼 — L 🔧
 
-> **Réalisé (lot 5)** sous le nom d'onglet « Commune » (`#/commune`). Le taux de rotation n'est pas affiché (pas de donnée ouverte du parc de logements dans le précalcul). Données : `scripts/communes/` (format dans `FORMAT.md`), Actions `.github/workflows/`.
+> **Réalisé (lot 5)** sous le nom d'onglet « Commune » (`#/commune`). Le taux de rotation n'est pas encore affiché. **Correction (lot 6)** : le parc de logements existe bien en données ouvertes (INSEE Melodi, `DS_RP_LOGEMENT_PRINC`, compatible CORS) ; la rotation est calculable dans le navigateur sans modifier le précalcul (voir `docs/analyse-idees.md` § 5). Données : `scripts/communes/` (format dans `FORMAT.md`), Actions `.github/workflows/`.
 - Carte du prix au m² par section cadastrale (contours depuis le bundler cadastre, compatible CORS).
 - Évolution trimestrielle sur 5 ans, volume de ventes, prix par nombre de pièces, classement des rues.
 - Taux de rotation (ventes rapportées au parc de logements).
@@ -232,3 +236,24 @@ Les fichiers DVF par commune ne sont pas lisibles depuis le navigateur (pas d'en
 | 3 ✅ | P2.1, P2.3, P2.5, P1.9, P1.10 | Historique, prix plus justes, exports, favoris |
 | 4 ✅ | P2.2, P1.8, P2.4, P2.6, P3.4 | Onglets Estimer et Investir, prospection |
 | 5 ✅ | P3.1, P3.2, P3.3 + GitHub Action, P4 | Vue commune et valeur verte |
+| 6 ✅ | P0.4, P0.8 (pied de page) + revue produit | Estimation unique ajustée au DPE, verdict d'annonce, fiche technique, passoires honnêtes, export/import, formulaires |
+| 7 | DPE neufs, profil et tension de la commune (rotation), zonage A/B/C et zones tendues, urbanisme (GPU) | Couverture des logements récents, lecture du marché local |
+| 8 | Coûts de rénovation constatés (audits ADEME, précalcul), immeuble enrichi (BDNB, obligations de copropriété), Investir : financement et fiscalité | Arbitrage « rénover ou vendre », investisseurs |
+| 9 | Liste de visite, cadre de vie, PWA | Usage en visite |
+| 10 (conditionnel) | Encadrement des loyers (statut légal incertain depuis le 24/11/2026), alertes e-mail (seul cas justifiant un service serveur optionnel) | — |
+
+Les lots 7 à 10 s'appuient sur l'analyse de faisabilité `docs/analyse-idees.md` (sources interrogées et CORS testés le 30/11/2026, 17 hypothèses à vérifier, section « Faut-il un serveur ? » : rester statique, petit service optionnel seulement pour des alertes e-mail et sur demande avérée).
+
+### Lot 6 — détail
+
+Revue produit indépendante, 8 constats corrigés :
+1. **Une seule estimation** : l'onglet Marché de la fiche utilise le moteur d'Estimer (`estMoteur`), bouton « Estimer ce bien » vers `#/estimer` prérempli.
+2. **Ajustement par étiquette DPE** : ratio médiane du groupe du bien / médiane de toutes les ventes rattachées (rayon si probant, sinon agrégats commune), appliqué seulement si chaque groupe a au moins 20 ventes, si le signe est cohérent et si l'écart est significatif à 95 % ; fourchette élargie de l'incertitude du ratio ; source transmise dans le hash (`vv=r|c`). Nécessite le groupe `tous` dans les agrégats commune : **relancer le workflow « Données DVF par commune » après fusion**.
+3. **Passoires** : « écart de valeur brut (hors travaux) », écart net si l'utilisateur saisit un coût €/m².
+4. **Prix de l'annonce** lu (net vendeur et FAI distingués) et **verdict** (sous / dans / au-dessus de la fourchette).
+5. **Fiche technique** : chauffage, ECS, ventilation, isolation, déperditions ; alertes « classe fragile », « DPE issu de l'immeuble », écart de surface.
+6. P0.4 et pied de page P0.8.
+7. Identité « DPE Finder », sous-titre par vue ; onglet caché « historique » supprimé.
+8. Export / import JSON des données locales (favoris, recherches, prospections, profil).
+
+Hors revue : erreurs de formulaire visibles (champ en évidence, message sous le champ, focus, résumé) sur toutes les vues.

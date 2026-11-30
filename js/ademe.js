@@ -12,7 +12,18 @@ const ADEME_SELECT = ["numero_dpe", "adresse_ban", "identifiant_ban", "complemen
   "numero_etage_appartement", "surface_habitable_logement", "etiquette_dpe", "etiquette_ges", "conso_5_usages_par_m2_ep",
   "emission_ges_5_usages_par_m2", "date_etablissement_dpe", "type_batiment", "numero_immatriculation_copropriete"].join(",");
 
+// Champs techniques de la fiche (technique.js), lus par numéro de DPE : une seule ligne, donc hors de ADEME_SELECT (qui est
+// demandé pour jusqu'à 1 000 lignes par adresse) et hors de SEARCH_SELECT (liste de résultats).
+const ADEME_TECH_SELECT = ["numero_dpe", "methode_application_dpe", "type_installation_chauffage", "type_energie_principale_chauffage",
+  "type_generateur_chauffage_principal", "type_installation_ecs", "type_energie_principale_ecs", "type_generateur_chauffage_principal_ecs",
+  "type_ventilation", "qualite_isolation_enveloppe", "qualite_isolation_murs", "qualite_isolation_plancher_haut_comble_amenage",
+  "qualite_isolation_plancher_haut_comble_perdu", "qualite_isolation_plancher_haut_toit_terrasse", "qualite_isolation_plancher_bas",
+  "qualite_isolation_menuiseries", "deperditions_murs", "deperditions_planchers_hauts", "deperditions_planchers_bas", "deperditions_portes",
+  "deperditions_baies_vitrees", "deperditions_ponts_thermiques", "deperditions_renouvellement_air",
+  "classe_altitude", "surface_habitable_logement", "conso_5_usages_par_m2_ep", "emission_ges_5_usages_par_m2"].join(",");
+
 const ademeCache = new Map();
+const ademeTechCache = new Map();
 
 // Clé de cache + filtre exact : identifiant BAN (numéro de voie), à défaut adresse BAN.
 function ademeCle(r) {
@@ -48,6 +59,19 @@ function ademeDpeAdresse(r) {
   return p;
 }
 
-const ademeViderCache = () => ademeCache.clear();
+// Champs techniques d'un DPE (ADEME_TECH_SELECT) → objet, ou {} si le numéro est introuvable. Promesse en cache, purgée en cas d'erreur.
+function ademeTechnique(numero) {
+  if (!numero) return Promise.resolve({});
+  let p = ademeTechCache.get(numero);
+  if (!p) {
+    const q = new URLSearchParams({ numero_dpe_eq: numero, size: 1, select: ADEME_TECH_SELECT });
+    p = ademeJson(`${ADEME_LIGNES}?${q}`).then(j => (j.results || [])[0] || {});
+    ademeTechCache.set(numero, p);
+    p.catch(() => { if (ademeTechCache.get(numero) === p) ademeTechCache.delete(numero); });
+  }
+  return p;
+}
 
-if (typeof module !== "undefined") module.exports = { ademeDpeAdresse, ademeCle, ademeViderCache, ADEME_SIZE, ADEME_SELECT };
+const ademeViderCache = () => { ademeCache.clear(); ademeTechCache.clear(); };
+
+if (typeof module !== "undefined") module.exports = { ademeTechnique, ADEME_TECH_SELECT, ademeDpeAdresse, ademeCle, ademeViderCache, ADEME_SIZE, ADEME_SELECT };

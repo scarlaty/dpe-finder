@@ -175,6 +175,22 @@ const INV_MENTIONS = [
 // ---------- Réseau (cache par ressource et commune) ----------
 
 const invCache = new Map();
+// Erreurs de saisie signalées sous les champs (affichées au blur, jamais pendant la frappe) : [{ champ (id), message }].
+// r : { texte, resolue, enAttente, touche, surf, prix, frais, travaux, charges, taxe } (textes saisis). Les montants facultatifs vides sont valides.
+// Les validateurs formCommuneErreur et formMontantOk viennent de js/formulaires.js.
+function invErreurs(r) {
+  const out = [], t = v => String(v ?? "").trim();
+  const com = formCommuneErreur({ texte: r.texte, resolue: r.resolue, enAttente: r.enAttente, touche: r.touche });
+  if (com) out.push({ champ: "invCom", message: com });
+  if (!t(r.surf)) out.push({ champ: "invSurf", message: "Saisissez la surface du bien (en m²)." });
+  else { const n = formMontantOk(r.surf); if (n == null || n <= 0) out.push({ champ: "invSurf", message: "Surface illisible : saisissez un nombre de m² supérieur à 0 (ex. 45)." }); }
+  const montant = (champ, v) => { if (t(v) && formMontantOk(v) == null) out.push({ champ, message: "Montant illisible : saisissez un nombre positif en euros (ex. 245 000)." }); };
+  montant("invPrix", r.prix);
+  if (t(r.frais)) { const n = formMontantOk(r.frais); if (n == null || n > 30) out.push({ champ: "invFrais", message: `Frais de notaire : saisissez un pourcentage de 0 à 30 (${String(INV_FRAIS_DEFAUT).replace(".", ",")} % utilisé à défaut).` }); }
+  montant("invTrav", r.travaux); montant("invChg", r.charges); montant("invTaxe", r.taxe);
+  return out;
+}
+
 async function invFetchJson(url) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), INV_TIMEOUT);
   try {
@@ -442,6 +458,7 @@ function routeInvestir(query) {
         if (lib) { nom = lib; $i("invCom").value = lib; }
       }
       render();
+      if (!S.surf && !surfSignalee) { surfSignalee = true; verifie("invSurf"); } // premier calcul impossible : surface manquante
     });
   }
 
@@ -459,6 +476,15 @@ function routeInvestir(query) {
   bind("invType", v => { S.type = v === "M" ? "M" : "A"; load(); }, "change");
   bind("invPieces", v => { S.pieces = v ? Number(v) : null; load(); }, "change");
 
+  // --- erreurs inline : au blur seulement (pas de message pendant la frappe), effacées dès la correction (js/formulaires.js) ---
+  let comTouche = false, surfSignalee = false;
+  const brut = () => ({ texte: $i("invCom").value, resolue: !!S.insee, enAttente: !!nom && !S.insee, touche: comTouche, surf: $i("invSurf").value,
+    prix: $i("invPrix").value, frais: $i("invFrais").value, travaux: $i("invTrav").value, charges: $i("invChg").value, taxe: $i("invTaxe").value });
+  const verifie = id => { const e = invErreurs(brut()).find(x => x.champ === id); formErreurChamp($i(id), e ? e.message : null); };
+  ["invSurf", "invPrix", "invFrais", "invTrav", "invChg", "invTaxe"].forEach(id => $i(id).addEventListener("blur", () => verifie(id)));
+  $i("invCom").addEventListener("input", () => { comTouche = true; });
+  $i("invCom").addEventListener("blur", () => setTimeout(() => { if (actif()) verifie("invCom"); }, 200)); // après le choix éventuel d'une proposition
+
   // --- commune : autocomplétion accessible (combobox + listbox) ---
   const com = $i("invCom"), list = $i("invComList"), msg = $i("invComMsg"), arrBox = $i("invArr"), arrSel = $i("invArrSel");
   let opts = [], active = -1, timer = null;
@@ -472,7 +498,7 @@ function routeInvestir(query) {
     } else com.removeAttribute("aria-activedescendant");
   };
   async function choisir(c) {
-    closeList();
+    closeList(); formErreurChamp(com, null);
     nom = c.nom; com.value = c.nom; S.insee = c.code; arrBox.hidden = true;
     if (INV_PLM.includes(c.code)) {
       S.insee = ""; msg.textContent = "Chargement des arrondissements…";
@@ -541,6 +567,6 @@ function routeInvestir(query) {
 if (typeof module !== "undefined") {
   module.exports = {
     INV_RES, INV_FRAIS_DEFAUT, invVueActive, INV_MENTIONS, invNum, invResource, invDepartement, invParseQuery, invBuildQuery, invHash,
-    invNormLoyer, invLoyer, invFiabilite, invRendements, invRendementSurPrix, invPrixRepere, invCalcul, invAlerteLocation,
+    invNormLoyer, invLoyer, invFiabilite, invRendements, invRendementSurPrix, invPrixRepere, invCalcul, invAlerteLocation, invErreurs,
   };
 }

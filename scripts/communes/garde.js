@@ -2,8 +2,16 @@
 "use strict";
 
 // nouveau, ancien : meta.json. → { ok, message }. Pas d'ancien meta : ok. `forcer` : ok avec avertissement.
-function verifierBaisse(nouveau, ancien, { forcer = false, seuil = 0.10 } = {}) {
+// partiel : exécution limitée à quelques départements, fusionnée avec l'archive précédente ; refusée si la version du format a changé
+// (l'archive mélangerait des fichiers des deux formats ; `forcer` ne lève pas ce refus : relancer sans départements).
+// ancienAttendu : une archive précédente existe ; si son meta.json est illisible (ancien null), un partiel est refusé aussi,
+// faute de pouvoir vérifier la version des fichiers avec lesquels il serait fusionné.
+function verifierBaisse(nouveau, ancien, { forcer = false, seuil = 0.10, partiel = false, ancienAttendu = false } = {}) {
   const n = Number(nouveau && nouveau.communes) || 0;
+  if (partiel && ancienAttendu && !ancien)
+    return { ok: false, message: "exécution partielle refusée : meta.json de l'archive précédente absent ou illisible ; relancez sans départements (reconstruction complète)" };
+  if (partiel && ancien && nouveau && ancien.v !== nouveau.v)
+    return { ok: false, message: `exécution partielle refusée : format v${ancien.v ?? "?"} dans l'archive, v${nouveau.v ?? "?"} produit ; relancez sans départements (reconstruction complète)` };
   if (!ancien || !(Number(ancien.communes) > 0)) return { ok: n > 0, message: n > 0 ? "pas d'archive précédente exploitable" : "aucune commune produite" };
   const a = Number(ancien.communes);
   const baisse = (a - n) / a;
@@ -17,10 +25,10 @@ function verifierBaisse(nouveau, ancien, { forcer = false, seuil = 0.10 } = {}) 
 if (require.main === module) {
   const fs = require("node:fs");
   const args = process.argv.slice(2);
-  const forcer = args.includes("--forcer");
+  const forcer = args.includes("--forcer"), partiel = args.includes("--partiel");
   const [fn, fa] = args.filter(a => !a.startsWith("--"));
   const lire = f => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
-  const r = verifierBaisse(lire(fn), fa ? lire(fa) : null, { forcer });
+  const r = verifierBaisse(lire(fn), fa ? lire(fa) : null, { forcer, partiel, ancienAttendu: !!fa });
   console.log((r.ok ? "OK : " : "ÉCHEC : ") + r.message);
   process.exit(r.ok ? 0 : 1);
 }
