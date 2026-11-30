@@ -507,6 +507,48 @@ test("traiterDepartement : échec geo.api, INSEE ou ADEME → département en é
   assert.equal(JSON.parse(fs.readFileSync(path.join(out, "69", "69383.json"), "utf8")).valeurVerte, undefined);
 });
 
+test("fetchRetry : 3 essais par défaut, 5 pour l'INSEE", async () => {
+  const fetchOrig = globalThis.fetch;
+  let appels = 0;
+  globalThis.fetch = async () => { appels++; throw new Error("fetch failed"); };
+  try {
+    await avecReseau({ attentesMs: [0, 0, 0, 0] }, async () => {
+      await assert.rejects(B.reseau.fetchRetry("https://x/", { label: "X" }), /X : fetch failed/);
+      assert.equal(appels, 3);
+      appels = 0;
+      await assert.rejects(B.reseau.indexInsee("010567063"), /INSEE 010567063 : fetch failed/);
+      assert.equal(appels, 5);
+      appels = 0;
+      globalThis.fetch = async () => { appels++; if (appels < 4) throw new Error("fetch failed"); return { ok: true, status: 200 }; };
+      const res = await B.reseau.fetchRetry("https://x/", { essais: 5 });
+      assert.equal(res.status, 200);
+      assert.equal(appels, 4);
+      appels = 0;
+      globalThis.fetch = async () => { appels++; throw new Error("fetch failed"); };
+      await assert.rejects(B.reseau.fetchRetry("https://x/", { essais: 99 }));
+      assert.equal(appels, 5); // plafonné à attentesMs.length + 1
+    });
+  } finally { globalThis.fetch = fetchOrig; }
+});
+
+test("traiterDepartement : cache INSEE partagé entre départements (succès seulement)", async () => {
+  const out = tmp();
+  const cacheInsee = new Map();
+  let appels = 0, panne = true;
+  const indexInsee = async () => { appels++; if (panne) throw new Error("INSEE HTTP 503"); return indexFixe(); };
+  await avecReseau(stubOk({ indexInsee }), async () => {
+    await assert.rejects(B.traiterDepartement("69", optsTest(out, { cacheInsee }), [2024, 2025], "g"), /INSEE/);
+    assert.equal(cacheInsee.size, 0); // échec non mis en cache
+    panne = false; appels = 0;
+    await B.traiterDepartement("69", optsTest(out, { cacheInsee }), [2024, 2025], "g");
+    const premiers = appels;
+    assert.ok(premiers >= 1);
+    assert.equal(cacheInsee.size, premiers);
+    await B.traiterDepartement("69", optsTest(out, { cacheInsee }), [2024, 2025], "g");
+    assert.equal(appels, premiers); // séries reprises du cache
+  });
+});
+
 test("reseau.regionDe / indexInsee / lireDpe : réponses dégradées → erreur", async () => {
   const rep = j => ({ json: async () => j, text: async () => String(j) });
   await avecReseau({ fetchRetry: async () => null }, async () => {
