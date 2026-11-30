@@ -68,6 +68,10 @@ Adresse, type, surface, pièces, étiquette DPE et prix éventuel : les ventes v
 
 Loyer estimé selon le type et le nombre de pièces, **rendement brut et net** (frais de notaire, travaux, charges, taxe foncière), repère communal, rappel des **interdictions de louer** selon l'étiquette.
 
+- **Encadrement des loyers** (Paris, Lyon-Villeurbanne, Lille-Hellemmes-Lomme, Bordeaux, Montpellier, Grenoble, Est Ensemble, Plaine Commune, Pays basque) : arrêté en vigueur à la date du jour, zone trouvée à partir de l'adresse (ou choisie, ou fourchette de toutes les zones), loyer de référence, majoré et minoré en €/m² **hors charges**, **plafond mensuel** = majoré × surface, mention du complément de loyer. Option « utiliser le plafond comme loyer » pour le rendement et le cash-flow. Statut juridique daté (prolongation de deux ans adoptée le 19/11/2026) ; seul l'arrêté préfectoral fait foi. Le même bloc figure sur la fiche du bien (onglet Marché), avec l'époque déduite du DPE et un lien vers Investir prérempli.
+- **Zonage A/B/C** de la commune (repère de tension du marché).
+- **Financement et fiscalité** (bloc repliable) : mensualité, assurance emprunteur, vacance, gestion, PNO, charges non récupérables, **cash-flow** et effort d'épargne, repères HCSF (35 %, 25 ans), impôt estimé et **rendement net-net** en micro-foncier, régime réel et micro-BIC meublé (barèmes des revenus 2026, datés et sourcés). Simulation simplifiée, hors situation personnelle : pas un conseil fiscal.
+
 ### 6. Le marché d'une commune
 
 | | |
@@ -129,6 +133,8 @@ flowchart LR
 | [IGN Géoplateforme](https://geoservices.ign.fr/), [API Carto cadastre](https://apicarto.ign.fr/api/doc/cadastre), [cadastre Etalab](https://cadastre.data.gouv.fr/) | Orthophotos, géocodage, parcelles, sections | Licence Ouverte 2.0 |
 | [geo.api.gouv.fr](https://geo.api.gouv.fr/) | Communes, départements | Licence Ouverte 2.0 |
 | [Panoramax](https://panoramax.fr/) | Photos de rue | Licence Ouverte 2.0 |
+| [Zonage A/B/C](https://www.data.gouv.fr/fr/datasets/656715871172d08f8f680063/) (ministère du Logement, data.gouv) | Tension du marché de la commune | Licence Ouverte 2.0 |
+| [Loyer Conforme – encadrement des loyers](https://loyerconforme.com/open-data/encadrement-des-loyers) (producteur privé, agrégation des arrêtés préfectoraux) | Loyers de référence, zones, arrêtés | **ODbL** — attribution « Loyer Conforme, ODbL » affichée dans l'application |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Fond de plan | ODbL |
 | Esri World Imagery | Fond satellite | Conditions Esri |
 
@@ -175,7 +181,7 @@ python -m http.server 8000    # puis http://localhost:8000/#/commune?insee=69383
 
 ## Développement
 
-Aucune étape de build : `index.html` charge des scripts classiques (`js/core.js`, `cache.js`, `ademe.js`, `parse.js`, `rules.js`, `historique.js`, `travaux.js`, `energie.js`, `risques.js`, `immeuble.js`, `indices.js`, `export.js`, `favoris.js`, `router.js`, `search.js`, `parcelle.js`, `detail.js`, `market.js`, `natures.js`, `valeurverte.js`, `estimer.js`, `investir.js`, `prospection.js`, `passoires.js`, `commune.js`, dans l'ordre d'`index.html`) et les feuilles de style de `css/`.
+Aucune étape de build : `index.html` charge des scripts classiques (`js/core.js`, `cache.js`, `ademe.js`, `parse.js`, `rules.js`, `historique.js`, `travaux.js`, `energie.js`, `risques.js`, `immeuble.js`, `indices.js`, `export.js`, `favoris.js`, `router.js`, `search.js`, `parcelle.js`, `detail.js`, `market.js`, `natures.js`, `valeurverte.js`, `estimer.js`, `verdict.js`, `encadrement.js`, `investir.js`, `prospection.js`, `passoires.js`, `commune.js`, dans l'ordre d'`index.html`) et les feuilles de style de `css/`.
 
 Les fonctions métier (lecture d'annonce, règles DPE et recalcul 2026, score, rapprochement vente ↔ DPE, pondération des comparables, rendements, agrégats par commune…) sont testées :
 
@@ -192,5 +198,6 @@ Feuille de route : [ROADMAP.md](ROADMAP.md).
 - DPE établis depuis juillet 2021 pour la recherche (les plus anciens apparaissent dans l'historique).
 - Ventes DVF sur les 5 dernières années, avec environ 6 mois de décalage ; pas de DVF en Alsace-Moselle (livre foncier) ni à Mayotte.
 - Prix au m² calculé sur les ventes d'un seul logement ; le prix DVF inclut les dépendances vendues avec (option pour les déduire).
-- Loyers d'annonce, charges comprises, et non loyers signés ; encadrement des loyers non pris en compte.
+- Loyers d'annonce, charges comprises, et non loyers signés. Encadrement des loyers : valeurs hors charges issues d'un agrégateur privé (Loyer Conforme), indicatives ; un territoire dont l'arrêté est échu affiche les dernières valeurs connues avec un avertissement.
+- Fiscalité simplifiée : taux marginal saisi, première année, sans LMNP au réel ni plafond de déficit majoré pour rénovation énergétique.
 - Le champ « étage » de l'ADEME est souvent mal renseigné ; la couverture Panoramax est inégale hors des villes.

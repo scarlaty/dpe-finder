@@ -1,0 +1,10 @@
+code_insee,nom,type,commune_parente,departement,departement_nom,epci,epci_nom,territoire,territoire_nom,date_entree_vigueur,perimetre,zones
+33063,Bordeaux,commune,,33,Gironde,243300316,Bordeaux Métropole,bordeaux,Bordeaux,2022-07-15,commune entière,1|2|3|4
+38185,Grenoble,commune,,38,Isère,200040715,Grenoble-Alpes-Métropole,grenoble,Grenoble-Alpes Métropole,2025-01-20,partie de la commune,1|2
+59298,Hellemmes-Lille,commune-associee,59350,59,Nord,200093201,Métropole Européenne de Lille,lille,"Lille, Hellemmes & Lomme",2020-03-01,commune entière,3|4
+59350,Lille,commune,,59,Nord,200093201,Métropole Européenne de Lille,lille,"Lille, Hellemmes & Lomme",2020-03-01,commune entière,1|2|3|4|5
+59355,Lomme,commune-associee,59350,59,Nord,200093201,Métropole Européenne de Lille,lille,"Lille, Hellemmes & Lomme",2020-03-01,commune entière,3|4|5
+69383,Lyon 3e Arrondissement,arrondissement-municipal,69123,69,Rhône,200046977,Métropole de Lyon,lyon,Lyon & Villeurbanne,2021-11-01,commune entière,1|2|3|4|5
+75106,Paris 6e Arrondissement,arrondissement-municipal,75056,75,Paris,200054781,Métropole du Grand Paris,paris,Paris,2019-07-01,commune entière,1|2
+93059,Pierrefitte-sur-Seine,ancienne-commune,93066,93,Seine-Saint-Denis,200054781,Métropole du Grand Paris,plaine-commune,Plaine Commune,2021-06-01,commune entière,317
+93066,Saint-Denis,commune,,93,Seine-Saint-Denis,200054781,Métropole du Grand Paris,plaine-commune,Plaine Commune,2021-06-01,commune entière,311|312

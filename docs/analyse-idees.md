@@ -157,7 +157,7 @@ Aucune nouvelle source : on réutilise les signaux déjà chargés par la fiche.
 - **Fiscalité simplifiée** (TMI et prélèvements sociaux saisis par l'utilisateur ; aucun calcul de foyer) :
   - **Micro-foncier** : abattement 30 % si les loyers bruts annuels sont ≤ 15 000 €.
   - **Réel foncier** : loyers − charges − intérêts − assurance − taxe foncière − travaux. Déficit imputable sur le revenu global plafonné à 10 700 €/an, hors intérêts ; le plafond majoré pour rénovation énergétique a existé jusqu'à fin 2025 (à revérifier).
-  - **LMNP micro-BIC** (location meublée longue durée) : abattement 50 %. Plafond de **77 700 € selon service-public**, 83 600 € selon des sites commerciaux pour 2026 : **conflit non résolu (H5)**. Meublé de tourisme non classé : 30 % / 15 000 €.
+  - **LMNP micro-BIC** (location meublée longue durée) : abattement 50 %. Plafond de **77 700 € pour les revenus 2025 et 83 600 € pour les revenus 2026** (service-public F32744 ; H5 tranchée le 01/12/2026, retenu : 83 600 € dans `INV_FISCAL`, revenus 2026). Meublé de tourisme non classé : 30 % / 15 000 €.
   - **LMNP réel** : non simulé (amortissements, réintégration dans la plus-value depuis 2025). Renvoi vers un expert-comptable.
 - Sortie : tableau sur 3 régimes (impôt annuel estimé, rendement net-net, cash-flow), avec la mention « simulation simplifiée, hors situation personnelle, pas un conseil fiscal ».
 
@@ -262,7 +262,9 @@ Faibles (agrégats INSEE). Maintenance : le préfixe `2026-` du millésime géog
 
 ## 6. Encadrement des loyers, zone tendue, zonage A/B/C
 
-### Constat juridique bloquant (vérifié le 30/11/2026)
+> **Mise à jour du 01/12/2026 (lot 7)** : H2 tranchée, le Parlement a définitivement adopté le 19/11/2026 la prolongation de deux ans (jusqu'en novembre 2028), à périmètre constant ; promulgation non confirmée au 01/12/2026. L'encadrement (6b), le zonage A/B/C (6a, sans la zone tendue) et le financement (idée 3) ont été livrés au lot 7, avec les données Loyer Conforme (ODbL).
+
+### Constat juridique (vérifié le 30/11/2026, dépassé : voir la mise à jour ci-dessus)
 - L'**expérimentation de l'article 140 de la loi ELAN a pris fin le 23 ou 24 novembre 2026**. Les arrêtés en vigueur listés par le jeu Naistor se terminent tous le 23 ou 24/11/2026 :
   - Paris, Plaine Commune, Est Ensemble, Bordeaux, Grenoble, Lille : 24/11 ;
   - Lyon-Villeurbanne et Montpellier : 23/11 ;
@@ -478,17 +480,19 @@ Faibles (agrégats INSEE). Maintenance : le préfixe `2026-` du millésime géog
 | 7 | 3 Investir (financement, fiscalité) | ★★★ (cible pros) | M | Attendu par les investisseurs ; maintenance fiscale annuelle |
 | 8 | 2 Liste de visite | ★★ | S/M | Excellent rapport si 4 et 7 sont faits avant |
 | 9 | 9 Cadre de vie (v1 réduite) | ★★ | M | Sources hétérogènes, bruit non national |
-| 10 | 6b Encadrement des loyers | ★★★ / ★ | M | **Bloqué par l'incertitude juridique** (fin de l'expérimentation le 23–24/11/2026) |
+| 10 | 6b Encadrement des loyers | ★★★ / ★ | M | ✅ Livré au lot 7 (H2 tranchée : prolongation adoptée le 19/11/2026) |
 | 11 | 10 PWA | ★ | S | Intéressante seulement avec 2 |
 
 ## 13. Découpage en lots
 
+> Mise à jour du 01/12/2026 : le lot 7 livré est « Investir : encadrement des loyers, financement et fiscalité, zonage A/B/C » (retour utilisateur) ; le contenu prévu ci-dessous pour les lots 7 et 8 est décalé (voir ROADMAP.md, lots 8 à 11).
+
 | Lot | Contenu | Durée | Résultat visible |
 |---|---|---|---|
-| **Lot 7 — Données directes, risque faible** | 8 (DPE neufs) · 5 (profil commune, rotation, part de passoires à la commune) · 6a (ABC + zone tendue, petit job) · 7 (GPU) · correction ROADMAP P3.1 et du texte `commune.js` | ≈ 8–10 j | Recherche plus complète, commune « tension », urbanisme |
+| **Lot 7 (prévu) — Données directes, risque faible** | 8 (DPE neufs) · 5 (profil commune, rotation, part de passoires à la commune) · 6a (ABC + zone tendue, petit job) · 7 (GPU) · correction ROADMAP P3.1 et du texte `commune.js` | ≈ 8–10 j | Recherche plus complète, commune « tension », urbanisme |
 | **Lot 8 — Aider à décider** | 1 (coûts de rénovation, pipeline + repère « rénover ou vendre » + Mes Aides Réno) · 4 (BDNB + obligations copro) · 3 (financement, fiscalité) | ≈ 12–16 j | Coût de sortie de passoire chiffré, copropriété, cash-flow |
 | **Lot 9 — Visite et terrain** | 2 (liste de visite) · 9 v1 (écoles, transports OSM, PEB) · 10 (PWA) | ≈ 8–10 j | Préparer et faire une visite, hors ligne |
-| **Lot 10 — Conditionnel** | 6b (encadrement, dès que H2 est tranchée) · 9 v2 (BPE géolocalisée) · service d'alertes (si le déclencheur du § 11.4 est atteint) | — | — |
+| **Lot 10 — Conditionnel** | 9 v2 (BPE géolocalisée) · service d'alertes (si le déclencheur du § 11.4 est atteint) | — | — |
 
 Chaque lot passe par une revue de code indépendante (revue adversariale pour le pipeline de l'idée 1 : données, invariants, valeurs aberrantes, durée).
 
@@ -497,13 +501,13 @@ Chaque lot passe par une revue de code indépendante (revue adversariale pour le
 ## 14. Hypothèses non vérifiées (à lever avant ou pendant le développement)
 
 - **H1** — Règles du contenu des scénarios d'audit réglementaire (cible de la première étape, finale B ou C par dérogation) : à relire dans l'arrêté du 4 mai 2022 modifié et dans la documentation ADEME du jeu.
-- **H2** — Sort de l'encadrement des loyers après le 23–24/11/2026 : prolongation de 2 ans votée au Sénat le 21/10/2026, mais adoption définitive et publication au Journal officiel non trouvées. Le statut de chaque territoire après cette date est inconnu.
+- ~~**H2**~~ — **Tranchée (01/12/2026)** : le Parlement a définitivement adopté le 19/11/2026 la prolongation de deux ans de l'expérimentation (jusqu'en novembre 2028), à périmètre constant (Assemblée nationale, texte voté conforme au Sénat ; [LCP](https://lcp.fr/actualites/encadrement-des-loyers-l-assemblee-prolonge-l-experimentation-du-dispositif-au-terme-d)). Promulgation au Journal officiel non confirmée au 01/12/2026. Les arrêtés de Bordeaux, Grenoble et du Pays basque se sont terminés le 24/11/2026 sans successeur publié par la source : l'application l'affiche (« dernier arrêté échu, nouvel arrêté non publié par la source »). Statut daté dans `ENC_STATUT` (`js/encadrement.js`). Encadrement livré au lot 7.
 - **H3** — BDNB :
   - portée du quota anonyme de 10 000 appels par mois (par IP ou global) et existence d'une clé gratuite ;
   - licence exacte de la BDNB « open » ;
   - le champ `l_denomination_proprietaire` mêle syndics et personnes morales : faut-il seulement l'exclure (oui, recommandé).
 - **H4** — Seuils 50 / 51 lots et nature des lots comptés pour le PPPT et le DPE collectif (art. 14-2 de la loi du 10 juillet 1965, loi Climat et Résilience) ; dispense des immeubles de moins de 15 ans.
-- **H5** — Plafond micro-BIC 2026 (77 700 € ou 83 600 €) ; plafond du déficit foncier majoré ; taux des prélèvements sociaux applicables aux revenus fonciers et BIC en 2026 ; effets du PLF 2027.
+- ~~**H5**~~ — **Tranchée (01/12/2026)** : les deux montants sont justes, pour deux années différentes. Service-public ([F32744](https://www.service-public.gouv.fr/particuliers/vosdroits/F32744), vérifié le 15/04/2026) : location meublée de longue durée, abattement de 50 %, plafond de **77 700 € pour les revenus 2025** et de **83 600 € pour les revenus 2026** (déclarés en 2027). Micro-foncier 15 000 € / 30 %, déficit foncier 10 700 €, plafond majoré de 21 400 € pour les travaux faisant passer un logement de E, F ou G à A–D jusqu'au 31/12/2027 ([F1991](https://www.service-public.gouv.fr/particuliers/vosdroits/F1991)). Prélèvements sociaux : **17,2 %** sur les revenus fonciers, **18,6 %** sur la location meublée (CSG portée à 10,6 % par la LFSS 2026 ; [impots.gouv.fr](https://www.impots.gouv.fr/particulier/questions/je-donne-un-bien-en-location-dois-je-payer-des-prelevements-sociaux)). Effets du PLF 2027 : non connus à ce jour ; la table `INV_FISCAL` est datée et un test rappelle de la revoir 18 mois après le millésime.
 - **H6** — Accès aux observations Webstat (Banque de France) : série trouvée, mais `records` est vide. Le format de requête n'a pas été trouvé.
 - **H7** — Normes HCSF (35 % de taux d'effort, 25 ans) toujours en vigueur sans modification.
 - **H8** — Seuils des diagnostics de vente (amiante avant juillet 1997, plomb avant 1949, électricité et gaz de plus de 15 ans) : à reconfirmer sur service-public.

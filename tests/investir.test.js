@@ -23,7 +23,10 @@ test("invDepartement : métropole, outre-mer, Corse", () => {
 
 test("invParseQuery : lecture et validation", () => {
   const s = I.invParseQuery("insee=69383&adresse=1%20rue%20X&type=m&surf=45,5&pieces=3&prix=200000&frais=2.5&travaux=10000&charges=1200&taxe=900&etiq=g");
-  assert.deepEqual(s, { insee: "69383", adresse: "1 rue X", type: "M", surf: 45.5, pieces: 3, prix: 200000, frais: 2.5, travaux: 10000, charges: 1200, taxe: 900, etiq: "G" });
+  assert.deepEqual(s, { insee: "69383", adresse: "1 rue X", type: "M", surf: 45.5, pieces: 3, prix: 200000, frais: 2.5, travaux: 10000, charges: 1200, taxe: 900, etiq: "G",
+    // lot 7 : encadrement et financement (valeurs par défaut)
+    lat: null, lon: null, epoque: "", meuble: false, zone: "", encl: false,
+    apport: null, taux: 3.5, duree: 20, assur: 0.3, vac: 1, gest: 0, pno: null, chnr: null, tmi: 30, rev: null });
   const v = I.invParseQuery("insee=abc&type=Z&surf=-3&pieces=99&prix=0&frais=80&etiq=Z");
   assert.equal(v.insee, ""); assert.equal(v.type, "A"); assert.equal(v.surf, null); assert.equal(v.pieces, null);
   assert.equal(v.prix, null); assert.equal(v.frais, 7.5); assert.equal(v.etiq, "");
