@@ -36,29 +36,31 @@ Une annonce immobilière affiche une consommation, des émissions de GES, une su
 ## Fonctionnalités
 
 ### 1. Retrouver un DPE à partir d'une annonce
-- **Collez le texte de l'annonce** : consommation, GES, surface, code postal et type sont lus automatiquement.
+- **Collez le texte de l'annonce** : consommation, GES, surface, code postal, type et **prix** sont lus automatiquement.
+- Localisation par **commune (suggestions à la saisie)**, codes postaux, département, ou **autour d'une adresse** (rayon de 100 m à 2 km).
 - Recherche avec tolérances (les annonces arrondissent), **élargissement automatique** si rien ne sort, score de confiance pour chaque résultat.
 - Prise en compte du **recalcul ADEME de janvier 2026** (coefficient de l'électricité 2,3 → 1,9) : la valeur d'avant comme celle d'après sont reconnues.
 - Résultats sur carte, triables, exportables en CSV ; recherches enregistrables avec un badge « nouveaux DPE ».
+- Favoris, recherches, prospections et profil d'agence **exportables et importables** dans un fichier JSON (changement d'appareil ou de navigateur).
 
 ### 2. La fiche du bien, en 7 onglets
 
 | | |
 |---|---|
-| ![Fiche d'un bien : étiquettes, statut location, validité, recalcul 2026](docs/captures/02-fiche.png) | **Bien** : étiquettes, coût annuel, statut de location (interdiction G 2025, F 2028, E 2034 ; gel des loyers), validité du DPE, effet du recalcul 2026.<br><br>**Photos** : vue aérienne IGN et photos de rue Panoramax orientées vers l'adresse, visionneuse 360°.<br><br>**Risques** (Géorisques), **Immeuble** (registre des copropriétés, étiquettes de l'immeuble), **Historique** (DPE successifs, ventes de la parcelle, reventes rapides), **Travaux** (audits énergétiques réels). |
+| ![Fiche d'un bien : étiquettes, statut location, validité, caractéristiques techniques et alertes](docs/captures/02-fiche.png) | **Bien** : étiquettes, coût annuel, statut de location (interdiction G 2025, F 2028, E 2034 ; gel des loyers), validité du DPE, effet du recalcul 2026, **caractéristiques techniques** (chauffage, eau chaude, ventilation, isolation par paroi, déperditions par poste) et **alertes de cohérence** (classe proche d'un seuil, DPE établi à partir de l'immeuble, écart de surface avec un DPE antérieur).<br><br>**Photos** : vue aérienne IGN et photos de rue Panoramax orientées vers l'adresse, visionneuse 360°.<br><br>**Risques** (Géorisques), **Immeuble** (registre des copropriétés, étiquettes de l'immeuble), **Historique** (DPE successifs, ventes de la parcelle, reventes rapides), **Travaux** (audits énergétiques réels). |
 
 ### 3. Le marché autour du bien
 
 | | |
 |---|---|
-| ![Ventes DVF autour du bien, prix au m² constaté et actualisé, estimation](docs/captures/03-marche.png) | Ventes réelles **DVF** dans un rayon de 150 à 500 m, **surface Carrez** quand elle existe, prix d'un parking ou d'une cave du secteur.<br><br>Prix **constaté** (à la date de chaque vente) et prix **actualisé** avec l'indice INSEE-Notaires, **estimation** avec fourchette, détection de la **vente probable du bien** lui-même. |
+| ![Ventes DVF autour du bien : prix au m² constaté et actualisé, estimation ajustée selon l'étiquette DPE, verdict d'annonce](docs/captures/03-marche.png) | Ventes réelles **DVF** dans un rayon de 150 à 500 m, **surface Carrez** quand elle existe, prix d'un parking ou d'une cave du secteur.<br><br>Prix **constaté** (à la date de chaque vente) et prix **actualisé** avec l'indice INSEE-Notaires, **estimation** avec fourchette (le même moteur que l'onglet Estimer, bouton « Estimer ce bien »), **verdict d'annonce** (prix demandé sous, dans ou au-dessus de la fourchette), détection de la **vente probable du bien** lui-même. |
 | ![Rendement locatif et effet de l'étiquette DPE sur les prix](docs/captures/04-valeur-verte.png) | **Rendement locatif** (Carte des loyers), autres marchés (VEFA, enchères, terrains, locaux commerciaux).<br><br>**Effet de l'étiquette sur les prix** : chaque vente du rayon est rapprochée de son DPE, puis comparée par groupe A–C / D–E / F–G, avec des seuils d'échantillon explicites. |
 
 ### 4. Estimer un bien sans DPE
 
-![Onglet Estimer : estimation pondérée, carte des comparables, tableau à cocher](docs/captures/05-estimer.png)
+![Onglet Estimer : estimation pondérée, ajustement selon l'étiquette DPE, verdict d'annonce, carte et comparables à cocher](docs/captures/05-estimer.png)
 
-Adresse, type, surface, pièces : les ventes voisines sont **pondérées** (distance, surface, ancienneté, pièces), actualisées, et chaque comparable peut être **coché ou décoché** avec recalcul immédiat. L'**avis de valeur** s'imprime en PDF avec l'en-tête de l'agence.
+Adresse, type, surface, pièces, étiquette DPE et prix éventuel : les ventes voisines sont **pondérées** (distance, surface, ancienneté, pièces), actualisées, et chaque comparable peut être **coché ou décoché** avec recalcul immédiat. Un **ajustement selon l'étiquette DPE**, fondé sur l'écart de prix réellement constaté entre étiquettes (autour du bien ou dans la commune), est affiché à part et désactivable ; il n'est appliqué que si les échantillons suffisent et si l'écart est statistiquement significatif. L'**avis de valeur** s'imprime en PDF avec l'en-tête de l'agence.
 
 ### 5. Investir
 
@@ -78,7 +80,7 @@ Loyer estimé selon le type et le nombre de pièces, **rendement brut et net** (
 | | |
 |---|---|
 | ![Onglet Prospection : DPE récents d'un secteur sur carte et en tableau](docs/captures/09-prospection.png) | **DPE récents** d'un secteur (7 à 90 jours), filtrés par type et étiquette, sur carte, en tableau et en CSV ; prospections enregistrées avec compteur de nouveautés. |
-| ![Gisement de passoires : valeur estimée avec décote et gain potentiel](docs/captures/10-passoires.png) | **Gisement de passoires** d'une commune : valeur estimée avec la décote constatée localement, **gain potentiel** d'une rénovation, statut de location. |
+| ![Gisement de passoires : valeur estimée avec décote, écart de valeur brut et écart net après travaux](docs/captures/10-passoires.png) | **Gisement de passoires** d'une commune : valeur estimée avec la décote constatée localement, **écart de valeur brut** (hors travaux) et, si vous saisissez un coût de travaux au m², **écart net** ; statut de location. |
 
 > Rappel RGPD affiché dans l'outil : la distribution de courriers en boîtes aux lettres est permise ; le démarchage nominatif à partir de ces données est interdit. Les DPE ne contiennent aucun nom.
 
