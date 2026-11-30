@@ -1,0 +1,263 @@
+// Règles métier DPE : interdiction de location, validité, score, confiance, élargissement.
+// Logique pure : aucune dépendance DOM.
+
+const RULES_OUTREMER = ["971", "972", "973", "974", "976"];
+const RULES_LETTRES = "ABCDEFG";
+
+function rulesFmtDate(d) {
+  const p = n => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+// Date locale depuis « AAAA-MM-JJ[...] » ou toute chaîne/Date ; null si invalide.
+function rulesParseDate(s) {
+  if (!s) return null;
+  if (s instanceof Date) return isNaN(s) ? null : s;
+  const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(s);
+  return isNaN(d) ? null : d;
+}
+
+function rulesNum(v) {
+  if (v == null || v === "") return null;
+  const n = parseFloat(String(v).replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+
+// Interdiction de louer (loi Climat et Résilience) + gel des loyers F/G.
+function rentalStatus(etiquette, codeDepartement, today = new Date()) {
+  const e = String(etiquette || "").trim().toUpperCase();
+  if (!/^[A-G]$/.test(e)) {
+    return { level: "inconnu", label: "Étiquette inconnue", detail: "Sans étiquette DPE valide, les règles de location ne peuvent pas être évaluées." };
+  }
+  const om = RULES_OUTREMER.includes(String(codeDepartement || "").trim());
+  const echeances = om
+    ? { G: new Date(2028, 0, 1), F: new Date(2031, 0, 1) }
+    : { G: new Date(2025, 0, 1), F: new Date(2028, 0, 1), E: new Date(2034, 0, 1) };
+  const gel = (e === "F" || e === "G")
+    ? ` Les loyers sont gelés (pas de hausse à la relocation ni au renouvellement) depuis le ${om ? "01/07/2024" : "24/08/2022"}.`
+    : "";
+  const portee = " S'applique aux nouveaux baux et aux renouvellements.";
+  const dl = echeances[e];
+  if (!dl) return { level: "ok", label: "Location autorisée", detail: "Aucune interdiction de location liée à cette étiquette." + gel };
+  const an = dl.getFullYear();
+  if (today >= dl) {
+    return { level: "interdit", label: `Location interdite depuis ${an}`, detail: `Un logement classé ${e} est considéré comme indécent depuis le ${rulesFmtDate(dl)}.${portee}${gel}` };
+  }
+  const limite = new Date(today.getTime()); limite.setFullYear(limite.getFullYear() + 3);
+  const level = dl <= limite ? "bientot" : "ok";
+  return {
+    level,
+    label: level === "bientot" ? `Location interdite en ${an}` : "Location autorisée",
+    detail: `Un logement classé ${e} sera interdit à la location à partir du ${rulesFmtDate(dl)}.${portee}${gel}`,
+  };
+}
+
+// Validité du DPE (10 ans ; date de fin ADEME, sinon établissement + 10 ans).
+function dpeValidity(r, today = new Date()) {
+  r = r || {};
+  let until = rulesParseDate(r.date_fin_validite_dpe);
+  if (!until) {
+    const etab = rulesParseDate(r.date_etablissement_dpe);
+    if (etab) { until = new Date(etab.getTime()); until.setFullYear(until.getFullYear() + 10); }
+  }
+  if (!until) return { valid: null, until: null, label: "Validité inconnue" };
+  const jour = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const valid = jour <= until;
+  return { valid, until, label: valid ? `Valide jusqu'au ${rulesFmtDate(until)}` : `Expiré depuis le ${rulesFmtDate(until)}` };
+}
+
+// Étiquette DPE = la pire des classes EP et GES. Bornes EXCLUSIVES (110 → C, 109,9 → B), vérifiées sur l'API ADEME.
+// Logements en altitude > 800 m (classe_altitude « supérieur à 800m ») : E < 390 EP / < 80 GES, F < 500 / < 110.
+// Surfaces < 40 m² : seuils spécifiques non reproduits → null. null aussi si une valeur manque.
+const RULES_EP_SEUILS = [70, 110, 180, 250, 330, 420];
+const RULES_GES_SEUILS = [6, 11, 30, 50, 70, 100];
+const RULES_EP_SEUILS_ALT = [70, 110, 180, 250, 390, 500];
+const RULES_GES_SEUILS_ALT = [6, 11, 30, 50, 80, 110];
+const rulesAltitude = a => /sup[ée]rieur.*800/i.test(String(a || ""));
+function etiquetteDouble(ep, ges, surface, altitude) {
+  const e = rulesNum(ep), g = rulesNum(ges), s = rulesNum(surface);
+  if (e == null || g == null || (s != null && s < 40)) return null;
+  const alt = rulesAltitude(altitude);
+  const rang = (v, seuils) => { const i = seuils.findIndex(t => v < t); return i < 0 ? 6 : i; };
+  return RULES_LETTRES[Math.max(rang(e, alt ? RULES_EP_SEUILS_ALT : RULES_EP_SEUILS), rang(g, alt ? RULES_GES_SEUILS_ALT : RULES_GES_SEUILS))];
+}
+
+// Recalcul ADEME de janvier 2026 : coefficient d'énergie primaire de l'électricité 2,3 → 1,9 (autres énergies : 1).
+// EF_elec = (ep − ef) / 0,9 ; epAvant = ep + 0,4 × EF_elec. null si donnée manquante ou ep < ef (incohérent).
+// Ne tient pas compte de la date : voir avant2026.
+function rulesEpAvant(r) {
+  r = r || {};
+  const ep = rulesNum(r.conso_5_usages_par_m2_ep), ef = rulesNum(r.conso_5_usages_par_m2_ef);
+  if (ep == null || ef == null || ep < ef) return null;
+  return ep + (4 / 9) * (ep - ef);
+}
+// DPE établi avant 2026 ET modifié à partir du 01/12/2025 (recalcul massif : 18/12/2025 → début 2026) : sinon ses
+// valeurs publiées peuvent être encore celles d'origine (certains DPE 100 % électriques ont encore EP/EF = 2,3).
+const rulesPre2026 = r => {
+  r = r || {};
+  const d = rulesParseDate(r.date_etablissement_dpe), m = rulesParseDate(r.date_derniere_modification_dpe);
+  return !!d && d < new Date(2026, 0, 1) && !!m && m >= new Date(2025, 11, 1);
+};
+
+// Ancienne étiquette d'une valeur raw ; null si non calculable, ou si l'étiquette actuelle recalculée ne retombe pas
+// sur celle publiée (seuils non maîtrisés : l'ancienne étiquette est alors inconnue).
+function rulesEtiqAvant(r, raw) {
+  const surf = r.surface_habitable_logement, ges = r.emission_ges_5_usages_par_m2, alt = r.classe_altitude;
+  const actuelle = etiquetteDouble(r.conso_5_usages_par_m2_ep, ges, surf, alt);
+  if (actuelle != null && r.etiquette_dpe && String(r.etiquette_dpe).toUpperCase() !== actuelle) return null;
+  return etiquetteDouble(raw, ges, surf, alt);
+}
+
+// Valeur d'origine d'un DPE établi avant 2026 : { ep, etiq } (etiq null si < 40 m², GES absent ou étiquette
+// incohérente) ; null si DPE de 2026 / non recalculé, données insuffisantes ou écart non significatif (< 0,5 kWh/m²).
+function avant2026(r) {
+  if (!rulesPre2026(r)) return null;
+  const raw = rulesEpAvant(r);
+  if (raw == null || raw - rulesNum(r.conso_5_usages_par_m2_ep) < 0.5) return null;
+  return { ep: Math.round(raw * 10) / 10, etiq: rulesEtiqAvant(r, raw) };
+}
+
+// La conso de l'annonce peut être la valeur actuelle ou celle d'avant 2026 (marge d'arrondi +0,5 sur les deux).
+function consoCompatible(r, conso, tol) {
+  const c = rulesNum(conso), t = Math.abs(rulesNum(tol) ?? 0), eps = 1e-9;
+  const ep = rulesNum((r || {}).conso_5_usages_par_m2_ep);
+  if (c == null) return true;
+  if (ep == null) return false;
+  if (Math.abs(ep - c) <= t + 0.5 + eps) return true;
+  const raw = rulesPre2026(r) ? rulesEpAvant(r) : null;
+  return raw != null && Math.abs(raw - c) <= t + 0.5 + eps;
+}
+
+// L'étiquette saisie correspond-elle à l'étiquette actuelle ou à celle d'avant 2026 ? Non calculable (< 40 m²,
+// GES ou EF absent) pour un DPE d'avant 2026 : on garde la ligne.
+function etiqCompatible(r, lettre) {
+  const l = String(lettre || "").toUpperCase();
+  if (!/^[A-G]$/.test(l)) return true;
+  r = r || {};
+  if (String(r.etiquette_dpe || "").toUpperCase() === l) return true;
+  if (!rulesPre2026(r)) return false;
+  const raw = rulesEpAvant(r);
+  if (raw == null) return true;
+  const e = rulesEtiqAvant(r, raw);
+  return e == null || e === l;
+}
+
+// Filtre côté client d'une ligne ADEME selon le formulaire (conso et étiquette DPE, valeurs actuelle ou d'avant 2026).
+function rowMatchesForm(r, d) {
+  d = d || {};
+  if (rulesNum(d.conso) != null && !consoCompatible(r, d.conso, d.consoTol)) return false;
+  return etiqCompatible(r, d.etiq);
+}
+
+// Quelle valeur a matché la saisie : { via: "actuelle" | "avant2026" | null } (null : ni conso ni étiquette saisie).
+// Priorité à la conso ; "avant2026" si l'ancienne valeur est compatible et plus proche de la saisie que l'actuelle.
+function matchInfo(r, d) {
+  r = r || {}; d = d || {};
+  const c = rulesNum(d.conso), ep = rulesNum(r.conso_5_usages_par_m2_ep), av = avant2026(r);
+  if (c != null && ep != null) {
+    const t = Math.abs(rulesNum(d.consoTol) ?? 0), eps = 1e-9;
+    if (av && Math.abs(av.ep - c) < Math.abs(ep - c) - eps && Math.abs(av.ep - c) <= t + 0.5 + eps) return { via: "avant2026" };
+    return { via: "actuelle" };
+  }
+  const l = String(d.etiq || "").toUpperCase();
+  if (/^[A-G]$/.test(l)) {
+    if (String(r.etiquette_dpe || "").toUpperCase() !== l && av && av.etiq === l) return { via: "avant2026" };
+    return { via: "actuelle" };
+  }
+  return { via: null };
+}
+
+// Score 0-100 de ressemblance entre une ligne ADEME et le formulaire ; null si aucun critère.
+// Conso et étiquette DPE : meilleur rapprochement entre la valeur actuelle et celle d'avant 2026.
+function scoreDpe(r, d) {
+  const parts = [];
+  const sim = (val, target, tol) => Math.max(0, 1 - Math.abs(val - target) / Math.max(tol || 1, 0.5) / 2);
+  const add = (vals, target, tol) => {
+    const sc = vals.filter(v => v != null).map(v => sim(v, target, tol));
+    if (target != null && sc.length) parts.push(Math.max(...sc));
+  };
+  const av = avant2026(r);
+  add([r.conso_5_usages_par_m2_ep, av?.ep], rulesNum(d.conso), rulesNum(d.consoTol));
+  add([r.emission_ges_5_usages_par_m2], rulesNum(d.ges), rulesNum(d.gesTol));
+  add([r.surface_habitable_logement], rulesNum(d.surf), rulesNum(d.surfTol));
+  const lettre = (saisie, vals) => {
+    if (!/^[A-G]$/i.test(String(saisie || ""))) return;
+    const a = RULES_LETTRES.indexOf(String(saisie).toUpperCase());
+    const ok = vals.filter(v => /^[A-G]$/i.test(String(v || "")));
+    if (!ok.length) return;
+    const diff = Math.min(...ok.map(v => Math.abs(a - RULES_LETTRES.indexOf(String(v).toUpperCase()))));
+    parts.push(diff === 0 ? 1 : diff === 1 ? 0.5 : 0);
+  };
+  lettre(d.etiq, [r.etiquette_dpe, av?.etiq]);
+  lettre(d.etiqGes, [r.etiquette_ges]);
+  const cout = rulesNum(r.cout_total_5_usages);
+  const cMin = rulesNum(d.coutMin), cMax = rulesNum(d.coutMax);
+  if (cout != null && (cMin != null || cMax != null)) {
+    let dist = 0, ref = 0;
+    if (cMin != null && cout < cMin) { dist = cMin - cout; ref = cMin; }
+    else if (cMax != null && cout > cMax) { dist = cout - cMax; ref = cMax; }
+    parts.push(dist === 0 ? 1 : ref > 0 ? Math.max(0, 1 - dist / (0.3 * ref)) : 0);
+  }
+  return parts.length ? Math.round(100 * parts.reduce((a, b) => a + b) / parts.length) : null;
+}
+
+// Nombre de critères numériques discriminants saisis (consommation, GES, surface).
+function countCriteria(d) {
+  d = d || {};
+  return [d.conso, d.ges, d.surf].filter(v => rulesNum(v) != null).length;
+}
+
+// Confiance : avec un seul critère numérique, jamais mieux que « probable » ; sans critère, rien.
+function confidence(score, nCriteres) {
+  const n = Number.isFinite(nCriteres) ? nCriteres : 0;
+  if (score == null || !Number.isFinite(score) || n < 1) return { level: null, label: "–" };
+  if (score >= 90 && n >= 2) return { level: "tres-probable", label: "Très probable" };
+  if (score >= 70) return { level: "probable", label: "Probable" };
+  return { level: "faible", label: "Peu probable" };
+}
+
+// Réforme petites surfaces (arrêté du 25/03/2024, en vigueur le 01/07/2024) : DPE antérieurs de moins de 40 m².
+function smallSurfaceNotice(r) {
+  r = r || {};
+  const surf = rulesNum(r.surface_habitable_logement);
+  const etab = rulesParseDate(r.date_etablissement_dpe);
+  if (surf == null || surf >= 40 || !etab || etab >= new Date(2024, 6, 1)) return null;
+  return {
+    label: "Classe peut-être révisable",
+    detail: "Ce logement fait moins de 40 m² et son DPE date d'avant le 1er juillet 2024 : son étiquette a pu s'améliorer avec les seuils adaptés aux petites surfaces en vigueur depuis cette date. Une attestation de classe révisée peut être téléchargée sur l'observatoire DPE de l'ADEME.",
+  };
+}
+
+// Étapes cumulatives d'élargissement quand une recherche est vide.
+function wideningPlan(d) {
+  if (!d || (d.numero && String(d.numero).trim())) return [];
+  const steps = [];
+  let cur = { ...d };
+  const push = (next, desc) => {
+    if (JSON.stringify(next) === JSON.stringify(cur)) return;
+    cur = next;
+    steps.push({ d: { ...next }, desc });
+  };
+  const tol = (conso, surf, desc) => {
+    const n = { ...cur };
+    const set = (val, key, t) => {
+      if (rulesNum(n[val]) == null) return;
+      const actuel = rulesNum(n[key]);
+      if (actuel == null || actuel < t) n[key] = String(t);
+    };
+    set("conso", "consoTol", conso); set("ges", "gesTol", conso); set("surf", "surfTol", surf);
+    push(n, desc);
+  };
+  tol(3, 5, "Tolérances élargies : consommation et GES à ±3, surface à ±5 m²");
+  tol(5, 10, "Tolérances élargies : consommation et GES à ±5, surface à ±10 m²");
+  const n3 = { ...cur };
+  for (const k of ["etage", "etiq", "etiqGes", "coutMin", "coutMax"]) if (k in n3) n3[k] = "";
+  push(n3, "Sans l'étage, les étiquettes DPE/GES ni le coût annuel");
+  const n4 = { ...cur };
+  for (const k of ["anMin", "anMax", "dateMin", "dateMax"]) if (k in n4) n4[k] = "";
+  push(n4, "Sans l'année de construction ni les dates du DPE");
+  return steps;
+}
+
+if (typeof module !== "undefined") module.exports = { rulesNum, rentalStatus, dpeValidity, etiquetteDouble, avant2026, consoCompatible, etiqCompatible, rowMatchesForm, matchInfo, scoreDpe, confidence, countCriteria, smallSurfaceNotice, wideningPlan };

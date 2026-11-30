@@ -1,0 +1,23 @@
+/* Styles propres au module js/marche (voir css/vues.css pour la visibilité des vues). */
+#dAutresVentes, #dValeurVerte { margin-top:14px; }
+#dAutresVentes h4, #dValeurVerte h3 { margin:12px 0 6px; }
+.nat .note, #dValeurVerte .note { display:inline-block; margin:2px 0; }
+#dValeurVerte .note { display:block; margin:6px 0; }
+.nat-table, .vv-table { border-collapse:collapse; width:100%; }
+.nat-table th, .nat-table td, .vv-table th, .vv-table td { padding:5px 8px; text-align:left; border-bottom:1px solid var(--line); }
+.nat-table .num, .vv-table .num { text-align:right; }
+#dAutresVentes, #dValeurVerte { overflow-wrap:anywhere; }
+@media screen and (max-width:700px) {
+  /* Tableaux en cartes empilées, sans défilement horizontal */
+  .nat-table, .nat-table tbody, .nat-table tr, .nat-table td,
+  .vv-table, .vv-table tbody, .vv-table tr, .vv-table td { display:block; width:100%; }
+  .nat-table thead, .vv-table thead { display:none; }
+  .nat-table tr, .vv-table tr { border:1px solid var(--line); border-radius:8px; margin-bottom:8px; padding:4px 10px; background:var(--card); }
+  .nat-table td, .vv-table td { display:flex; justify-content:space-between; gap:12px; border:0; padding:4px 0; text-align:right; }
+  .nat-table td::before, .vv-table td::before { content:attr(data-label); color:var(--muted); font-size:12px; font-weight:600; text-align:left; flex:none; }
+  #dAutresVentes summary { min-height:44px; display:flex; align-items:center; }
+}
+.mklien { margin:12px 0 0; }
+/* Case « Déduire les dépendances » : sur la même ligne que son libellé (les règles globales mettent input et label en bloc pleine largeur). */
+.mkdep label { display:inline-flex; align-items:center; gap:6px; margin:4px 0 0; color:var(--ink); font-size:13px; }
+.mkdep input[type=checkbox] { width:auto; margin:0; }

@@ -1,0 +1,234 @@
+# DPE Finder — Feuille de route
+
+Objectif : séduire **les particuliers** (acheteurs, locataires, vendeurs) et **les professionnels de l'immobilier** (agents, chasseurs, investisseurs, marchands de biens, diagnostiqueurs).
+
+## Contraintes retenues
+
+- **Site statique** (GitHub Pages) : pas de serveur, pas de comptes, pas de base de données.
+- Tout est appelé **depuis le navigateur** : chaque source doit autoriser CORS.
+- **Données ouvertes uniquement**, gratuites.
+- Seule exception tolérée : une **GitHub Action** qui précalcule des fichiers JSON statiques (le site reste statique). Les sujets qui en dépendent sont marqués 🔧.
+
+Légende — Public : 🏠 particuliers · 💼 professionnels. Effort : **S** (≤ 1 j) · **M** (2–5 j) · **L** (> 1 semaine).
+
+---
+
+## Sources vérifiées (accès CORS testé le 30/11/2026)
+
+| Source | Usage | CORS |
+|---|---|---|
+| ADEME data-fair — DPE existants depuis 2021 (`dpe03existant`) | Recherche DPE, ventilation par énergie (`conso_5_usages_ef_energie_n1..3`, `type_energie_n1..3`), `numero_immatriculation_copropriete`, `identifiant_ban` | ✅ |
+| ADEME — DPE avant juillet 2021 (`dpe-france`) | Historique ancien DPE | ✅ |
+| ADEME — DPE logements neufs (`g3cgx7jb3cmys5voxz1mrm22`) | Biens neufs | ✅ |
+| ADEME — Audits énergétiques (`ync2epx48x9azbdnggbygqp0`) | Scénarios de travaux, `cout_travaux`, gains, lien par `numero_dpe` | ✅ |
+| DVF `app.dvf.etalab.gouv.fr/api/mutations3` | Ventes par section cadastrale | ✅ |
+| DVF fichiers par commune `files.data.gouv.fr/geo-dvf` | Ventes d'une commune entière | ❌ → via 🔧 GitHub Action |
+| API tabulaire data.gouv — RNIC copropriétés | Syndic, nombre de lots, immatriculation | ✅ |
+| API tabulaire data.gouv — Carte des loyers 2024 | Loyer d'annonce au m² par commune | ✅ |
+| API tabulaire data.gouv — Rendement locatif brut par commune | Rendement déjà calculé (DVF × loyers) | ✅ |
+| Géorisques API v1 | Risques naturels et technologiques | ✅ |
+| BDNB (`api.bdnb.io`) | Caractéristiques du bâtiment | ✅ |
+| API Adresse / géocodage Géoplateforme | Saisie d'adresse, autocomplétion | ✅ |
+| geo.api.gouv.fr | Communes, codes postaux | ✅ |
+| cadastre.data.gouv.fr (bundler) | Sections et parcelles d'une commune (GeoJSON) | ✅ |
+| API Carto IGN — cadastre, GPU (PLU) | Parcelles, zonage d'urbanisme | ✅ |
+| INSEE BDM, Panoramax, IGN | Déjà utilisés | ✅ |
+
+---
+
+## P0 — Fondations ergonomiques (avant toute nouvelle fonctionnalité)
+
+Sans ces fondations, chaque fonctionnalité ajoutée allonge une page déjà longue.
+
+### P0.1 Navigation par onglets et URL partageable — 🏠💼 — M
+- Onglets : **Retrouver un DPE** · **Estimer** · **Marché** · **Historique** · **Investir**.
+- État dans l'URL (`#/dpe?cp=69003&conso=250&ges=45`, `#/bien/2169E0622408L`) : le lien partagé rouvre la même vue. Les boutons Précédent et Suivant du navigateur fonctionnent.
+- Bouton « Copier le lien » sur chaque fiche.
+
+### P0.2 Fiche bien en sous-onglets — 🏠💼 — M
+- Aujourd'hui, le détail s'insère entre la carte et le tableau, avec un long défilement.
+- À la place : un panneau dédié avec un **bandeau résumé fixe** (adresse, étiquettes, surface, estimation), puis des sous-onglets **Bien · Photos · Marché · Risques · Historique · Travaux**.
+- Bouton « ← Retour aux résultats » qui conserve la position dans la liste.
+
+### P0.3 Saisie simplifiée : coller l'annonce — 🏠💼 — S
+- Une zone de texte en haut : on colle le texte de l'annonce, et la consommation, le GES, la surface, le code postal, le type et les étiquettes sont extraits par expressions régulières.
+- Les champs remplis sont surlignés pour que l'utilisateur les vérifie.
+- **Mode simple / mode expert** : le mode simple n'affiche que la localisation, la consommation, le GES et la surface ; le mode expert affiche le formulaire complet actuel.
+- Bouton « Essayer avec un exemple » pour la découverte.
+
+### P0.4 Localisation souple — 🏠💼 — S
+- Autocomplétion par commune, code postal ou département (geo.api.gouv.fr), avec des étiquettes supprimables.
+- Option **adresse et rayon** (API Adresse), filtrée côté navigateur sur les coordonnées.
+
+### P0.5 Zéro résultat : élargissement guidé — 🏠💼 — S
+- Si aucun DPE ne sort, bouton « Élargir automatiquement » : les tolérances s'élargissent par paliers (±1, ±3, ±5), avec un message indiquant ce qui a été élargi.
+- Au-delà de 500 résultats : pagination ou « Charger plus » (aujourd'hui, la liste est tronquée sans recours, `MAX`, `index.html:192`).
+
+### P0.6 Résultats lisibles — 🏠💼 — S
+- Afficher la **confiance en mots** plutôt qu'un score brut : *Très probable* (≥ 90), *Probable* (≥ 70), *Faible*.
+- Mettre en avant la meilleure correspondance (« Meilleure correspondance » en tête).
+- Colonnes triables ; **cartes empilées sur mobile** au lieu du tableau de 10 colonnes.
+- Score : prendre aussi en compte l'étiquette et le coût annuel.
+
+### P0.7 Accessibilité et mobile — 🏠💼 — S
+- Les `<label>` ne sont pas reliés à leurs champs (frères, sans `for`) : à corriger.
+- Les lignes du tableau sont cliquables mais impossibles à atteindre au clavier : `tabindex`, Entrée.
+- Visionneuse photo : piège du focus, retour du focus à la fermeture.
+- Contraste des étiquettes D et E, cibles tactiles d'au moins 44 px, hauteur des cartes sur mobile.
+
+### P0.8 Pédagogie et confiance — 🏠 — S
+- Infobulles explicatives : énergie primaire et finale, GES, DVF, « prix constaté » et « prix estimé ».
+- Pied de page : sources, dates de mise à jour, « ce n'est pas une expertise », mentions DVF.
+- États de chargement par bloc (squelettes), erreurs avec un bouton « Réessayer ».
+
+---
+
+## P1 — Gains rapides à forte valeur (données déjà disponibles)
+
+### P1.1 Interdiction de louer et gel des loyers — 🏠💼 — S
+- Badge sur chaque DPE : **G interdit à la location depuis 2025**, **F en 2028**, **E en 2034** (métropole), avec un calendrier distinct pour les DOM.
+- Loyers gelés pour les classes F et G.
+- Seuils spécifiques aux petites surfaces (< 40 m², réforme de 2024) à intégrer.
+
+### P1.2 Validité du DPE — 🏠💼 — S
+- Afficher `date_fin_validite_dpe` (déjà récupéré mais non affiché) : *valide* ou *expiré*.
+
+### P1.3 Historique des DPE du logement — 🏠💼 — S
+- Les autres DPE à la même adresse (`identifiant_ban`), avec le même complément et une surface proche, y compris ceux d'avant 2021 (`dpe-france`).
+- Alerte « **3 DPE en 4 mois, passé de G à D** » : signal d'un DPE refait de complaisance.
+
+### P1.4 Recalcul avec le coefficient électricité à 1,9 (au 1er janvier 2026) — 🏠💼 — M
+
+> **Réalisé différemment (lot 2)** : l'ADEME a déjà recalculé toute la base (décembre 2025 – janvier 2026) et ne publie plus les valeurs d'origine. L'outil reconstruit donc la valeur d'avant recalcul (`ep + 4/9 × (ep − ef)`, seuils d'altitude > 800 m compris), accepte en recherche l'une ou l'autre valeur de l'annonce et affiche « avant / après recalcul » dans la fiche. Le texte ci-dessous décrit l'intention initiale.
+- Énergie primaire recalculée = énergie primaire actuelle − 0,4 × consommation d'électricité en énergie finale (champs `conso_5_usages_ef_energie_n*` dont le `type_energie_n*` est l'électricité).
+- Nouvelle étiquette selon le double seuil (consommation et GES ; le GES n'est pas modifié).
+- Message type : « **Ce bien passerait de F à E** » ; lien vers l'attestation sur l'observatoire ADEME.
+- Argument fort pour les vendeurs et les bailleurs.
+
+### P1.5 Risques (Géorisques) — 🏠💼 — S
+- Sous-onglet Risques : inondation, retrait-gonflement des argiles (à mettre en avant pour les maisons), radon, sismicité, installations classées et sols pollués à proximité.
+- Mention claire : « Ne remplace pas l'état des risques officiel. »
+
+### P1.6 Copropriété (RNIC) — 💼🏠 — S
+- À partir de `numero_immatriculation_copropriete` du DPE : nombre de lots, type de syndic, date de mise à jour, résidence de services.
+- Tous les DPE du même immeuble : répartition des étiquettes (de A à G).
+
+### P1.7 Audit énergétique et travaux — 🏠💼 — S
+- Si un audit existe pour ce DPE (lien par `numero_dpe`) : scénarios par étapes, **coût des travaux**, classe visée, gain sur la facture.
+- Sinon : un lien vers France Rénov' (pas de chiffrage inventé).
+
+### P1.8 Rendement locatif de la commune — 💼 — S
+- Jeu de données « Rendement locatif brut par commune » et Carte des loyers 2024 : loyer au m² (avec intervalle), rendement brut.
+- Sur la fiche : loyer estimé = surface × loyer au m² ; rendement = loyer × 12 / estimation.
+
+### P1.9 Exports — 💼 — S
+- Résultats et ventes en **CSV**.
+- **Impression et PDF** de la fiche par une feuille de style d'impression (`@media print`). Logo de l'agence chargé localement et mémorisé dans le navigateur.
+
+### P1.10 Favoris, comparateur, recherches sauvegardées — 🏠💼 — S
+- Favoris et recherches enregistrés dans le navigateur (`localStorage`, avec repli si indisponible).
+- Comparateur de 2 à 4 biens côte à côte.
+- Badge « **N nouveaux DPE depuis votre dernière visite** » sur une recherche sauvegardée (comparaison de dates à l'ouverture, sans notification).
+
+---
+
+## P2 — Exploitation de DVF (onglets Estimer, Historique, Investir)
+
+### P2.1 Onglet Historique d'une parcelle ou d'une adresse — 🏠💼 — S
+- Toutes les mutations de la parcelle (données déjà chargées par l'API `mutations3`) : achat, revente, **plus-value**, durée de détention.
+- Repérage d'un **marchand de biens** (revente en moins de 2 ans avec plus de 20 % de plus-value) et d'une **découpe** (achat en bloc puis ventes lot par lot).
+
+### P2.2 Onglet Estimer (sans DPE) — 💼🏠 — M
+- Saisie de l'adresse, du type, de la surface et du nombre de pièces.
+- Comparables pondérés (distance, écart de surface, ancienneté de la vente, nombre de pièces), actualisés avec l'indice INSEE.
+- **Comparables à cocher ou décocher** : l'estimation se recalcule en direct.
+- Avis de valeur imprimable (via P1.9).
+
+### P2.3 Prix plus justes — 🏠💼 — S
+- Utiliser `lot*_surface_carrez` pour les appartements quand il est renseigné.
+- **Prix d'un parking ou d'une cave** à partir des ventes de dépendances seules dans le rayon ; possibilité de déduire ce prix des ventes « appartement + dépendance ».
+- Revoir la règle `s.dist < 15` (`index.html:602`), qui peut désigner comme vente du bien celle d'un voisin.
+
+### P2.4 Natures de vente ignorées aujourd'hui — 💼 — S
+- **VEFA** : plusieurs ventes sur la même parcelle forment un programme neuf, avec son prix moyen et l'écart entre neuf et ancien.
+- **Adjudications** : décote des ventes aux enchères par rapport à la médiane locale.
+- **Terrains à bâtir** : prix au m² du terrain.
+- **Locaux commerciaux** : prix au m² des murs.
+
+### P2.5 Couverture INSEE complète — 🏠💼 — S
+
+> **Réalisé (lot 3), couverture limitée par l'INSEE** : le jeu `IPLA-IPLNA-2015` ne publie d'indices que pour l'Île-de-France (et ses départements), Lyon, Marseille, Lille, Auvergne-Rhône-Alpes, Hauts-de-France, PACA et les anciennes régions Rhône-Alpes et Nord-Pas-de-Calais. Les autres régions (Bretagne, Occitanie, Corse, outre-mer…) restent sur l'indice Province / France. Table dans `js/indices.js`.
+- Compléter la table `IDX` (`index.html:437`) avec toutes les régions et agglomérations publiées. Aujourd'hui, la plupart des communes de province retombent sur l'indice « Province ».
+
+### P2.6 Décote ou plus-value liée à l'étiquette (dans le rayon) — 🏠💼 — M
+
+> **Réalisé (lot 4)** : calcul à la demande (requête ADEME `geo_distance`, 10 000 DPE au plus). Seules les ventes de 2021 et après sont rattachables (base `dpe03existant`). Écart affiché à partir de 20 ventes par groupe ; DPE < 40 m² recalculés en 2026 exclus (étiquette d'origine inconnue).
+- Pour chaque vente du rayon, chercher son DPE (même logique que la détection actuelle de la vente du bien, appliquée en sens inverse).
+- Prix au m² médian par groupe d'étiquettes (A–C, D–E, F–G), avec un avertissement si l'échantillon est trop faible.
+
+---
+
+## P3 — Vue commune (dépend de la 🔧 GitHub Action)
+
+Les fichiers DVF par commune ne sont pas lisibles depuis le navigateur (pas d'en-tête CORS). Une **GitHub Action lancée deux fois par an**, au rythme des mises à jour de DVF, produit des agrégats JSON par commune, publiés sur GitHub Pages avec le site.
+
+### P3.1 Onglet Marché — 🏠💼 — L 🔧
+
+> **Réalisé (lot 5)** sous le nom d'onglet « Commune » (`#/commune`). Le taux de rotation n'est pas affiché (pas de donnée ouverte du parc de logements dans le précalcul). Données : `scripts/communes/` (format dans `FORMAT.md`), Actions `.github/workflows/`.
+- Carte du prix au m² par section cadastrale (contours depuis le bundler cadastre, compatible CORS).
+- Évolution trimestrielle sur 5 ans, volume de ventes, prix par nombre de pièces, classement des rues.
+- Taux de rotation (ventes rapportées au parc de logements).
+
+### P3.2 Valeur verte de la commune (DVF × DPE) — 💼🏠 — L 🔧
+- Rapprochement des ventes et des DPE à l'échelle de la commune, précalculé.
+- Écart de prix au m² par étiquette. **Différenciant : aucun outil grand public ne le propose.**
+
+### P3.3 Gisement de passoires — 💼 — M 🔧
+- Les DPE F et G du secteur, avec leur valeur estimée et l'écart à la médiane : repérage pour les marchands de biens.
+
+### P3.4 Prospection « DPE récents » — 💼 — S (sans GitHub Action)
+- Recherche à la demande sur l'API ADEME : DPE établis depuis moins de 30 jours sur un secteur, filtrés par type et par étiquette, en carte et en CSV.
+- Associée aux recherches sauvegardées (P1.10).
+- Rappel RGPD : le boîtage est permis, mais pas le démarchage nominatif.
+
+---
+
+## P4 — Qualité technique
+
+> **Réalisé (lot 5), sauf les modules ES** : le code est découpé en scripts classiques (`js/*.js`) plutôt qu'en modules ES, pour que le site fonctionne aussi ouvert en `file://`. Tests unitaires : `node --test tests/*.test.js`. Cache IndexedDB (`js/cache.js`), Pannellum chargé à la demande, `noindex` sur les fiches (limité : ajouté en JavaScript), message Alsace-Moselle / Mayotte.
+
+- Découper `index.html` en modules ES (sans étape de build) : `dpe.js`, `dvf.js`, `market.js`, `ui/`.
+- Tests unitaires des fonctions métier : `toSales`, `score`, `pickIndex`, `dpeGap`, puis le recalcul 1,9 et les seuils d'étiquette.
+- Charger Pannellum et Proj4 seulement quand c'est nécessaire.
+- Mettre en cache les réponses (sections DVF, indices INSEE) dans IndexedDB, avec une durée de validité.
+- Pages fiche en `noindex` (conditions d'utilisation de DVF).
+- Message explicite pour l'Alsace-Moselle (57, 67, 68) et Mayotte : pas de données DVF.
+
+---
+
+## Écartés (impossibles avec les contraintes ou interdits)
+
+| Sujet | Raison |
+|---|---|
+| Alertes par e-mail ou notifications push | Nécessite un serveur et des comptes → remplacé par le badge « nouveautés depuis la dernière visite » (P1.10) |
+| Récupération d'une annonce par son URL (SeLoger, Leboncoin…) | Bloquée par CORS et contraire aux conditions d'utilisation des portails → remplacé par le copier-coller du texte (P0.3) |
+| Extension de navigateur sur les portails | Produit distinct, conditions d'utilisation des portails, hors périmètre |
+| Comptes, espace agence partagé, marque blanche hébergée | Nécessite un serveur → logo local et PDF (P1.9) |
+| Statistiques DVF d'une commune entière en direct dans le navigateur | Fichiers sans CORS → précalcul par GitHub Action (P3) |
+| Prix selon l'étage, délai de vente, état du bien | Absents de DVF |
+| Chiffrage générique des travaux et simulateur d'aides | Pas de barème ouvert et fiable ; risque de chiffres faux → seulement l'audit réel s'il existe (P1.7) |
+| Identification ou contact des propriétaires | Interdit (conditions DVF, RGPD) |
+| DVF en Alsace-Moselle et à Mayotte | Données inexistantes |
+| Avis de valeur opposable ou expertise | Hors cadre légal → mention « pas une expertise » |
+
+---
+
+## Ordre de livraison conseillé
+
+| Lot | Contenu | Résultat visible |
+|---|---|---|
+| 1 ✅ | P0.1, P0.3, P0.5, P0.6, P0.7, P1.1, P1.2 | Outil simple, partageable, accessible |
+| 2 ✅ | P0.2, P1.3, P1.4, P1.5, P1.6, P1.7 | Fiche bien complète : risques, copropriété, travaux, recalcul 2026 |
+| 3 ✅ | P2.1, P2.3, P2.5, P1.9, P1.10 | Historique, prix plus justes, exports, favoris |
+| 4 ✅ | P2.2, P1.8, P2.4, P2.6, P3.4 | Onglets Estimer et Investir, prospection |
+| 5 ✅ | P3.1, P3.2, P3.3 + GitHub Action, P4 | Vue commune et valeur verte |

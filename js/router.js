@@ -1,0 +1,184 @@
+// ---------------------------------------------------------------------------
+// Routeur : l'état de la vue vit dans le hash de l'URL (lien partageable, Précédent/Suivant).
+//   #/dpe?loc=69003&conso=250   recherche (formulaire rempli puis lancée)
+//   #/dpe?…&elargi=<n>          recherche élargie automatiquement : critères d'origine + index d'étape de wideningPlan
+//   #/bien/<numero_dpe>[/<onglet>]  fiche d'un DPE (onglet : bien par défaut, photos, marche, risques…)
+//   #/favoris                   favoris et recherches enregistrées
+//   #/comparer?ids=a,b,c        comparateur de 2 à 4 biens (rechargés depuis l'API par numéro)
+//   #/estimer?…                 estimation sans DPE (js/estimer.js)
+//   #/investir?…                loyers et rendement (js/investir.js)
+//   #/prospection?…             DPE récents d'un secteur (js/prospection.js)
+//   #/commune?insee=…           marché de la commune, valeur verte, passoires (js/commune.js, js/passoires.js)
+// ---------------------------------------------------------------------------
+// Onglets : seuls ceux marqués visible s'affichent. Les autres sont prêts pour les prochains lots.
+const TABS = [
+  { id:"dpe", label:"Retrouver un DPE", hash:"#/dpe", visible:true },
+  { id:"estimer", label:"Estimer", hash:"#/estimer", visible:true },
+  { id:"investir", label:"Investir", hash:"#/investir", visible:true },
+  { id:"commune", label:"Commune", hash:"#/commune", visible:true },
+  { id:"prospection", label:"Prospection", hash:"#/prospection", visible:true },
+  { id:"favoris", label:"Favoris", hash:"#/favoris", visible:true },
+  { id:"historique", label:"Historique", hash:"#/historique", visible:false },
+];
+// Vue d'un onglet autonome (Estimer, Investir, Prospection) : la fonction de route vit dans son module (js/estimer.js…).
+// Module absent ou en échec de chargement : message dans le volet plutôt qu'une page blanche.
+function routeVue(fnName, viewId, query) {
+  const fn = typeof window !== "undefined" ? window[fnName] : null;
+  if (typeof fn === "function") return fn(query || "");
+  const el = document.getElementById(viewId);
+  if (el) el.innerHTML = `<p class="hint">Ce module n'a pas pu être chargé. Rechargez la page.</p>`;
+}
+const ROUTES = [
+  { tab:"dpe", re:/^#\/dpe(?:\?(.*))?$/, run:(m, force) => routeDpe(m[1] || "", force) },
+  { tab:"dpe", re:/^#\/bien\/([^/?]+)(?:\/([^/?]+))?$/, run:m => {
+    let num;
+    try { num = decodeURIComponent(m[1]); }
+    catch { history.replaceState(null, "", "#/dpe"); return route(); } // hash malformé
+    return routeBien(num, m[2]);
+  } },
+  { tab:"favoris", view:"favoris", re:/^#\/favoris$/, run:() => routeFavoris() },
+  { tab:"favoris", view:"comparer", re:/^#\/comparer(?:\?(.*))?$/, run:m => routeComparer(m[1] || "") },
+  { tab:"estimer", re:/^#\/estimer(?:\?(.*))?$/, run:m => routeVue("routeEstimer", "estView", m[1]) },
+  { tab:"investir", re:/^#\/investir(?:\?(.*))?$/, run:m => routeVue("routeInvestir", "invView", m[1]) },
+  { tab:"commune", re:/^#\/commune(?:\?(.*))?$/, run:m => routeVue("routeCommune", "comView", m[1]) },
+  { tab:"prospection", re:/^#\/prospection(?:\?(.*))?$/, run:m => routeVue("routeProspection", "proView", m[1]) },
+];
+
+const Router = {
+  // Champs non vides du formulaire (tolérances omises si elles valent leur défaut) → #/dpe?…
+  hashFor(d, extra) {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(d)) {
+      if (v === "" || v == null) continue;
+      if (k.endsWith("Tol") && form.elements[k]?.defaultValue === String(v)) continue;
+      p.set(k, v);
+    }
+    if (extra) for (const [k, v] of Object.entries(extra)) p.set(k, v);
+    const q = p.toString();
+    return "#/dpe" + (q ? "?" + q : "");
+  },
+  // force : relancer la vue même si le hash est identique (ex. bouton Rechercher).
+  navigate(hash, force) {
+    if (location.hash !== hash) location.hash = hash; // déclenche hashchange → route()
+    else if (force) route(true);
+  },
+  ficheHash(numero, tab) { return "#/bien/" + encodeURIComponent(numero) + (tab && tab !== "bien" ? "/" + tab : ""); },
+  openBien(numero, tab) { Router.navigate(Router.ficheHash(numero, tab)); },
+  // Fiche ouverte depuis une vue autonome (Prospection…) : « Retour » ramène à cette vue plutôt qu'à la liste DPE.
+  backToList() { Router.navigate(Router.origin || S.listHash || "#/dpe"); },
+  origin:null,      // hash de la vue d'où la fiche a été ouverte (null : liste DPE)
+  lastHash:{},      // dernier hash de chaque vue autonome, pour que son onglet retrouve la saisie et les résultats
+};
+
+function route(force) {
+  const hash = location.hash || "#/dpe";
+  for (const r of ROUTES) {
+    const m = hash.match(r.re);
+    if (m) {
+      markTab(r.tab); setView(r.view || r.tab);
+      const t = TABS.find(x => x.id === r.tab);
+      document.title = t && r.tab !== "dpe" ? `${t.label} — Retrouver un DPE` : "Retrouver un DPE"; // titre d'onglet et d'historique
+      return r.run(m, force);
+    }
+  }
+  history.replaceState(null, "", "#/dpe"); // hash inconnu : remplace l'entrée d'historique au lieu de la piéger
+  route();
+}
+
+// Vue affichée : « dpe » (formulaire + résultats + fiche) ou « favoris » / « comparer » (volet #favView).
+function setView(v) {
+  const prev = document.body.dataset.view;
+  document.body.dataset.view = v;
+  if (v === "dpe" && prev && prev !== "dpe") setTimeout(() => { map.invalidateSize(); if (satmap) satmap.invalidateSize(); }, 0); // cartes mesurées une fois visibles
+}
+function routeFavoris() {
+  renderFavoris();
+  window.scrollTo(0, 0);
+  $("#favTitle")?.focus({ preventScroll:true });
+}
+async function routeComparer(query) {
+  await renderComparateur(query);
+  window.scrollTo(0, 0);
+  $("#favTitle")?.focus({ preventScroll:true });
+}
+
+async function routeDpe(query, force) {
+  // Retour depuis une fiche vers la liste déjà chargée : pas de nouvelle requête.
+  if (!force && S.listHash && S.listHash === location.hash) {
+    ++S.token; busy(false); // invalide toute requête en vol (recherche, élargissement, « Charger plus »)
+    if (S.d) fillForm(S.d); // le formulaire peut contenir une saisie abandonnée (recherche annulée)
+    closeDetail(true);
+    updateStatus();
+    return;
+  }
+  // Le hash porte les critères d'ORIGINE ; « elargi=n » rejoue l'étape n du plan d'élargissement.
+  const params = Object.fromEntries(new URLSearchParams(query));
+  const n = parseInt(params.elargi, 10);
+  delete params.elargi;
+  fillForm(params);
+  const orig = formData();
+  if (!orig.loc && !orig.numero) { resetResults(); return; }
+  const step = n >= 1 ? wideningPlan(orig)[n - 1] : null;
+  if (!step && "elargi" in Object.fromEntries(new URLSearchParams(query))) {
+    // elargi hors plage : on relance la recherche d'origine et on normalise le hash (sans elargi)
+    const q = new URLSearchParams(query); q.delete("elargi");
+    history.replaceState(null, "", "#/dpe" + (q.toString() ? "?" + q : ""));
+  }
+  if (step) {
+    fillForm(step.d); // le formulaire montre ce qui est réellement recherché
+    await runSearch(step.d, location.hash, { dScore:orig, note:widenNote(step) });
+    return;
+  }
+  await runSearch(orig, location.hash);
+}
+
+async function routeBien(num, tab) {
+  const hash = location.hash;
+  if (tab && !FICHE_TABS.some(t => t.id === tab)) { // onglet inconnu : on revient à la forme canonique
+    history.replaceState(null, "", Router.ficheHash(num));
+    tab = "bien";
+  }
+  tab = tab || "bien";
+  const row = S.rows.find(r => r.numero_dpe === num);
+  if (row) {
+    if (busyNow()) { ++S.token; busy(false); updateStatus(); } // une requête en vol fermerait la fiche à son retour
+    if (fiche && S.sel === num) selectTab(tab); else showDetail(row, tab);
+    return;
+  }
+  fillForm({ numero:num });
+  await runSearch(formData(), Router.hashFor({ numero:num }));
+  if (location.hash !== hash) return; // l'utilisateur a navigué ailleurs pendant la recherche
+  const found = S.rows.find(r => r.numero_dpe === num);
+  if (found) showDetail(found, tab);
+}
+
+function renderTabs() {
+  $("#tabs").innerHTML = TABS.filter(t => t.visible)
+    .map(t => `<a href="${t.hash}" data-tab="${t.id}">${esc(t.label)}</a>`).join("");
+  if (typeof favUpdateBadge === "function") favUpdateBadge(); // badge « nouveaux DPE » (les comptes peuvent être déjà arrivés)
+}
+// L'onglet « Retrouver un DPE » ramène à la liste en cours (sans effacer formulaire ni résultats).
+$("#tabs").addEventListener("click", e => {
+  const a = e.target.closest("a[data-tab]");
+  if (!a) return;
+  const t = a.dataset.tab;
+  const last = t === "dpe" ? S.listHash : Router.lastHash[t];
+  if (last) { e.preventDefault(); Router.navigate(last); }
+});
+// Vue autonome d'un hash (estimer, investir, prospection) ou null.
+const vueOf = h => (/^#\/(estimer|investir|prospection|commune)(?:\?|$)/.exec(h || "") || [])[1] || null;
+function markTab(id) {
+  $$("#tabs a").forEach(a => a.dataset.tab === id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+}
+
+window.addEventListener("hashchange", e => {
+  // oldURL porte l'état final de la vue quittée (les vues le tiennent à jour par history.replaceState).
+  const oldH = e.oldURL ? new URL(e.oldURL).hash : "", newH = location.hash;
+  const v = vueOf(oldH);
+  if (v) Router.lastHash[v] = oldH;
+  if (/^#\/bien\//.test(newH)) { if (v) Router.origin = oldH; }
+  else Router.origin = null;
+  route();
+});
+// Scripts en fin de body : DOMContentLoaded suffit (inutile d'attendre tuiles et CDN du « load »).
+document.addEventListener("DOMContentLoaded", () => { renderTabs(); route(); });

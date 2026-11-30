@@ -1,0 +1,61 @@
+/* Styles propres au module js/commune.js et js/passoires.js (voir css/vues.css pour la visibilité des vues). */
+#comView .comform { margin:0 0 12px; }
+.comac { position:relative; max-width:640px; }
+#comList { position:absolute; z-index:1200; left:0; right:0; margin:2px 0 0; padding:0; list-style:none; background:var(--card);
+  border:1px solid var(--line); border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,.12); max-height:260px; overflow-y:auto; }
+#comList[hidden] { display:none; }
+#comList li { padding:9px 10px; cursor:pointer; }
+#comList li:hover, #comList li[aria-selected="true"] { background:#e3edff; }
+#comArr { max-width:640px; }
+.comtype { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 0; }
+.comtype button { width:auto; }
+.comtype button[aria-pressed="true"] { background:var(--accent); color:#fff; }
+#comMsg:empty { display:none; }
+.comnom { margin:14px 0 8px; font-size:16px; }
+.comkpis { margin-top:8px; }
+.comchart { max-width:760px; }
+.comsvg { display:block; width:100%; height:auto; max-width:100%; }
+.comdet { margin:8px 0; }
+.comdet summary { cursor:pointer; padding:6px 0; }
+.comtbl { max-width:760px; }
+.comsort { width:auto; padding:2px 0; background:none; color:var(--muted); font-size:12px; font-weight:600; border:0; cursor:pointer; text-align:left; }
+.comsort:hover { color:var(--accent); text-decoration:underline; }
+.combarcell { width:30%; }
+.combar { display:block; height:8px; background:#e3e6eb; border-radius:4px; overflow:hidden; }
+.combar i { display:block; height:100%; background:var(--accent); }
+#comMap { height:380px; border-radius:8px; border:1px solid var(--line); margin:8px 0; }
+#comMap[hidden] { display:none; }
+.comleg { list-style:none; margin:0 0 8px; padding:0; display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; }
+.comleg i { display:inline-block; width:16px; height:12px; margin-right:6px; vertical-align:middle; border:1px solid #98a2b3; border-radius:2px; }
+.comleg i.comgris { background:repeating-linear-gradient(45deg, #d3d7de 0 4px, #f3f4f6 4px 8px); }
+.comwarn { margin:10px 0; padding:8px 10px; border-left:3px solid #f0b40f; background:#fffaf0; }
+.comabsent { padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:#f9fafb; max-width:760px; }
+.comlinks { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0; }
+#comView .btnlink { width:auto; }
+.comretry { margin-left:8px; }
+
+@media (max-width:700px) {
+  #comMap { height:260px; }
+  .combarcell { display:none !important; }
+}
+/* Tableaux en cartes sous 700 px (écran seulement ; l'impression garde le tableau) */
+@media screen and (max-width:700px) {
+  #comView .comtbl, #comView .comtbl tbody, #comView .comtbl tr, #comView .comtbl td { display:block; width:100%; }
+  #comView .comtbl thead { display:none; }
+  #comView .comtbl tr { border:1px solid var(--line); border-radius:8px; margin-bottom:10px; padding:6px 10px; background:var(--card); }
+  #comView .comtbl td { display:flex; justify-content:space-between; align-items:center; gap:12px; border:0; padding:4px 0; text-align:right; white-space:normal; }
+  #comView .comtbl td::before { content:attr(data-label); color:var(--muted); font-size:12px; font-weight:600; text-align:left; flex:none; }
+  /* Les rues restent triables : les en-têtes masqués sont remplacés par une barre de tri visible */
+  #comRues .comtbl thead { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+  #comRues .comtbl thead tr { display:flex; flex-wrap:wrap; gap:8px; border:0; padding:0; margin:0; background:none; }
+  #comRues .comtbl thead th { display:block; padding:0; border:0; width:auto; }
+  #comRues .comtbl thead th:first-child { display:none; }
+  #comRues .comsort { min-height:44px; padding:0 12px; border:1px solid var(--accent); border-radius:6px; color:var(--accent); }
+}
+@media (max-width:700px), (pointer:coarse) {
+  #comList li { min-height:44px; display:flex; align-items:center; }
+  .comtype button, #comView .btnlink, #comView button.sec { min-height:44px; }
+  #comView .btnlink { display:inline-flex; align-items:center; }
+  .comdet summary { min-height:44px; display:flex; align-items:center; }
+  .comsort { min-height:44px; }
+}
