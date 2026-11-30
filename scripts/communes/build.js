@@ -20,7 +20,8 @@ const ADEME_URL = "https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant
 const INSEE_URL = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/";
 const GEO_URL = "https://geo.api.gouv.fr/departements/";
 const ESSAIS = 3;
-const ATTENTE_MS = [5000, 20000, 60000];
+const ATTENTE_MS = [5000, 20000, 60000, 120000];
+const ESSAIS_INSEE = 5; // l'API BDM de l'INSEE a des coupures de quelques minutes : 5 essais ≈ 3 min 25 s d'attente cumulée
 
 // Départements : 01…95 (2A, 2B), 971–974. Alsace-Moselle (57, 67, 68) et Mayotte (976) n'ont pas de fichiers DVF.
 const SANS_DVF = new Set(["57", "67", "68", "976"]);
@@ -66,11 +67,13 @@ function parseArgs(argv) {
 // ---- Réseau (objet `reseau` : les tests y substituent des simulations) ----------------------------------------------------
 const reseau = {
   delaiAdeme: 500, // pause entre deux pages ADEME
+  attentesMs: ATTENTE_MS, // pauses entre deux essais de fetchRetry (les tests les mettent à 0)
 
-  // fetch avec reprises (3 essais, attente croissante). 404 → null. Les autres erreurs sont relancées après les essais.
-  async fetchRetry(url, { timeout = 120000, label = url, method = "GET" } = {}) {
+  // fetch avec reprises (3 essais par défaut, attente croissante). 404 → null. Les autres erreurs sont relancées après les essais.
+  async fetchRetry(url, { timeout = 120000, label = url, method = "GET", essais = ESSAIS } = {}) {
     let derniere;
-    for (let k = 0; k < ESSAIS; k++) {
+    essais = Math.min(essais, reseau.attentesMs.length + 1);
+    for (let k = 0; k < essais; k++) {
       try {
         const res = await fetch(url, { method, signal: AbortSignal.timeout(timeout), headers: { "User-Agent": "dpe-finder-build" } });
         if (res.status === 404) return null;
@@ -78,7 +81,7 @@ const reseau = {
         return res;
       } catch (e) {
         derniere = e;
-        if (k < ESSAIS - 1) { warn(`${label} : ${e.message}, nouvel essai dans ${ATTENTE_MS[k] / 1000} s`); await sleep(ATTENTE_MS[k]); }
+        if (k < essais - 1) { warn(`${label} : ${e.message}, nouvel essai dans ${reseau.attentesMs[k] / 1000} s`); await sleep(reseau.attentesMs[k]); }
       }
     }
     throw new Error(`${label} : ${derniere && derniere.message}`);
@@ -110,7 +113,7 @@ const reseau = {
 
   // Indice INSEE-Notaires : série vide ou indisponible → erreur (pas de medNow null silencieux).
   async indexInsee(idbank) {
-    const res = await reseau.fetchRetry(`${INSEE_URL}${idbank}?startPeriod=2018-Q1`, { label: "INSEE " + idbank });
+    const res = await reseau.fetchRetry(`${INSEE_URL}${idbank}?startPeriod=2018-Q1`, { label: "INSEE " + idbank, essais: ESSAIS_INSEE });
     const idx = res ? A.parseSdmxIndex(await res.text()) : null;
     if (!idx) throw new Error("indice INSEE " + idbank + " indisponible ou vide");
     return idx;
@@ -145,7 +148,7 @@ const reseau = {
         return { mutations, lignes, dateMin, dateMax };
       } catch (e) {
         derniere = e;
-        if (k < ESSAIS - 1) { warn(`DVF ${annee}/${dep} : ${e.message}, nouvel essai dans ${ATTENTE_MS[k] / 1000} s`); await sleep(ATTENTE_MS[k]); }
+        if (k < ESSAIS - 1) { warn(`DVF ${annee}/${dep} : ${e.message}, nouvel essai dans ${reseau.attentesMs[k] / 1000} s`); await sleep(reseau.attentesMs[k]); }
       }
     }
     throw new Error(`DVF ${annee}/${dep} : ${derniere && derniere.message}`);
@@ -223,7 +226,15 @@ async function traiterDepartement(dep, o, annees, genere) {
     const r = { code_insee_ban: insee, code_departement_ban: dep, code_region_ban: region };
     const z = { A: pickIndex(r, "A"), M: pickIndex(r, "M") };
     zonesCommune.set(insee, z);
-    for (const ty of ["A", "M"]) if (!indices.has(z[ty].idbank)) indices.set(z[ty].idbank, await reseau.indexInsee(z[ty].idbank));
+    for (const ty of ["A", "M"]) {
+      const id = z[ty].idbank;
+      if (indices.has(id)) continue;
+      // o.cacheInsee (créé par main) : une série déjà téléchargée pour un autre département de la même région n'est pas redemandée.
+      // Seuls les succès sont mis en cache.
+      let idx = o.cacheInsee && o.cacheInsee.get(id);
+      if (!idx) { idx = await reseau.indexInsee(id); if (o.cacheInsee) o.cacheInsee.set(id, idx); }
+      indices.set(id, idx);
+    }
   }
 
   // 4. DPE ADEME du département (une seule fois), aux dates utiles : DPE établis au plus tard 1 mois après la dernière vente
@@ -284,6 +295,7 @@ function ecrireMeta(out, genere, periodes, source = null, { garderSource = false
 // ---- Programme -----------------------------------------------------------------------------------------------------------
 async function main(argv = process.argv.slice(2)) {
   const o = parseArgs(argv);
+  o.cacheInsee = new Map();
   if (o.aide) { console.log("node scripts/communes/build.js [--deps 69,01] [--out data/communes] [--no-dpe] [--tolerer-dpe] [--years 2021,2022]"); return 0; }
   const deps = o.deps && o.deps.length ? o.deps : tousDepartements();
   const genere = new Date().toISOString().slice(0, 10);
