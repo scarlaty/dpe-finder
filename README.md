@@ -1,52 +1,194 @@
+<div align="center">
+
 # DPE Finder
 
-Retrouver un DPE — et donc un bien immobilier — à partir des informations d'une annonce (consommation, GES, surface, code postal…), puis le comparer visuellement aux photos de l'annonce.
+**Retrouvez le DPE d'une annonce, estimez le bien, mesurez le marché.**
+Un outil gratuit, sans compte et sans serveur, construit uniquement sur les données publiques françaises (ADEME, DVF, INSEE, IGN).
 
-**Utiliser en ligne :** https://scarlaty.github.io/dpe-finder/
+[**Ouvrir l'application →**](https://scarlaty.github.io/dpe-finder/)
+
+![Site statique](https://img.shields.io/badge/site-100%25%20statique-2ea44f)
+![Données ouvertes](https://img.shields.io/badge/données-ouvertes-1f6feb)
+![Sans compte](https://img.shields.io/badge/compte-aucun-6e7781)
+![Tests](https://img.shields.io/badge/tests-node%20--test-8250df)
+
+![Recherche inverse d'un DPE : formulaire, carte et résultats classés](docs/captures/01-recherche.png)
+
+</div>
+
+---
+
+## En bref
+
+Une annonce immobilière affiche une consommation, des émissions de GES, une surface et un code postal… mais rarement l'adresse. **DPE Finder** retrouve le diagnostic correspondant dans la base de l'ADEME, puis rassemble tout ce que les données publiques disent du bien et de son quartier : ventes réelles, estimation actualisée, loyers, risques, copropriété, historique des diagnostics et travaux.
+
+| Pour les particuliers 🏠 | Pour les professionnels 💼 |
+|---|---|
+| Vérifier une annonce avant une visite | Préparer une estimation ou un avis de valeur |
+| Savoir si un logement pourra encore être loué (loi Climat et Résilience) | Repérer les passoires énergétiques d'un secteur |
+| Estimer un bien sans DPE à partir des ventes voisines | Mesurer l'écart de prix selon l'étiquette DPE |
+| Comparer plusieurs biens côte à côte | Exporter en CSV, imprimer avec le logo de l'agence |
+
+> Les chiffres sont indicatifs : ce n'est **pas une expertise** ni un conseil en investissement.
+
+---
 
 ## Fonctionnalités
 
-- Recherche inverse dans la base ADEME « DPE Logements existants (depuis juillet 2021) » avec tolérances (les annonces arrondissent les valeurs).
-- Résultats classés par score de proximité, affichés sur une carte.
-- Fonds de carte : plan OpenStreetMap, orthophotos IGN (20 cm), Esri World Imagery.
-- Panneau de détail : vue aérienne zoomée, photos de rue Panoramax à moins de 40 m (classées selon leur orientation vers le bien), visionneuse 360° orientée automatiquement vers l'adresse.
-- Liens directs : DPE complet sur l'observatoire ADEME, Google Street View, Google satellite, Géoportail, Panoramax.
-- Marché autour du bien (rayon 150 / 300 / 500 m) :
-  - **Vente du bien** : repère les ventes DVF à la même adresse ou sur la même parcelle, de même type et de surface à ±10 %. Elle est dite *probable* si le DPE a été établi dans les 12 mois précédant la vente, *possible* sinon.
-  - **Prix au m² constaté** : médiane des prix réellement payés, chacun à sa date de vente.
-  - **Prix au m² estimé aujourd'hui** : les mêmes ventes actualisées avec l'indice INSEE-Notaires des prix des logements anciens (zone la plus locale disponible, par type de logement) jusqu'au dernier trimestre publié.
-  - **Estimation du bien** : surface du DPE × prix au m² estimé aujourd'hui, avec fourchette 25–75 %.
+### 1. Retrouver un DPE à partir d'une annonce
+- **Collez le texte de l'annonce** : consommation, GES, surface, code postal et type sont lus automatiquement.
+- Recherche avec tolérances (les annonces arrondissent), **élargissement automatique** si rien ne sort, score de confiance pour chaque résultat.
+- Prise en compte du **recalcul ADEME de janvier 2026** (coefficient de l'électricité 2,3 → 1,9) : la valeur d'avant comme celle d'après sont reconnues.
+- Résultats sur carte, triables, exportables en CSV ; recherches enregistrables avec un badge « nouveaux DPE ».
 
-## Prix constaté vs prix estimé
+### 2. La fiche du bien, en 7 onglets
 
-| | Prix constaté | Prix estimé aujourd'hui |
-|---|---|---|
-| Nature | Prix réel payé, publié par la DGFiP | Calcul : prix constaté × évolution de l'indice des prix |
-| Date de valeur | Date de chaque vente (2021 → 31/12/2025) | Dernier trimestre publié par l'INSEE (ex. T2 2026, provisoire) |
-| Précision | Exacte pour chaque vente | Tendance sur une zone large (région, département, agglomération) |
+| | |
+|---|---|
+| ![Fiche d'un bien : étiquettes, statut location, validité, recalcul 2026](docs/captures/02-fiche.png) | **Bien** : étiquettes, coût annuel, statut de location (interdiction G 2025, F 2028, E 2034 ; gel des loyers), validité du DPE, effet du recalcul 2026.<br><br>**Photos** : vue aérienne IGN et photos de rue Panoramax orientées vers l'adresse, visionneuse 360°.<br><br>**Risques** (Géorisques), **Immeuble** (registre des copropriétés, étiquettes de l'immeuble), **Historique** (DPE successifs, ventes de la parcelle, reventes rapides), **Travaux** (audits énergétiques réels). |
 
-Il n'existe pas de source ouverte de ventes plus récente que DVF (décalage d'environ 6 mois, mise à jour semestrielle) : l'estimation actualisée n'est pas une expertise.
+### 3. Le marché autour du bien
 
-## Utilisation locale
+| | |
+|---|---|
+| ![Ventes DVF autour du bien, prix au m² constaté et actualisé, estimation](docs/captures/03-marche.png) | Ventes réelles **DVF** dans un rayon de 150 à 500 m, **surface Carrez** quand elle existe, prix d'un parking ou d'une cave du secteur.<br><br>Prix **constaté** (à la date de chaque vente) et prix **actualisé** avec l'indice INSEE-Notaires, **estimation** avec fourchette, détection de la **vente probable du bien** lui-même. |
+| ![Rendement locatif et effet de l'étiquette DPE sur les prix](docs/captures/04-valeur-verte.png) | **Rendement locatif** (Carte des loyers), autres marchés (VEFA, enchères, terrains, locaux commerciaux).<br><br>**Effet de l'étiquette sur les prix** : chaque vente du rayon est rapprochée de son DPE, puis comparée par groupe A–C / D–E / F–G, avec des seuils d'échantillon explicites. |
 
-Aucune installation : ouvrir `index.html` dans un navigateur.
+### 4. Estimer un bien sans DPE
+
+![Onglet Estimer : estimation pondérée, carte des comparables, tableau à cocher](docs/captures/05-estimer.png)
+
+Adresse, type, surface, pièces : les ventes voisines sont **pondérées** (distance, surface, ancienneté, pièces), actualisées, et chaque comparable peut être **coché ou décoché** avec recalcul immédiat. L'**avis de valeur** s'imprime en PDF avec l'en-tête de l'agence.
+
+### 5. Investir
+
+![Onglet Investir : loyer estimé, rendements brut et net, repère communal, alerte DPE](docs/captures/06-investir.png)
+
+Loyer estimé selon le type et le nombre de pièces, **rendement brut et net** (frais de notaire, travaux, charges, taxe foncière), repère communal, rappel des **interdictions de louer** selon l'étiquette.
+
+### 6. Le marché d'une commune
+
+| | |
+|---|---|
+| ![Onglet Commune : prix médians et évolution trimestrielle](docs/captures/07-commune.png) | Prix médian récent et sur 5 ans, **évolution trimestrielle**, prix par nombre de pièces, **classement des rues**. |
+| ![Carte du prix au m² par section cadastrale et valeur verte de la commune](docs/captures/08-commune-carte.png) | **Carte du prix au m² par section cadastrale** et **valeur verte de la commune** : écart de prix selon l'étiquette DPE, calculé sur l'ensemble des ventes. |
+
+### 7. Prospection et gisement de passoires
+
+| | |
+|---|---|
+| ![Onglet Prospection : DPE récents d'un secteur sur carte et en tableau](docs/captures/09-prospection.png) | **DPE récents** d'un secteur (7 à 90 jours), filtrés par type et étiquette, sur carte, en tableau et en CSV ; prospections enregistrées avec compteur de nouveautés. |
+| ![Gisement de passoires : valeur estimée avec décote et gain potentiel](docs/captures/10-passoires.png) | **Gisement de passoires** d'une commune : valeur estimée avec la décote constatée localement, **gain potentiel** d'une rénovation, statut de location. |
+
+> Rappel RGPD affiché dans l'outil : la distribution de courriers en boîtes aux lettres est permise ; le démarchage nominatif à partir de ces données est interdit. Les DPE ne contiennent aucun nom.
+
+### 8. Sur mobile
+
+<p align="center">
+  <img src="docs/captures/11-mobile-commune.png" alt="Vue Commune sur mobile" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/captures/12-mobile-fiche.png" alt="Fiche d'un bien sur mobile" width="260">
+</p>
+
+Interface pensée pour le téléphone : tableaux en cartes, cibles tactiles de 44 px, bandeau compact. Navigation au clavier et lecteurs d'écran pris en compte (onglets ARIA, libellés, tableaux équivalents aux graphiques).
+
+*Captures réalisées à Lyon 3e ; les adresses sont volontairement floutées.*
+
+---
+
+## Comment ça marche
+
+```mermaid
+flowchart LR
+  U[Navigateur] -->|recherche, fiche| ADEME[(API ADEME<br>DPE, audits)]
+  U -->|ventes par section| DVF[(API DVF<br>Etalab)]
+  U --> AUTRES[(INSEE, IGN, Géorisques,<br>data.gouv, Panoramax)]
+  U -->|vue Commune| PAGES[GitHub Pages<br>data/communes/*.json]
+  GA[GitHub Action<br>contrôle mensuel] -->|fichiers DVF + DPE| AGG[Agrégats par commune]
+  AGG -->|archive de release| PAGES
+```
+
+- **Aucun serveur, aucun compte** : tout est appelé depuis le navigateur, sur des API publiques compatibles CORS. Favoris, recherches et logo d'agence restent **dans le navigateur** (`localStorage`).
+- **Une seule exception** : les statistiques par commune, impossibles à calculer en direct, sont précalculées par une GitHub Action puis publiées avec le site (voir [Données par commune](#données-par-commune)).
+- **Sans étape de build** : scripts classiques, le site s'ouvre aussi directement depuis `index.html`.
+
+---
 
 ## Sources de données
 
 | Source | Usage | Licence |
 |---|---|---|
-| [ADEME – data.ademe.fr](https://data.ademe.fr/datasets/dpe03existant) | DPE | Licence Ouverte 2.0 |
-| [IGN Géoplateforme](https://geoservices.ign.fr/) | Orthophotos | Licence Ouverte 2.0 |
-| [Panoramax](https://panoramax.fr/) | Photos de rue | Licence Ouverte 2.0 |
-| [DVF – DGFiP](https://app.dvf.etalab.gouv.fr/) | Ventes immobilières | Licence Ouverte 2.0 |
+| [ADEME – DPE logements existants](https://data.ademe.fr/datasets/dpe03existant), DPE avant juillet 2021, audits énergétiques | DPE, historique, travaux, prospection | Licence Ouverte 2.0 |
+| [DVF – DGFiP / Etalab](https://app.dvf.etalab.gouv.fr/) | Ventes immobilières | Licence Ouverte 2.0 |
 | [INSEE – indices des prix des logements anciens](https://www.insee.fr/fr/statistiques/serie/010567059) | Actualisation des prix | Licence Ouverte 2.0 |
-| [API Carto IGN – cadastre](https://apicarto.ign.fr/api/doc/cadastre) | Sections et parcelles | Licence Ouverte 2.0 |
+| [Carte des loyers](https://www.data.gouv.fr/fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2024/) et rendement locatif (data.gouv) | Loyers, rendement | Licence Ouverte 2.0 |
+| [Registre national des copropriétés](https://www.data.gouv.fr/fr/datasets/registre-national-dimmatriculation-des-coproprietes/) | Syndic, lots | Licence Ouverte 2.0 |
+| [Géorisques](https://www.georisques.gouv.fr/) | Risques naturels et technologiques | Licence Ouverte 2.0 |
+| [IGN Géoplateforme](https://geoservices.ign.fr/), [API Carto cadastre](https://apicarto.ign.fr/api/doc/cadastre), [cadastre Etalab](https://cadastre.data.gouv.fr/) | Orthophotos, géocodage, parcelles, sections | Licence Ouverte 2.0 |
+| [geo.api.gouv.fr](https://geo.api.gouv.fr/) | Communes, départements | Licence Ouverte 2.0 |
+| [Panoramax](https://panoramax.fr/) | Photos de rue | Licence Ouverte 2.0 |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Fond de plan | ODbL |
 | Esri World Imagery | Fond satellite | Conditions Esri |
 
+**Bon usage** : les fiches portent une balise `noindex` (conditions de réutilisation de DVF) ; aucune donnée personnelle n'est collectée ni transmise.
+
+---
+
+## Démarrer
+
+- **En ligne** : https://scarlaty.github.io/dpe-finder/
+- **En local** : ouvrir `index.html` dans un navigateur. Pour la vue Commune (fichiers JSON), servir le dossier :
+
+```bash
+python -m http.server 8000    # puis http://localhost:8000
+```
+
+---
+
+## Données par commune
+
+Les fichiers DVF par commune ne sont pas lisibles depuis un navigateur (pas d'en-tête CORS). Une GitHub Action précalcule donc des agrégats JSON par commune (prix au m² par trimestre, pièces, rues, sections cadastrales, valeur verte DVF × DPE), publiés avec le site sous `data/communes/<dep>/<insee>.json`. Format : [`scripts/communes/FORMAT.md`](scripts/communes/FORMAT.md). Ces fichiers ne sont **jamais commités** dans la branche principale.
+
+**Fonctionnement**
+
+- Workflow « Données DVF par commune » (`.github/workflows/donnees-communes.yml`) : un **contrôle mensuel** léger (le 1er du mois) compare les fichiers geo-dvf (ETag, date, taille) à la signature stockée dans `meta.json` de la dernière archive, et ne reconstruit que s'ils ont changé. DVF est mis à jour deux fois par an, mais pas forcément à une date fixe : d'où un contrôle mensuel plutôt qu'un cron biannuel. Un lancement manuel reconstruit toujours. La reconstruction lance `scripts/communes/build.js` en 6 groupes de départements en parallèle (`timeout-minutes: 350` par groupe, limite GitHub : 360 ; la durée réelle reste à mesurer au premier lancement : en local, le département 69 prend de 1 à 7 minutes selon la vitesse de l'API ADEME), fusionne les parties, puis publie l'archive versionnée `communes-AAAAMMJJ-HHMM.tar.gz` (et `meta.json`) dans la release GitHub au tag fixe `donnees-communes`. L'ancienne archive n'est supprimée qu'après l'envoi réussi de la nouvelle.
+- Garde-fous : une source dégradée (fichier DVF absent, ADEME tronquée, indice INSEE ou région indisponibles) fait échouer le groupe et donc la publication ; la publication échoue aussi si le nombre de communes baisse de plus de 10 % par rapport à l'archive précédente (case « forcer » du lancement manuel pour l'accepter).
+- Workflow « Publier le site » (`.github/workflows/publier-site.yml`) : à chaque push sur `main`, à la demande, et à la fin réussie du workflow de données. Il copie le site, y ajoute la dernière archive de la release (si la release n'existe pas, il publie sans données, sans échouer ; si le téléchargement échoue, il échoue au lieu de publier un site vide), puis déploie sur GitHub Pages.
+- Un cron mensuel maintient aussi le workflow actif : GitHub désactive les workflows planifiés après 60 jours sans activité du dépôt. S'il est désactivé quand même : onglet Actions → « Données DVF par commune » → « Enable workflow ».
+
+**Réglage unique** : dans le dépôt, Settings → Pages → Build and deployment → Source : « GitHub Actions ».
+
+**Lancer à la main** : onglet Actions → « Données DVF par commune » → Run workflow ; le champ « Départements » est facultatif (ex. `69,01` ; vide : toute la France). Une exécution partielle est fusionnée avec l'archive précédente (si cette archive existe mais ne peut pas être téléchargée, l'exécution échoue plutôt que de la remplacer par un seul département). Le site est redéployé automatiquement à la fin ; « Publier le site » peut aussi être relancé seul.
+
+**Générer en local pour tester** (Node 20 ou plus, aucune dépendance) :
+
+```bash
+node scripts/communes/build.js --deps 69 --out data/communes   # ajouter --no-dpe pour sauter la valeur verte (ADEME lente)
+python -m http.server 8000    # puis http://localhost:8000/#/commune?insee=69383
+```
+
+`data/communes/` est ignoré par git. Options : `--deps 69,01` (défaut : tous, sauf 57, 67, 68, 976 qui n'ont pas de fichiers DVF), `--out`, `--no-dpe` (pas de valeur verte), `--tolerer-dpe` (essai local : produit sans valeur verte si l'ADEME échoue ; jamais utilisé par l'Action), `--years 2024,2025`. Le code de sortie est non nul si un département échoue (les autres sont traités, un récapitulatif est affiché).
+
+---
+
+## Développement
+
+Aucune étape de build : `index.html` charge des scripts classiques (`js/core.js`, `cache.js`, `ademe.js`, `parse.js`, `rules.js`, `historique.js`, `travaux.js`, `energie.js`, `risques.js`, `immeuble.js`, `indices.js`, `export.js`, `favoris.js`, `router.js`, `search.js`, `parcelle.js`, `detail.js`, `market.js`, `natures.js`, `valeurverte.js`, `estimer.js`, `investir.js`, `prospection.js`, `passoires.js`, `commune.js`, dans l'ordre d'`index.html`) et les feuilles de style de `css/`.
+
+Les fonctions métier (lecture d'annonce, règles DPE et recalcul 2026, score, rapprochement vente ↔ DPE, pondération des comparables, rendements, agrégats par commune…) sont testées :
+
+```bash
+node --test tests/*.test.js
+```
+
+Feuille de route : [ROADMAP.md](ROADMAP.md).
+
+---
+
 ## Limites
 
-- Seuls les DPE établis depuis juillet 2021 sont couverts.
-- Ventes DVF disponibles de 2021 au 31/12/2025 ; seules les ventes d'un logement unique sont utilisées pour le prix au m² (le prix inclut les dépendances vendues avec).
-- Le champ « étage » de l'ADEME est souvent mal renseigné.
-- La couverture Panoramax est inégale hors des villes ; Google Street View est proposé en lien externe.
+- DPE établis depuis juillet 2021 pour la recherche (les plus anciens apparaissent dans l'historique).
+- Ventes DVF sur les 5 dernières années, avec environ 6 mois de décalage ; pas de DVF en Alsace-Moselle (livre foncier) ni à Mayotte.
+- Prix au m² calculé sur les ventes d'un seul logement ; le prix DVF inclut les dépendances vendues avec (option pour les déduire).
+- Loyers d'annonce, charges comprises, et non loyers signés ; encadrement des loyers non pris en compte.
+- Le champ « étage » de l'ADEME est souvent mal renseigné ; la couverture Panoramax est inégale hors des villes.
