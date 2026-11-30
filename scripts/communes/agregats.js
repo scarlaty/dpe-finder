@@ -4,6 +4,10 @@
 const { toSales, quantile, normVoie, prepSales } = require("../../js/market.js");
 const { valeurVerte } = require("../../js/valeurverte.js");
 
+// Version du format des fichiers (meta.json et <insee>.json, voir FORMAT.md). À incrémenter à chaque champ ajouté ou modifié :
+// le contrôle mensuel (verifier-maj.js) reconstruit alors tout, même si les fichiers geo-dvf n'ont pas changé.
+// v2 (lot 6) : valeurVerte.<type>.groupes.tous.
+const FORMAT_VERSION = 2;
 const MIN_N = 5;          // sous 5 ventes : médiane et quantiles à null
 const MAX_RUES = 30;
 const RECENT_MOIS = 24;
@@ -226,6 +230,9 @@ function valeurVerteType(sales, dpes) {
     const x = v.groupes[g];
     groupes[g] = { n: x.n, medNow: x.med == null ? null : r0(x.med), p25: x.p25 == null ? null : r0(x.p25), p75: x.p75 == null ? null : r0(x.p75) };
   }
+  // Ensemble des ventes utilisées (tous groupes) : référence de l'ajustement de l'estimation selon l'étiquette (js/estimer.js).
+  const t = v.groupes.tous;
+  if (t) groupes.tous = { n: t.n, medNow: t.med == null ? null : r0(t.med), p25: t.p25 == null ? null : r0(t.p25), p75: t.p75 == null ? null : r0(t.p75) };
   const o = { nVentes: v.nVentes, nRattachees: v.nRattachees, nAmbigues: v.nAmbigues, nApprox: v.nApprox, groupes };
   if (!v.actualise) o.actualise = false;
   return o;
@@ -256,7 +263,7 @@ function aggregateCommune({ insee, nom, dep, sales, dpes = null, indices = {}, z
   indice.zone = (zA || zM || {}).zone || null;
   if (zA && zM && zA.zone !== zM.zone) indice.zoneM = zM.zone; // ajout facultatif : zone propre aux maisons si elle diffère
   for (const t of TYPES) indice[t] = indices[t] ? indices[t].last.q : null;
-  const o = { v: 1, insee, nom, dep, genere, periode: { debut: periode.debut, fin: periode.fin }, indice, types, sections: parSection(sectionsSales) };
+  const o = { v: FORMAT_VERSION, insee, nom, dep, genere, periode: { debut: periode.debut, fin: periode.fin }, indice, types, sections: parSection(sectionsSales) };
   if (Object.keys(valeurVerte).length) o.valeurVerte = valeurVerte;
   return o;
 }
@@ -280,5 +287,5 @@ function compactDpe(r, dateMax) {
     classe_altitude: r.classe_altitude };
 }
 
-module.exports = { parseCsvLine, CsvJoiner, DVF_COLS, keepRow, groupMutations, salesFromMutations, parseSdmxIndex, quarter, addMonths,
+module.exports = { FORMAT_VERSION, parseCsvLine, CsvJoiner, DVF_COLS, keepRow, groupMutations, salesFromMutations, parseSdmxIndex, quarter, addMonths,
   quartersBetween, bloc, parTrimestre, parPieces, parRues, parAnnee, parSection, valeurVerteType, aggregateCommune, ADEME_CHAMPS, compactDpe, MIN_N, communeDansDep, dpeComplet };

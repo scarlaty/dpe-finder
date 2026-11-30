@@ -286,7 +286,7 @@ function ecrireMeta(out, genere, periodes, source = null, { garderSource = false
   const periode = periodes.length ? { debut: periodes.map(p => p.debut).sort()[0], fin: periodes.map(p => p.fin).sort().pop() } : null;
   const src = (garderSource && prev.source) || source || prev.source || null;
   fs.mkdirSync(out, { recursive: true });
-  const meta = { v: 1, genere, periode, communes, departements: reels };
+  const meta = { v: A.FORMAT_VERSION, genere, periode, communes, departements: reels };
   if (src) meta.source = src;
   fs.writeFileSync(fichierMeta, JSON.stringify(meta));
   return { communes, departements: reels.length };
