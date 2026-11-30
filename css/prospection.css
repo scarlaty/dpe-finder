@@ -1,0 +1,64 @@
+/* Styles propres au module js/prospection (voir css/vues.css pour la visibilité des vues). */
+#proView [hidden] { display:none; }
+.proform { border:0; padding:0; background:none; }
+.prorow { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr); gap:10px; }
+.proetiq { margin:12px 0 4px; }
+.prochecks { display:flex; flex-wrap:wrap; gap:6px; }
+.prochk { display:inline-flex; align-items:center; gap:6px; margin:0; padding:4px 8px; border:1px solid var(--line); border-radius:6px; color:var(--ink); }
+.prochk input[type=checkbox] { width:auto; margin:0; }
+.proform > button[type=submit] { width:auto; min-width:160px; }
+#proLocErr:empty { display:none; }
+#proLocErr { margin:6px 0; }
+.proacts { margin:10px 0; }
+.prototal { margin:0 0 8px; }
+.prosum { list-style:none; margin:8px 0; padding:0; display:flex; flex-wrap:wrap; gap:8px; }
+.prosum li { padding:4px 10px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+.lbl.nul { background:#5f6b7a; }
+#proMap { height:360px; border-radius:8px; margin:0 0 12px; border:1px solid var(--line); }
+#proRes tbody tr:hover td { cursor:default; }
+#proRes td { overflow-wrap:anywhere; }
+.prolist { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:10px; }
+.procard { border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:var(--card); }
+.procard p { margin:6px 0; }
+.pronotes { margin-top:16px; padding-top:10px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
+.pronotes p { margin:4px 0; }
+
+@media screen and (max-width:700px) {
+  .prorow { grid-template-columns:1fr; }
+  #proMap { height:250px; }
+  .prochk { min-height:44px; }
+  .proform > button[type=submit] { width:100%; }
+  #proView .tbl { overflow-x:visible; }
+  #proRes, #proRes tbody, #proRes tr, #proRes td { display:block; width:100%; }
+  #proRes thead { display:none; }
+  #proRes tr { border:1px solid var(--line); border-radius:8px; margin-bottom:10px; padding:6px 10px; background:var(--card); }
+  #proRes td { display:flex; justify-content:space-between; gap:12px; border:0; padding:4px 0; text-align:right; }
+  #proRes td::before { content:attr(data-label); color:var(--muted); font-size:12px; font-weight:600; text-align:left; flex:none; }
+  #proRes td:empty { display:none; }
+  #proRes td[data-label="Adresse"] { display:block; text-align:left; font-weight:600; }
+  #proRes td[data-label="Adresse"]::before { display:none; }
+  #proRes td[data-label="Fiche"]::before { display:none; }
+  #proRes td a { display:inline-block; padding:12px 6px; min-height:44px; }
+  .prolist { grid-template-columns:1fr; }
+  .procard .btnlink { display:inline-flex; align-items:center; min-height:44px; }
+}
+@media (pointer:coarse) {
+  .prochk { min-height:44px; }
+  .procard .btnlink { display:inline-flex; align-items:center; min-height:44px; }
+}
+
+/* Impression : synthèse et tableau seulement */
+@media print {
+  #proForm, #proActions, .proacts, #proSaveMsg, #proSaved, #proMap, #proStatus { display:none !important; }
+  #proRes { font-size:8.5pt; }
+  #proRes a { text-decoration:none; color:#000; }
+  #proRes tr { break-inside:avoid; }
+  .prosum li { border:1px solid #999; }
+}
+
+/* Grand écran : pas de coupure au milieu des mots courts (type, dates, surface, conso, lien) ; adresse et complément gardent le retour à la ligne. */
+@media screen and (min-width:701px) {
+  #proRes td { overflow-wrap:normal; }
+  #proRes td:is([data-label="Type"], [data-label="Surface"], [data-label="Conso"], [data-label="Établi le"], [data-label="Reçu le"], [data-label="Fiche"]) { white-space:nowrap; }
+  #proRes td:is([data-label="Adresse"], [data-label="Complément"]) { overflow-wrap:anywhere; }
+}

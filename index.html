@@ -7,742 +7,201 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.min.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.js"></script>
-<style>
-  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2330; --muted:#667085; --line:#e3e6eb; --accent:#1f6feb; }
-  * { box-sizing:border-box; }
-  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
-  header { padding:16px 20px; border-bottom:1px solid var(--line); background:var(--card); }
-  header h1 { margin:0; font-size:18px; }
-  header p { margin:4px 0 0; color:var(--muted); }
-  main { display:grid; grid-template-columns:340px 1fr; gap:16px; padding:16px 20px; }
-  @media (max-width:900px){ main { grid-template-columns:1fr; padding:16px; } }
-  form, .panel { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; }
-  fieldset { border:0; padding:0; margin:0 0 12px; }
-  legend { font-weight:600; margin-bottom:6px; }
-  label { display:block; font-size:12px; color:var(--muted); margin:6px 0 2px; }
-  input, select { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; }
-  .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .row3 { display:grid; grid-template-columns:2fr 1fr; gap:8px; }
-  button { width:100%; padding:9px; border:0; border-radius:6px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
-  button:disabled { opacity:.6; cursor:wait; }
-  .hint { font-size:12px; color:var(--muted); }
-  #map { height:340px; border-radius:8px; margin-bottom:12px; border:1px solid var(--line); }
-  #status { margin:0 0 8px; color:var(--muted); }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { font-weight:600; color:var(--muted); font-size:12px; white-space:nowrap; }
-  tr:hover td { background:#f0f5ff; cursor:pointer; }
-  .tbl { overflow-x:auto; }
-  .lbl { display:inline-block; min-width:22px; text-align:center; border-radius:4px; color:#fff; font-weight:700; padding:0 4px; }
-  .A{background:#009c6d}.B{background:#52b153}.C{background:#78bd76;}.D{background:#f4e70f;color:#333}.E{background:#f0b40f;color:#333}.F{background:#eb8235}.G{background:#d7221f}
-  .score { font-variant-numeric:tabular-nums; }
-  a { color:var(--accent); }
-  tr.sel td { background:#e3edff; }
-  #detail { border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:12px; }
-  #detail h2 { margin:0 0 2px; font-size:16px; }
-  .btns { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 10px; }
-  .btns a { padding:5px 10px; border:1px solid var(--line); border-radius:6px; text-decoration:none; font-size:13px; }
-  .btns a:hover { background:#f0f5ff; }
-  .cmp { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
-  @media (max-width:1100px){ .cmp { grid-template-columns:1fr; } }
-  #satmap { height:360px; border-radius:8px; border:1px solid var(--line); }
-  .cmp h3 { margin:0 0 6px; font-size:13px; color:var(--muted); font-weight:600; }
-  #photos { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; max-height:360px; overflow-y:auto; }
-  .ph { position:relative; cursor:pointer; border-radius:6px; overflow:hidden; background:#ddd; aspect-ratio:4/3; }
-  .ph img { width:100%; height:100%; object-fit:cover; display:block; }
-  .ph span { position:absolute; left:0; right:0; bottom:0; padding:3px 6px; font-size:11px; color:#fff; background:linear-gradient(transparent,rgba(0,0,0,.75)); }
-  .ph.face { outline:3px solid #2da44e; outline-offset:-3px; }
-  #lightbox { position:fixed; inset:0; background:rgba(0,0,0,.88); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:2000; padding:16px; }
-  #lightbox[hidden] { display:none; }
-  #lightbox img { max-width:100%; max-height:82vh; border-radius:6px; }
-  #lbPano { width:min(1200px,100%); height:78vh; border-radius:6px; overflow:hidden; }
-  #lightbox img[hidden], #lbPano[hidden] { display:none; }
-  #lightbox p { color:#eee; margin:10px 0 0; text-align:center; }
-  #lightbox a { color:#9cc2ff; }
-  #lbClose { position:absolute; top:10px; right:16px; width:auto; background:none; font-size:28px; padding:0 8px; }
-  #market { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; }
-  #market h3 { margin:0 0 6px; font-size:14px; }
-  .mkctl { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:10px; font-size:13px; }
-  .mkctl select { width:auto; padding:3px 6px; }
-  .mkctl label { display:inline; margin:0; color:var(--ink); font-size:13px; }
-  .mkctl input[type=checkbox] { width:auto; vertical-align:middle; }
-  .kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:10px; }
-  @media (max-width:900px){ .kpis { grid-template-columns:1fr; } }
-  .kpi { border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
-  .kpi .k { font-size:12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.02em; }
-  .kpi .v { font-size:22px; font-weight:700; margin:2px 0; font-variant-numeric:tabular-nums; }
-  .kpi .s { font-size:12px; color:var(--muted); }
-  .kpi.est { border-color:#1f6feb; background:#f3f7ff; }
-  .tag { display:inline-block; font-size:11px; font-weight:700; padding:1px 6px; border-radius:10px; vertical-align:middle; }
-  .tag.date { background:#eef0f3; color:#444; }
-  .tag.estim { background:#dbe8ff; color:#1349a8; }
-  .sale { border:2px solid #2da44e; background:#f1faf3; border-radius:8px; padding:10px 12px; margin-bottom:10px; }
-  .sale b { font-size:15px; }
-  .sale.weak { border:1px dashed #9aa4b2; background:#fafbfc; }
-  .sale.weak b { font-size:14px; }
-  .method { font-size:12px; color:var(--muted); margin:6px 0 10px; }
-  .method summary { cursor:pointer; }
-  #mkTable td, #mkTable th { font-size:12px; }
-  #mkTable tr.prob td { background:#e6f6ea; }
-  .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
-</style>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/vues.css">
+<link rel="stylesheet" href="css/marche.css">
+<link rel="stylesheet" href="css/estimer.css">
+<link rel="stylesheet" href="css/investir.css">
+<link rel="stylesheet" href="css/prospection.css">
+<link rel="stylesheet" href="css/commune.css">
 </head>
 <body>
+<div id="printHead" aria-hidden="true"></div>
 <header>
   <h1>Retrouver un DPE</h1>
   <p>Recherche inverse dans la base ADEME « DPE Logements existants (depuis juillet 2021) » à partir des infos d'une annonce.</p>
+  <nav id="tabs" aria-label="Sections"></nav>
 </header>
 <main>
   <form id="f">
-    <fieldset>
+    <fieldset class="annonce">
+      <legend>Annonce</legend>
+      <label for="annonce">Coller le texte de l'annonce</label>
+      <textarea id="annonce" rows="4" aria-describedby="annonceMsg" placeholder="Collez ici le texte de l'annonce : consommation, GES, surface, code postal…"></textarea>
+      <div class="inline">
+        <button type="button" id="fill" class="sec">Remplir</button>
+        <button type="button" id="example" class="sec">Essayer avec un exemple</button>
+      </div>
+      <p id="annonceMsg" class="hint" role="status"></p>
+    </fieldset>
+    <div class="modebar" role="group" aria-label="Mode de saisie">
+      <button type="button" class="seg" data-mode="simple" aria-pressed="true">Mode simple</button>
+      <button type="button" class="seg" data-mode="expert" aria-pressed="false">Mode expert</button>
+    </div>
+    <p id="advNote" class="hint warn" hidden>Critères avancés actifs : passez en mode expert pour les voir.</p>
+    <fieldset class="expert">
       <legend>Numéro de DPE</legend>
-      <input name="numero" placeholder="ex. 2169E0622408L (si connu)">
+      <label for="f-numero">Numéro de DPE (si connu)</label>
+      <input id="f-numero" name="numero" placeholder="ex. 2169E0622408L">
     </fieldset>
     <fieldset>
       <legend>Localisation *</legend>
-      <label>Codes postaux (séparés par des virgules) ou n° de département</label>
-      <input name="loc" placeholder="69003, 69006  —  ou  69">
+      <label for="f-loc">Codes postaux (séparés par des virgules) ou n° de département</label>
+      <input id="f-loc" name="loc" placeholder="69003, 69006  —  ou  69" autocomplete="off">
     </fieldset>
     <fieldset>
       <legend>Valeurs de l'étiquette</legend>
       <div class="row3">
-        <div><label>Conso énergie primaire (kWh/m²/an)</label><input name="conso" type="number" step="any"></div>
-        <div><label>± tolérance</label><input name="consoTol" type="number" step="any" value="1"></div>
+        <div><label for="f-conso">Conso énergie primaire (kWh/m²/an)</label><input id="f-conso" name="conso" type="number" step="any" inputmode="decimal"></div>
+        <div class="expert"><label for="f-consoTol">± tolérance</label><input id="f-consoTol" name="consoTol" type="number" step="any" value="1" inputmode="decimal"></div>
       </div>
       <div class="row3">
-        <div><label>Émissions GES (kg CO₂/m²/an)</label><input name="ges" type="number" step="any"></div>
-        <div><label>± tolérance</label><input name="gesTol" type="number" step="any" value="1"></div>
+        <div><label for="f-ges">Émissions GES (kg CO₂/m²/an)</label><input id="f-ges" name="ges" type="number" step="any" inputmode="decimal"></div>
+        <div class="expert"><label for="f-gesTol">± tolérance</label><input id="f-gesTol" name="gesTol" type="number" step="any" value="1" inputmode="decimal"></div>
       </div>
-      <div class="row">
-        <div><label>Étiquette DPE</label><select name="etiq"><option value="">—</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
-        <div><label>Étiquette GES</label><select name="etiqGes"><option value="">—</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
+      <div class="row expert">
+        <div><label for="f-etiq">Étiquette DPE</label><select id="f-etiq" name="etiq"><option value="">—</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
+        <div><label for="f-etiqGes">Étiquette GES</label><select id="f-etiqGes" name="etiqGes"><option value="">—</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
       </div>
-      <div class="row">
-        <div><label>Coût annuel min (€)</label><input name="coutMin" type="number"></div>
-        <div><label>Coût annuel max (€)</label><input name="coutMax" type="number"></div>
+      <div class="row expert">
+        <div><label for="f-coutMin">Coût annuel min (€)</label><input id="f-coutMin" name="coutMin" type="number" inputmode="numeric"></div>
+        <div><label for="f-coutMax">Coût annuel max (€)</label><input id="f-coutMax" name="coutMax" type="number" inputmode="numeric"></div>
       </div>
     </fieldset>
     <fieldset>
       <legend>Logement</legend>
       <div class="row3">
-        <div><label>Surface habitable (m²)</label><input name="surf" type="number" step="any"></div>
-        <div><label>± m²</label><input name="surfTol" type="number" step="any" value="2"></div>
+        <div><label for="f-surf">Surface habitable (m²)</label><input id="f-surf" name="surf" type="number" step="any" inputmode="decimal"></div>
+        <div class="expert"><label for="f-surfTol">± m²</label><input id="f-surfTol" name="surfTol" type="number" step="any" value="2" inputmode="decimal"></div>
       </div>
       <div class="row">
-        <div><label>Type</label><select name="type"><option value="">—</option><option value="appartement">Appartement</option><option value="maison">Maison</option><option value="immeuble">Immeuble</option></select></div>
-        <div><label>Étage (souvent mal renseigné)</label><input name="etage" type="number"></div>
+        <div><label for="f-type">Type</label><select id="f-type" name="type"><option value="">—</option><option value="appartement">Appartement</option><option value="maison">Maison</option><option value="immeuble">Immeuble</option></select></div>
+        <div class="expert"><label for="f-etage">Étage (souvent mal renseigné)</label><input id="f-etage" name="etage" type="number" inputmode="numeric"></div>
       </div>
-      <div class="row">
-        <div><label>Construit après (année)</label><input name="anMin" type="number"></div>
-        <div><label>Construit avant (année)</label><input name="anMax" type="number"></div>
+      <div class="row expert">
+        <div><label for="f-anMin">Construit après (année)</label><input id="f-anMin" name="anMin" type="number" inputmode="numeric"></div>
+        <div><label for="f-anMax">Construit avant (année)</label><input id="f-anMax" name="anMax" type="number" inputmode="numeric"></div>
       </div>
-      <div class="row">
-        <div><label>DPE établi après</label><input name="dateMin" type="date"></div>
-        <div><label>DPE établi avant</label><input name="dateMax" type="date"></div>
+      <div class="row expert">
+        <div><label for="f-dateMin">DPE établi après</label><input id="f-dateMin" name="dateMin" type="date"></div>
+        <div><label for="f-dateMax">DPE établi avant</label><input id="f-dateMax" name="dateMax" type="date"></div>
       </div>
     </fieldset>
     <button id="go">Rechercher</button>
-    <p class="hint">Astuce : conso + GES + code postal suffisent souvent à isoler le bien. Élargissez les tolérances si rien ne sort (les annonces arrondissent les valeurs).</p>
+    <p class="hint">Astuce : conso + GES + code postal suffisent souvent à isoler le bien. Si rien ne sort, utilisez « Élargir automatiquement » (les annonces arrondissent les valeurs).</p>
+    <details id="printCfg" class="pcfg">
+      <summary>Personnaliser l'impression</summary>
+      <p class="hint">Logo et coordonnées imprimés en en-tête des fiches. Ils restent dans ce navigateur (rien n'est envoyé).</p>
+      <label for="pfLogo">Logo (image, 200 Ko maximum après réduction)</label>
+      <input id="pfLogo" type="file" accept="image/*">
+      <div class="pflogo"><img id="pfLogoImg" alt="Aperçu du logo" hidden><button type="button" id="pfLogoDel" class="sec" hidden>Retirer le logo</button></div>
+      <label for="pfNom">Nom (facultatif)</label><input id="pfNom" autocomplete="organization" maxlength="80">
+      <label for="pfTel">Téléphone (facultatif)</label><input id="pfTel" type="tel" autocomplete="tel" maxlength="30">
+      <label for="pfEmail">E-mail (facultatif)</label><input id="pfEmail" type="email" autocomplete="email" maxlength="80">
+      <label class="chk"><input type="checkbox" id="pfAerial"> Inclure la vue aérienne à l'impression (si l'onglet Photos a été ouvert)</label>
+      <p id="pfMsg" class="hint" role="status"></p>
+    </details>
+    <p class="hint">Janvier 2026 : l'ADEME a recalculé les DPE avec le nouveau coefficient de l'électricité. Saisissez la valeur de l'annonce telle quelle : les valeurs d'avant et d'après recalcul sont reconnues. Le GES, lui, n'a pas changé.</p>
   </form>
 
-  <section class="panel">
+<section class="panel" id="dpePanel">
     <div id="map"></div>
-    <p id="status">Renseignez au moins une localisation ou un numéro de DPE.</p>
+    <p id="status" role="status" aria-live="polite">Renseignez au moins une localisation ou un numéro de DPE.</p>
+    <p id="favWarn" class="hint warn" role="status" hidden></p>
+    <div id="actions" class="inline"></div>
     <div id="detail" hidden>
-      <h2 id="dTitle"></h2>
-      <div id="dInfo" class="hint"></div>
-      <div class="btns" id="dLinks"></div>
-      <div class="cmp">
-        <div><h3>Vue aérienne</h3><div id="satmap"></div></div>
-        <div><h3 id="phTitle">Photos de rue (Panoramax)</h3><div id="photos"></div></div>
-      </div>
-      <div id="market">
-        <h3>Ventes et prix au m² autour du bien</h3>
-        <div class="mkctl">
-          <label>Rayon <select id="mkRadius"><option value="150">150 m</option><option value="300" selected>300 m</option><option value="500">500 m</option></select></label>
-          <label><input type="checkbox" id="mkSurf" checked> Surfaces comparables uniquement (±30 %)</label>
-          <span id="mkType" class="hint"></span>
+      <div class="dsticky" id="dSticky">
+        <div class="dbar">
+          <button type="button" id="dBack" class="sec" aria-label="Retour aux résultats"><span class="ic" aria-hidden="true">←</span><span class="tx">Retour aux résultats</span></button>
+          <h2 id="dTitle" tabindex="-1"></h2>
+          <button type="button" id="dCopy" class="sec" aria-label="Copier le lien"><span class="ic" aria-hidden="true">🔗</span><span class="tx">Copier le lien</span></button>
+          <button type="button" id="dFav" class="sec" aria-pressed="false" aria-label="Ajouter aux favoris"><span class="ic" aria-hidden="true">☆</span><span class="tx">Ajouter aux favoris</span></button>
+          <button type="button" id="dPrint" class="sec" aria-label="Imprimer la fiche"><span class="ic" aria-hidden="true">🖨</span><span class="tx">Imprimer la fiche</span></button>
+          <span id="dToast" class="sr" role="status"></span>
         </div>
-        <div id="mkBody" class="hint">—</div>
+        <div id="dInfo" class="hint"></div>
+        <div id="dBadges" class="chips"></div>
+        <div id="dTabs" class="dtabs" role="tablist" aria-label="Sections de la fiche"></div>
       </div>
+      <section id="dp-bien" class="dpanel" role="tabpanel" aria-labelledby="dt-bien" tabindex="0">
+        <div id="dDetail"></div>
+        <div id="dNotes" class="notes"></div>
+        <div class="btns" id="dLinks"></div>
+        <div id="dEnergie"></div>
+      </section>
+      <section id="dp-photos" class="dpanel" role="tabpanel" aria-labelledby="dt-photos" tabindex="0" hidden>
+        <div class="cmp">
+          <div><h3>Vue aérienne</h3><div id="satmap"></div></div>
+          <div><h3 id="phTitle">Photos de rue (Panoramax)</h3><div id="photos"></div></div>
+        </div>
+      </section>
+      <section id="dp-marche" class="dpanel" role="tabpanel" aria-labelledby="dt-marche" tabindex="0" hidden>
+        <div id="market">
+          <h3>Ventes et prix au m² autour du bien</h3>
+          <div class="mkctl">
+            <label>Rayon <select id="mkRadius"><option value="150">150 m</option><option value="300" selected>300 m</option><option value="500">500 m</option></select></label>
+            <label><input type="checkbox" id="mkSurf" checked> Surfaces comparables uniquement (±30 %)</label>
+            <span id="mkType" class="hint"></span>
+          </div>
+          <div id="mkBody" class="hint">—</div>
+        </div>
+        <div id="dRendement"></div>
+        <div id="dAutresVentes"></div>
+        <div id="dValeurVerte"></div>
+      </section>
+      <section id="dp-risques" class="dpanel" role="tabpanel" aria-labelledby="dt-risques" tabindex="0" hidden><div id="dRisques"></div></section>
+      <section id="dp-immeuble" class="dpanel" role="tabpanel" aria-labelledby="dt-immeuble" tabindex="0" hidden><div id="dImmeuble"></div></section>
+      <section id="dp-historique" class="dpanel" role="tabpanel" aria-labelledby="dt-historique" tabindex="0" hidden><div id="dHistorique"></div>
+        <h3 class="subh">Ventes de la parcelle (DVF)</h3><div id="dParcelle"></div></section>
+      <section id="dp-travaux" class="dpanel" role="tabpanel" aria-labelledby="dt-travaux" tabindex="0" hidden><div id="dTravaux"></div></section>
     </div>
+    <div id="resBar" class="inline" hidden>
+      <button type="button" class="sec" id="resCsv">Exporter (CSV)</button>
+      <button type="button" class="sec" id="resSave">Enregistrer cette recherche</button>
+    </div>
+    <div class="sortbar"><label for="sortSel">Trier par</label><select id="sortSel"></select></div>
     <div class="tbl"><table id="res" hidden>
-      <thead><tr><th>Score</th><th>Adresse</th><th>Complément</th><th>Surface</th><th>DPE</th><th>Conso</th><th>GES</th><th>Construit</th><th>Établi le</th><th>Liens</th></tr></thead>
+      <thead><tr></tr></thead>
       <tbody></tbody>
     </table></div>
   </section>
+  <section class="panel" id="favView" aria-live="off"></section>
+  <section class="panel vue" id="estView" aria-labelledby="estTitle"></section>
+  <section class="panel vue" id="invView" aria-labelledby="invTitle"></section>
+  <section class="panel vue" id="proView" aria-labelledby="proTitle"></section>
+  <section class="panel vue" id="comView" aria-labelledby="comTitle"></section>
 </main>
-<div id="lightbox" hidden>
+<div id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Visionneuse de photo">
   <button id="lbClose" aria-label="Fermer">×</button>
   <img id="lbImg" alt="">
   <div id="lbPano"></div>
   <p id="lbCap"></p>
 </div>
 
-<script>
-const API = "https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines";
-const FIELDS = ["numero_dpe","adresse_ban","complement_adresse_logement","complement_adresse_batiment","nom_residence",
-  "numero_etage_appartement","type_batiment","surface_habitable_logement","etiquette_dpe","etiquette_ges",
-  "conso_5_usages_par_m2_ep","emission_ges_5_usages_par_m2","cout_total_5_usages","annee_construction",
-  "periode_construction","date_etablissement_dpe","date_fin_validite_dpe",
-  "numero_voie_ban","nom_rue_ban","code_insee_ban","code_departement_ban","code_region_ban",
-  "coordonnee_cartographique_x_ban","coordonnee_cartographique_y_ban"];
-const MAX = 500;
-
-proj4.defs("EPSG:2154","+proj=lcc +lat_0=46.5 +lon_0=3 +lat_1=49 +lat_2=44 +x_0=700000 +y_0=6600000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs");
-const BASES = {
-  "Plan": () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    { maxZoom:20, maxNativeZoom:19, attribution:"© OpenStreetMap" }),
-  "Satellite IGN": () => L.tileLayer("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
-    { maxZoom:21, maxNativeZoom:19, attribution:"© IGN Géoplateforme" }),
-  "Satellite Esri": () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    { maxZoom:21, maxNativeZoom:19, attribution:"© Esri World Imagery" }),
-};
-function baseLayers(defaultName) {
-  const layers = Object.fromEntries(Object.entries(BASES).map(([k, f]) => [k, f()]));
-  return { layers, def: layers[defaultName] };
-}
-
-const main = baseLayers("Plan");
-const map = L.map("map", { layers:[main.def] }).setView([46.6, 2.5], 5);
-L.control.layers(main.layers).addTo(map);
-const layer = L.layerGroup().addTo(map);
-const salesLayer = L.layerGroup().addTo(map);
-let current = null; // DPE affiché dans le panneau de détail : { r, ll }
-
-const sat = baseLayers("Satellite IGN");
-let satmap = null, satLayer = null;
-function initSatmap() {
-  if (satmap) return;
-  satmap = L.map("satmap", { layers:[sat.def] });
-  L.control.layers(sat.layers).addTo(satmap);
-  satLayer = L.layerGroup().addTo(satmap);
-}
-
-const $ = s => document.querySelector(s);
-const num = v => v === "" || v == null ? null : Number(v);
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-
-function buildParams(d) {
-  const p = new URLSearchParams({ size: MAX, select: FIELDS.join(","), sort: "-date_etablissement_dpe" });
-  if (d.numero) { p.set("numero_dpe_eq", d.numero.trim().toUpperCase()); return p; }
-
-  const loc = d.loc.split(/[,;\s]+/).filter(Boolean);
-  if (!loc.length) throw new Error("Indiquez un code postal ou un département.");
-  if (loc.every(x => /^\d{5}$/.test(x))) p.set("code_postal_ban_in", loc.join(","));
-  else if (loc.length === 1 && /^(\d{2,3}|2[AB])$/i.test(loc[0])) p.set("code_departement_ban_eq", loc[0].toUpperCase());
-  else throw new Error("Localisation : codes postaux à 5 chiffres ou un numéro de département.");
-
-  const range = (field, v, tol) => {
-    if (v == null) return;
-    const t = Math.abs(tol ?? 0);
-    p.set(field + "_gte", v - t); p.set(field + "_lte", v + t);
-  };
-  range("conso_5_usages_par_m2_ep", num(d.conso), num(d.consoTol));
-  range("emission_ges_5_usages_par_m2", num(d.ges), num(d.gesTol));
-  range("surface_habitable_logement", num(d.surf), num(d.surfTol));
-  if (d.etiq) p.set("etiquette_dpe_eq", d.etiq);
-  if (d.etiqGes) p.set("etiquette_ges_eq", d.etiqGes);
-  if (d.type) p.set("type_batiment_eq", d.type);
-  if (d.etage !== "") p.set("numero_etage_appartement_eq", d.etage);
-  if (d.anMin) p.set("annee_construction_gte", d.anMin);
-  if (d.anMax) p.set("annee_construction_lte", d.anMax);
-  if (d.coutMin) p.set("cout_total_5_usages_gte", d.coutMin);
-  if (d.coutMax) p.set("cout_total_5_usages_lte", d.coutMax);
-  if (d.dateMin) p.set("date_etablissement_dpe_gte", d.dateMin);
-  if (d.dateMax) p.set("date_etablissement_dpe_lte", d.dateMax);
-  return p;
-}
-
-// Plus le score est proche de 100, plus le DPE colle aux valeurs saisies.
-function score(r, d) {
-  const parts = [];
-  const add = (val, target, tol) => {
-    if (target == null || val == null) return;
-    parts.push(Math.max(0, 1 - Math.abs(val - target) / Math.max(tol || 1, 0.5) / 2));
-  };
-  add(r.conso_5_usages_par_m2_ep, num(d.conso), num(d.consoTol));
-  add(r.emission_ges_5_usages_par_m2, num(d.ges), num(d.gesTol));
-  add(r.surface_habitable_logement, num(d.surf), num(d.surfTol));
-  return parts.length ? Math.round(100 * parts.reduce((a, b) => a + b) / parts.length) : null;
-}
-
-const lbl = v => v ? `<span class="lbl ${esc(v)}">${esc(v)}</span>` : "";
-const fmtDate = s => s ? new Date(s).toLocaleDateString("fr-FR") : "";
-
-function render(rows, total, d) {
-  const tb = $("#res tbody"); tb.innerHTML = ""; layer.clearLayers(); salesLayer.clearLayers(); $("#detail").hidden = true;
-  rows.forEach(r => r._s = score(r, d));
-  rows.sort((a, b) => (b._s ?? -1) - (a._s ?? -1));
-  const pts = [];
-  for (const r of rows) {
-    let ll = null;
-    if (r.coordonnee_cartographique_x_ban && r.coordonnee_cartographique_y_ban) {
-      const [lon, lat] = proj4("EPSG:2154", "EPSG:4326", [r.coordonnee_cartographique_x_ban, r.coordonnee_cartographique_y_ban]);
-      ll = [lat, lon]; pts.push(ll);
-    }
-    const compl = [r.complement_adresse_logement, r.complement_adresse_batiment, r.nom_residence,
-      r.numero_etage_appartement ? `étage ${r.numero_etage_appartement}` : ""].filter(Boolean).join(" · ");
-    const q = encodeURIComponent(r.adresse_ban || "");
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td class="score">${r._s ?? "–"}</td>
-      <td>${esc(r.adresse_ban)}<br><span class="hint">${esc(r.type_batiment)} · ${esc(r.numero_dpe)}</span></td>
-      <td>${esc(compl)}</td>
-      <td>${r.surface_habitable_logement ?? ""} m²</td>
-      <td>${lbl(r.etiquette_dpe)} ${lbl(r.etiquette_ges)}</td>
-      <td>${r.conso_5_usages_par_m2_ep ?? ""}</td>
-      <td>${r.emission_ges_5_usages_par_m2 ?? ""}</td>
-      <td>${esc(r.annee_construction || r.periode_construction)}</td>
-      <td>${fmtDate(r.date_etablissement_dpe)}</td>
-      <td style="white-space:nowrap">
-        <a target="_blank" rel="noopener" href="https://observatoire-dpe-audit.ademe.fr/afficher-dpe/${encodeURIComponent(r.numero_dpe)}">DPE</a> ·
-        <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${q}">Carte</a>
-      </td>`;
-    const select = () => showDetail(r, ll, compl, tr);
-    tr.addEventListener("click", e => { if (e.target.tagName !== "A") select(); });
-    if (ll) L.circleMarker(ll, { radius:6, weight:1, fillOpacity:.8, color:"#1f6feb" })
-      .bindTooltip(`${esc(r.adresse_ban)} · ${r.surface_habitable_logement ?? "?"} m² · ${esc(r.etiquette_dpe)} ${r.conso_5_usages_par_m2_ep}`)
-      .on("click", select).addTo(layer);
-    tb.appendChild(tr);
-  }
-  $("#res").hidden = !rows.length;
-  if (pts.length) map.fitBounds(pts, { padding:[20,20], maxZoom:17 });
-  $("#status").textContent = !total ? "Aucun DPE trouvé : élargissez les tolérances ou retirez des critères."
-    : total > rows.length ? `${total} DPE correspondent — ${rows.length} affichés. Ajoutez des critères pour affiner.`
-    : `${total} DPE trouvé${total > 1 ? "s" : ""}.`;
-}
-
-const PANORAMAX = "https://api.panoramax.xyz";
-const RADIUS = 40; // mètres autour de l'adresse
-const M_PER_DEG = 111320;
-let detailToken = 0;
-
-// Distance (m) et cap (°, 0 = nord) du point a vers le point b, approximation locale suffisante à < 1 km.
-function distBearing([lat1, lon1], [lat2, lon2]) {
-  const dy = (lat2 - lat1) * M_PER_DEG;
-  const dx = (lon2 - lon1) * M_PER_DEG * Math.cos(lat1 * Math.PI / 180);
-  return { dist: Math.hypot(dx, dy), bearing: (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360 };
-}
-function offset([lat, lon], meters, bearing) {
-  const b = bearing * Math.PI / 180;
-  return [lat + meters * Math.cos(b) / M_PER_DEG, lon + meters * Math.sin(b) / (M_PER_DEG * Math.cos(lat * Math.PI / 180))];
-}
-
-function showDetail(r, ll, compl, tr) {
-  document.querySelectorAll("#res tr.sel").forEach(x => x.classList.remove("sel"));
-  tr.classList.add("sel");
-  $("#detail").hidden = false;
-  $("#dTitle").textContent = r.adresse_ban || "(adresse inconnue)";
-  $("#dInfo").innerHTML = [compl && esc(compl), `${r.surface_habitable_logement ?? "?"} m²`,
-    `${lbl(r.etiquette_dpe)} ${r.conso_5_usages_par_m2_ep ?? "?"} kWh/m²/an`, `${lbl(r.etiquette_ges)} ${r.emission_ges_5_usages_par_m2 ?? "?"} kg CO₂/m²/an`,
-    r.cout_total_5_usages ? `${Math.round(r.cout_total_5_usages)} €/an` : "", esc(r.annee_construction || r.periode_construction),
-    `DPE ${esc(r.numero_dpe)} du ${fmtDate(r.date_etablissement_dpe)}`].filter(Boolean).join(" · ");
-
-  const links = [[`https://observatoire-dpe-audit.ademe.fr/afficher-dpe/${encodeURIComponent(r.numero_dpe)}`, "📄 DPE complet (ADEME)"]];
-  if (ll) {
-    const [lat, lon] = ll.map(v => v.toFixed(6));
-    links.push(
-      [`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`, "🚶 Google Street View"],
-      [`https://www.google.com/maps/@?api=1&map_action=map&center=${lat},${lon}&zoom=20&basemap=satellite`, "🛰️ Google satellite"],
-      [`https://www.geoportail.gouv.fr/carte?c=${lon},${lat}&z=19&l0=ORTHOIMAGERY.ORTHOPHOTOS::GEOPORTAIL:OGC:WMTS(1)&permalink=yes`, "🗺️ Géoportail"],
-      [`${PANORAMAX}/#focus=map&map=19/${lat}/${lon}`, "📷 Panoramax"]);
-  }
-  $("#dLinks").innerHTML = links.map(([h, t]) => `<a target="_blank" rel="noopener" href="${h}">${t}</a>`).join("");
-
-  if (!ll) {
-    $("#photos").innerHTML = `<p class="hint">Pas de coordonnées pour ce DPE.</p>`;
-    $("#mkBody").innerHTML = `<p class="hint">Pas de coordonnées : impossible de chercher les ventes voisines.</p>`;
-    current = null; salesLayer.clearLayers();
-    return;
-  }
-  map.setView(ll, 18);
-  initSatmap();
-  satmap.invalidateSize();
-  satmap.setView(ll, 20);
-  satLayer.clearLayers();
-  L.circleMarker(ll, { radius:8, weight:3, color:"#fff", fillColor:"#d7221f", fillOpacity:1 }).addTo(satLayer);
-  L.circle(ll, { radius:RADIUS, weight:1, color:"#fff", dashArray:"4 4", fill:false }).addTo(satLayer);
-  $("#detail").scrollIntoView({ behavior:"smooth", block:"nearest" });
-  loadPhotos(ll, ++detailToken);
-  current = { r, ll };
-  loadMarket(r, ll);
-}
-
-async function loadPhotos(ll, token) {
-  const box = $("#photos");
-  box.innerHTML = `<p class="hint">Recherche de photos…</p>`;
-  const dLat = RADIUS / M_PER_DEG, dLon = RADIUS / (M_PER_DEG * Math.cos(ll[0] * Math.PI / 180));
-  const bbox = [ll[1] - dLon, ll[0] - dLat, ll[1] + dLon, ll[0] + dLat].map(v => v.toFixed(6)).join(",");
-  let feats;
-  try {
-    const res = await fetch(`${PANORAMAX}/api/search?bbox=${bbox}&limit=100`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    feats = (await res.json()).features || [];
-  } catch (err) {
-    if (token === detailToken) box.innerHTML = `<p class="hint">Panoramax indisponible (${esc(err.message)}). Essayez Street View.</p>`;
-    return;
-  }
-  if (token !== detailToken) return; // un autre résultat a été sélectionné entre-temps
-
-  const photos = feats.map(f => {
-    const [lon, lat] = f.geometry.coordinates, p = f.properties || {};
-    const pos = [lat, lon];
-    const { dist, bearing } = distBearing(pos, ll);
-    const az = p["view:azimuth"];
-    const fov = p["pers:interior_orientation"]?.field_of_view;
-    const pano = fov >= 180;
-    const diff = az == null ? null : Math.abs(((bearing - az) % 360 + 540) % 360 - 180);
-    return { id:f.id, pos, dist, az, bearing, pano, date:p.datetime, thumb:f.assets?.thumb?.href, sd:f.assets?.sd?.href,
-      face: pano || (diff != null && diff <= 50) };
-  }).filter(p => p.thumb && p.dist <= RADIUS)
-    .sort((a, b) => (b.face - a.face) || (a.dist - b.dist))
-    .slice(0, 24);
-
-  $("#phTitle").textContent = `Photos de rue (Panoramax) — ${photos.length} à moins de ${RADIUS} m`;
-  if (!photos.length) {
-    box.innerHTML = `<p class="hint">Aucune photo Panoramax à proximité. Utilisez le bouton Google Street View ci-dessus.</p>`;
-    return;
-  }
-  box.innerHTML = "";
-  for (const p of photos) {
-    const when = p.date ? new Date(p.date).toLocaleDateString("fr-FR", { month:"short", year:"numeric" }) : "";
-    const caption = `${Math.round(p.dist)} m · ${when} · ${p.pano ? "360°" : p.face ? "vers le bien" : "autre direction"}`;
-    const el = document.createElement("div");
-    el.className = "ph" + (p.face ? " face" : "");
-    el.innerHTML = `<img loading="lazy" src="${esc(p.thumb)}" alt=""><span>${esc(caption)}</span>`;
-    el.addEventListener("click", () => openPhoto(p, caption));
-    box.appendChild(el);
-
-    const mk = L.circleMarker(p.pos, { radius:4, weight:1, color:"#fff", fillColor:p.face ? "#2da44e" : "#1f6feb", fillOpacity:1 })
-      .bindTooltip(caption).on("click", () => openPhoto(p, caption)).addTo(satLayer);
-    if (p.az != null && !p.pano)
-      L.polyline([p.pos, offset(p.pos, 8, p.az)], { weight:2, color:p.face ? "#2da44e" : "#1f6feb" }).addTo(satLayer);
-    el.addEventListener("mouseenter", () => mk.setStyle({ radius:8 }));
-    el.addEventListener("mouseleave", () => mk.setStyle({ radius:4 }));
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Marché : ventes DVF autour du bien + actualisation par l'indice INSEE-Notaires
-// ---------------------------------------------------------------------------
-const DVF = "https://app.dvf.etalab.gouv.fr/api/mutations3";
-const APICARTO = "https://apicarto.ign.fr/api/cadastre";
-const INSEE = "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM";
-const MAX_SECTIONS = 30;
-
-// Indices des prix des logements anciens (CVS, base 100 = 2015), par zone et par type (A = appartements, M = maisons).
-const IDX = {
-  D75:{ zone:"Paris", A:"010567013" },
-  R11:{ zone:"Île-de-France", A:"010567077", M:"010567091" },
-  D77:{ zone:"Seine-et-Marne", A:"010567015", M:"010567019" },
-  D78:{ zone:"Yvelines", A:"010567021", M:"010567025" },
-  D91:{ zone:"Essonne", A:"010567027", M:"010567031" },
-  D92:{ zone:"Hauts-de-Seine", A:"010567033", M:"010567037" },
-  D93:{ zone:"Seine-Saint-Denis", A:"010567039", M:"010567043" },
-  D94:{ zone:"Val-de-Marne", A:"010567045", M:"010567049" },
-  D95:{ zone:"Val-d'Oise", A:"010567051", M:"010567055" },
-  LYON:{ zone:"agglomération de Lyon", A:"010567011" },
-  MARS:{ zone:"agglomération de Marseille", A:"010567007" },
-  LILLE:{ zone:"agglomération de Lille", M:"010567009" },
-  R84:{ zone:"Auvergne-Rhône-Alpes", A:"010567129", M:"010567133" },
-  R32:{ zone:"Hauts-de-France", A:"010567123", M:"010567127" },
-  R93:{ zone:"Provence-Alpes-Côte d'Azur", A:"010567111", M:"010567115" },
-  PR:{ zone:"Province", A:"010567063", M:"010567075" },
-  FR:{ zone:"France (hors Mayotte)", A:"010567117", M:"010567121" },
-};
-
-// Choisit l'indice le plus local disponible pour la commune et le type de logement.
-function pickIndex(r, t) {
-  const insee = r.code_insee_ban || "", dep = r.code_departement_ban || insee.slice(0, 2), reg = String(r.code_region_ban || "");
-  const cands = [];
-  if (/^6938\d$/.test(insee) || insee === "69266") cands.push("LYON");
-  if (/^132\d\d$/.test(insee)) cands.push("MARS");
-  if (insee === "59350") cands.push("LILLE");
-  if (dep === "75") cands.push("D75");
-  if (["77","78","91","92","93","94","95"].includes(dep)) cands.push("D" + dep);
-  if (["11","32","84","93"].includes(reg)) cands.push("R" + reg);
-  cands.push(dep.startsWith("97") ? "FR" : reg === "11" ? "R11" : "PR", "FR");
-  const key = cands.find(k => IDX[k][t]);
-  return { key, zone:IDX[key].zone, idbank:IDX[key][t] };
-}
-
-const idxCache = new Map();
-async function loadIndex(idbank) {
-  if (!idxCache.has(idbank)) idxCache.set(idbank, (async () => {
-    const res = await fetch(`${INSEE}/${idbank}?startPeriod=2018-Q1`);
-    if (!res.ok) throw new Error(`INSEE HTTP ${res.status}`);
-    const xml = new DOMParser().parseFromString(await res.text(), "application/xml");
-    const obs = [...xml.getElementsByTagName("Obs")].map(o => ({
-      q:o.getAttribute("TIME_PERIOD"), v:Number(o.getAttribute("OBS_VALUE")), p:o.getAttribute("OBS_STATUS") === "P" }))
-      .filter(o => o.v).sort((a, b) => a.q.localeCompare(b.q));
-    if (!obs.length) throw new Error("indice INSEE vide");
-    return { byQ:Object.fromEntries(obs.map(o => [o.q, o.v])), last:obs[obs.length - 1] };
-  })().catch(e => { idxCache.delete(idbank); throw e; }));
-  return idxCache.get(idbank);
-}
-const quarter = d => `${d.slice(0, 4)}-Q${Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1}`;
-const fmtQ = q => `T${q.slice(-1)} ${q.slice(0, 4)}`;
-
-// Sections cadastrales qui recoupent le disque de rayon R autour du point.
-async function sectionsAround(ll, R) {
-  const dLat = R / M_PER_DEG, dLon = R / (M_PER_DEG * Math.cos(ll[0] * Math.PI / 180));
-  const [s, w, n, e] = [ll[0] - dLat, ll[1] - dLon, ll[0] + dLat, ll[1] + dLon];
-  const geom = JSON.stringify({ type:"Polygon", coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]] });
-  const res = await fetch(`${APICARTO}/feuille?geom=${encodeURIComponent(geom)}`);
-  if (!res.ok) throw new Error(`cadastre IGN HTTP ${res.status}`);
-  const out = new Map();
-  for (const f of (await res.json()).features || []) {
-    const p = f.properties;
-    const commune = p.code_arr && p.code_arr !== "000" ? p.code_dep + p.code_arr : p.code_insee;
-    const prefix = p.com_abs + p.section;
-    out.set(`${commune}/${prefix}`, { commune, prefix });
-  }
-  return [...out.values()];
-}
-
-// Parcelle cadastrale sous le point BAN (souvent celle du bâtiment).
-async function parcelAt(ll) {
-  try {
-    const geom = JSON.stringify({ type:"Point", coordinates:[ll[1], ll[0]] });
-    const res = await fetch(`${APICARTO}/parcelle?geom=${encodeURIComponent(geom)}`);
-    const f = (await res.json()).features?.[0]?.properties;
-    return f ? f.idu : null;
-  } catch { return null; }
-}
-
-const dvfCache = new Map();
-function loadSection({ commune, prefix }) {
-  const k = `${commune}/${prefix}`;
-  if (!dvfCache.has(k)) dvfCache.set(k, fetch(`${DVF}/${k}`)
-    .then(r => r.ok ? r.json() : { mutations:[] }).then(j => j.mutations || [])
-    .catch(() => { dvfCache.delete(k); return []; }));
-  return dvfCache.get(k);
-}
-
-const dv = v => v == null || v === "None" || v === "nan" || v === "" ? null : v;
-const dn = v => dv(v) == null ? null : Number(v);
-const normAddr = s => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-
-// DVF a une ligne par local et par parcelle : on regroupe par mutation et on ne garde
-// que les ventes d'un seul logement (appartement ou maison) pour que le prix au m² ait un sens.
-function toSales(rows) {
-  const byMut = new Map();
-  for (const x of rows) {
-    if (!byMut.has(x.id_mutation)) byMut.set(x.id_mutation, []);
-    byMut.get(x.id_mutation).push(x);
-  }
-  const sales = [];
-  for (const [id, rs] of byMut) {
-    const m = rs[0];
-    if (m.nature_mutation !== "Vente") continue;
-    const locals = new Map();
-    for (const x of rs) if (x.type_local === "Appartement" || x.type_local === "Maison")
-      locals.set(`${x.id_parcelle}|${x.type_local}|${x.surface_reelle_bati}|${dv(x.lot1_numero)}`, x);
-    if (locals.size !== 1) continue;
-    const l = [...locals.values()][0];
-    const surface = dn(l.surface_reelle_bati), prix = dn(m.valeur_fonciere);
-    const lat = dn(l.latitude), lon = dn(l.longitude);
-    if (!surface || surface < 9 || !prix || lat == null) continue;
-    const m2 = prix / surface;
-    if (m2 < 300 || m2 > 30000) continue;
-    sales.push({ id, date:m.date_mutation, prix, surface, m2, type:l.type_local, pieces:dn(l.nombre_pieces_principales),
-      terrain:rs.reduce((s, x) => s + (dn(x.surface_terrain) || 0), 0) || null,
-      numero:dv(l.adresse_numero)?.replace(/\.0$/, ""), voie:dv(l.adresse_nom_voie), parcelle:l.id_parcelle, pos:[lat, lon],
-      dependances:rs.some(x => x.type_local === "Dépendance") });
-  }
-  return sales;
-}
-
-const quantile = (arr, q) => {
-  const s = [...arr].sort((a, b) => a - b), i = (s.length - 1) * q, lo = Math.floor(i);
-  return s[lo] + (s[Math.ceil(i)] - s[lo]) * (i - lo);
-};
-const eur = v => v == null ? "–" : Math.round(v).toLocaleString("fr-FR") + " €";
-const eurK = v => v == null ? "–" : v >= 1e6 ? (v / 1e6).toLocaleString("fr-FR", { maximumFractionDigits:2 }) + " M€"
-  : Math.round(v / 1000).toLocaleString("fr-FR") + " k€";
-const pct = v => (v >= 0 ? "+" : "") + v.toLocaleString("fr-FR", { maximumFractionDigits:1 }) + " %";
-
-let marketToken = 0;
-async function loadMarket(r, ll) {
-  const token = ++marketToken;
-  const body = $("#mkBody");
-  const R = Number($("#mkRadius").value);
-  const t = r.type_batiment === "maison" ? "M" : "A";
-  const typeLabel = t === "M" ? "Maison" : "Appartement";
-  $("#mkType").textContent = `Type comparé : ${typeLabel.toLowerCase()}s`;
-  body.innerHTML = `<p class="hint">Recherche des ventes DVF dans un rayon de ${R} m…</p>`;
-  salesLayer.clearLayers();
-
-  const idx = pickIndex(r, t);
-  let sections, index, parcel, idxErr = null;
-  try {
-    [sections, index, parcel] = await Promise.all([
-      sectionsAround(ll, R),
-      loadIndex(idx.idbank).catch(e => { idxErr = e; return null; }),
-      parcelAt(ll)]);
-  } catch (err) {
-    if (token === marketToken) body.innerHTML = `<p class="hint">Impossible de charger le cadastre (${esc(err.message)}).</p>`;
-    return;
-  }
-  if (token !== marketToken) return;
-  const truncated = sections.length > MAX_SECTIONS;
-  const rows = (await Promise.all(sections.slice(0, MAX_SECTIONS).map(loadSection))).flat();
-  if (token !== marketToken) return;
-
-  const surf = r.surface_habitable_logement;
-  const all = toSales(rows).map(s => ({ ...s, dist:distBearing(ll, s.pos).dist })).filter(s => s.dist <= R);
-
-  // Vente probable du bien : même adresse ou même parcelle, même type, surface à ±10 %.
-  const addrDpe = normAddr(`${r.numero_voie_ban || ""}${r.nom_rue_ban || ""}`);
-  for (const s of all) {
-    const sameAddr = addrDpe && s.numero && normAddr(`${s.numero}${s.voie}`) === addrDpe;
-    const samePlace = sameAddr || (parcel && s.parcelle === parcel) || s.dist < 15;
-    s.prob = !!(samePlace && s.type === typeLabel && surf && Math.abs(s.surface - surf) / surf <= 0.10);
-  }
-
-  // Actualisation : prix au m² × (indice du dernier trimestre / indice du trimestre de la vente).
-  for (const s of all) {
-    const base = index?.byQ[quarter(s.date)];
-    s.m2Now = base ? s.m2 * index.last.v / base : null;
-    s.prixNow = s.m2Now ? s.m2Now * s.surface : null;
-  }
-
-  const comps = all.filter(s => s.type === typeLabel && (!$("#mkSurf").checked || !surf || Math.abs(s.surface - surf) / surf <= 0.30));
-  renderMarket({ r, ll, R, typeLabel, idx, index, idxErr, all, comps, surf, truncated });
-}
-
-// Le DPE est obligatoire pour vendre : un DPE établi peu avant la vente renforce la correspondance.
-function dpeGap(dpeDate, saleDate) {
-  if (!dpeDate) return "";
-  const months = Math.round((new Date(saleDate) - new Date(dpeDate)) / (30.44 * 864e5));
-  if (months >= 0 && months <= 12) return `<b>DPE établi ${months ? `${months} mois` : "quelques jours"} avant la vente</b> (indice fort). `;
-  return months < 0 ? `DPE établi ${-months} mois après la vente (probablement pour une revente ou une location). `
-    : `DPE établi ${months} mois avant la vente. `;
-}
-
-function renderMarket({ r, ll, R, typeLabel, idx, index, idxErr, all, comps, surf, truncated }) {
-  const body = $("#mkBody");
-  const lastQ = index ? `${fmtQ(index.last.q)}${index.last.p ? " (provisoire)" : ""}` : null;
-  const idxTxt = index ? `indice INSEE-Notaires des prix des logements anciens — ${typeLabel.toLowerCase()}s, ${idx.zone}, dernier trimestre publié : ${lastQ}`
-    : `indice INSEE indisponible (${esc(idxErr?.message || "?")}) : pas d'actualisation possible`;
-  let html = "";
-
-  const gapM = d => r.date_etablissement_dpe ? (new Date(d) - new Date(r.date_etablissement_dpe)) / (30.44 * 864e5) : null;
-  for (const s of all) { const g = gapM(s.date); s.strong = s.prob && g != null && g >= 0 && g <= 12.5; }
-  const probs = all.filter(s => s.prob).sort((a, b) => (b.strong - a.strong) || b.date.localeCompare(a.date));
-  for (const s of probs) {
-    const evo = s.m2Now ? (s.m2Now / s.m2 - 1) * 100 : null;
-    html += `<div class="sale${s.strong ? "" : " weak"}">
-      <div><b>${s.strong ? `✔ Ce bien a probablement été vendu le ${fmtDate(s.date)}` : `Vente possible de ce bien (ou d'un lot similaire) le ${fmtDate(s.date)}`}</b></div>
-      <div>${s.numero ? esc(s.numero) + " " : ""}${esc(s.voie)} · ${s.type} de ${s.surface} m²${s.pieces ? `, ${s.pieces} pièces` : ""} (DPE : ${surf} m²)${s.dependances ? " · avec dépendance(s)" : ""}</div>
-      <div style="margin-top:4px"><span class="tag date">PRIX DE VENTE (${s.date.slice(0, 4)})</span> <b>${eur(s.prix)}</b> soit ${eur(s.m2)}/m² au ${fmtDate(s.date)}</div>
-      ${s.prixNow ? `<div style="margin-top:2px"><span class="tag estim">VALEUR ESTIMÉE AUJOURD'HUI</span> <b>≈ ${eurK(s.prixNow)}</b> soit ≈ ${eur(s.m2Now)}/m² (${pct(evo)} depuis la vente, selon l'indice)</div>` : ""}
-      <div class="hint" style="margin-top:4px">${dpeGap(r.date_etablissement_dpe, s.date)}Correspondance : même adresse ou même parcelle, même type, surface à ±10 %. À confirmer (un autre lot de surface proche est possible dans une copropriété).</div>
-    </div>`;
-  }
-  if (!probs.length)
-    html += `<p class="hint">Aucune vente de ce bien trouvée dans DVF (ventes jusqu'au 31/12/2025). Il n'a peut-être pas été vendu depuis 2021, ou la vente est trop récente pour être publiée.</p>`;
-
-  if (comps.length) {
-    const m2 = comps.map(s => s.m2), now = comps.map(s => s.m2Now).filter(Boolean);
-    const dates = comps.map(s => s.date).sort();
-    const medNow = now.length ? quantile(now, .5) : null;
-    html += `<div class="kpis">
-      <div class="kpi"><div class="k">Prix au m² constaté</div>
-        <div class="v">${eur(quantile(m2, .5))}</div>
-        <div class="s">Médiane des <b>prix réellement payés</b>, chacun à sa date de vente (${fmtDate(dates[0])} → ${fmtDate(dates[dates.length - 1])}).<br>Fourchette 25–75 % : ${eur(quantile(m2, .25))} – ${eur(quantile(m2, .75))}</div></div>
-      <div class="kpi est"><div class="k">Prix au m² estimé aujourd'hui</div>
-        <div class="v">${medNow ? eur(medNow) : "–"}</div>
-        <div class="s">Les mêmes ventes, <b>ramenées à la valeur du ${lastQ || "?"}</b> avec l'indice des prix.${now.length ? `<br>Fourchette 25–75 % : ${eur(quantile(now, .25))} – ${eur(quantile(now, .75))}` : ""}</div></div>
-      <div class="kpi est"><div class="k">Estimation du bien aujourd'hui</div>
-        <div class="v">${medNow && surf ? "≈ " + eurK(medNow * surf) : "–"}</div>
-        <div class="s">${surf ? `${surf} m² × prix au m² estimé aujourd'hui.` : "Surface du DPE inconnue."}${now.length && surf ? `<br>Fourchette : ${eurK(quantile(now, .25) * surf)} – ${eurK(quantile(now, .75) * surf)}` : ""}</div></div>
-    </div>
-    <details class="method"><summary>Comment ces prix sont calculés</summary>
-      <p><b>Prix constaté</b> : prix de vente réels publiés par la DGFiP (base DVF, ventes du 01/01/2021 au 31/12/2025), divisés par la surface bâtie. Ce sont des prix <u>à la date de chaque vente</u>, non corrigés.</p>
-      <p><b>Prix estimé aujourd'hui</b> : chaque prix constaté est multiplié par l'évolution de l'${idxTxt}. Exemple : une vente de 2022 est corrigée de la hausse ou de la baisse du marché entre son trimestre de vente et le ${lastQ || "dernier trimestre"}.</p>
-      <p><b>Limites</b> : l'indice mesure une tendance sur une zone large, pas celle d'un quartier ni l'état du logement (travaux, étage, extérieur…). Le prix DVF inclut les dépendances (cave, parking) vendues avec le logement. Ce n'est <u>pas une expertise</u>.</p>
-      <p>Échantillon : ${comps.length} vente${comps.length > 1 ? "s" : ""} d'un seul logement (${typeLabel.toLowerCase()}) à moins de ${R} m${$("#mkSurf").checked && surf ? `, surface entre ${Math.round(surf * .7)} et ${Math.round(surf * 1.3)} m²` : ""}.${comps.length < 5 ? " <b>Échantillon faible : élargissez le rayon ou décochez le filtre de surface.</b>" : ""}${truncated ? ` Zone très dense : seules les ${MAX_SECTIONS} premières sections cadastrales ont été lues.` : ""}</p>
-    </details>`;
-  } else {
-    html += `<p class="hint">Aucune vente comparable dans ce rayon. Élargissez le rayon ou décochez le filtre de surface.</p>`;
-  }
-
-  const list = [...comps, ...all.filter(s => s.prob && !comps.includes(s))]
-    .sort((a, b) => (b.prob - a.prob) || b.date.localeCompare(a.date));
-  if (list.length) {
-    html += `<div class="tbl"><table id="mkTable"><thead><tr>
-      <th>Date de vente</th><th>Adresse</th><th>Bien</th><th class="num">Prix de vente</th>
-      <th class="num">€/m² à la date</th><th class="num">€/m² estimé aujourd'hui</th><th class="num">Distance</th></tr></thead><tbody>
-      ${list.map((s, i) => `<tr data-i="${i}" class="${s.prob ? "prob" : ""}">
-        <td>${fmtDate(s.date)}</td>
-        <td>${s.numero ? esc(s.numero) + " " : ""}${esc(s.voie)}${s.strong ? " <b>← ce bien (probable)</b>" : s.prob ? " <b>← ce bien ?</b>" : ""}</td>
-        <td>${s.type} ${s.surface} m²${s.pieces ? ` · ${s.pieces} p.` : ""}${s.terrain && s.type === "Maison" ? ` · terrain ${s.terrain} m²` : ""}</td>
-        <td class="num">${eur(s.prix)}</td>
-        <td class="num">${eur(s.m2)}</td>
-        <td class="num">${s.m2Now ? eur(s.m2Now) : "–"}</td>
-        <td class="num">${Math.round(s.dist)} m</td></tr>`).join("")}
-    </tbody></table></div>`;
-  }
-  body.innerHTML = html;
-
-  L.circle(ll, { radius:R, weight:1, color:"#eb8235", fill:false, dashArray:"5 5" }).addTo(salesLayer);
-  const markers = list.map(s => L.circleMarker(s.pos, { radius:s.prob ? 8 : 5, weight:1, color:"#fff",
-      fillColor:s.prob ? "#2da44e" : "#eb8235", fillOpacity:.9 })
-    .bindTooltip(`${fmtDate(s.date)} · ${s.type} ${s.surface} m² · ${eur(s.prix)} (${eur(s.m2)}/m² à la date${s.m2Now ? `, ≈ ${eur(s.m2Now)}/m² aujourd'hui` : ""})`)
-    .addTo(salesLayer));
-  map.fitBounds(L.latLng(ll).toBounds(R * 2.2));
-  body.querySelectorAll("#mkTable tbody tr").forEach(tr => {
-    const m = markers[tr.dataset.i];
-    tr.addEventListener("mouseenter", () => m.setStyle({ radius:10 }).bringToFront());
-    tr.addEventListener("mouseleave", () => m.setStyle({ radius:list[tr.dataset.i].prob ? 8 : 5 }));
-    tr.addEventListener("click", () => { map.setView(m.getLatLng(), 19); m.openTooltip(); $("#map").scrollIntoView({ behavior:"smooth" }); });
-  });
-}
-
-const reloadMarket = () => { if (current) loadMarket(current.r, current.ll); };
-$("#mkRadius").addEventListener("change", reloadMarket);
-$("#mkSurf").addEventListener("change", reloadMarket);
-
-let pano = null;
-function openPhoto(p, caption) {
-  $("#lbImg").hidden = p.pano;
-  $("#lbPano").hidden = !p.pano;
-  $("#lightbox").hidden = false;
-  if (p.pano) {
-    // Le centre d'une photo 360° Panoramax pointe vers view:azimuth : on tourne la vue vers le bien.
-    const yaw = ((p.bearing - (p.az ?? 0)) % 360 + 540) % 360 - 180;
-    pano?.destroy();
-    pano = pannellum.viewer("lbPano", { type:"equirectangular", panorama:p.sd || p.thumb,
-      autoLoad:true, yaw, pitch:8, hfov:85, northOffset:p.az ?? 0, compass:true, showFullscreenCtrl:true });
-  } else {
-    $("#lbImg").src = p.sd || p.thumb;
-  }
-  $("#lbCap").innerHTML = `${esc(caption)} — <a target="_blank" rel="noopener" href="${PANORAMAX}/#focus=pic&pic=${encodeURIComponent(p.id)}&map=19/${p.pos[0]}/${p.pos[1]}">ouvrir dans Panoramax (navigation, HD)</a>`;
-}
-const closeLb = () => { $("#lightbox").hidden = true; $("#lbImg").src = ""; pano?.destroy(); pano = null; };
-$("#lbClose").addEventListener("click", closeLb);
-$("#lightbox").addEventListener("click", e => { if (e.target.id === "lightbox") closeLb(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeLb(); });
-
-$("#f").addEventListener("submit", async e => {
-  e.preventDefault();
-  const d = Object.fromEntries(new FormData(e.target));
-  let params;
-  try { params = buildParams(d); } catch (err) { $("#status").textContent = err.message; return; }
-  $("#go").disabled = true; $("#status").textContent = "Recherche…";
-  try {
-    const res = await fetch(`${API}?${params}`);
-    if (!res.ok) throw new Error(`API ADEME : HTTP ${res.status}`);
-    const j = await res.json();
-    render(j.results, j.total, d);
-  } catch (err) {
-    $("#status").textContent = "Erreur : " + err.message;
-  } finally { $("#go").disabled = false; }
-});
-</script>
+<script src="js/core.js"></script>
+<script src="js/cache.js"></script>
+<script src="js/ademe.js"></script>
+<script src="js/parse.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/historique.js"></script>
+<script src="js/travaux.js"></script>
+<script src="js/energie.js"></script>
+<script src="js/risques.js"></script>
+<script src="js/immeuble.js"></script>
+<script src="js/indices.js"></script>
+<script src="js/export.js"></script>
+<script src="js/favoris.js"></script>
+<script src="js/router.js"></script>
+<script src="js/search.js"></script>
+<script src="js/parcelle.js"></script>
+<script src="js/detail.js"></script>
+<script src="js/market.js"></script>
+<script src="js/natures.js"></script>
+<script src="js/valeurverte.js"></script>
+<script src="js/estimer.js"></script>
+<script src="js/investir.js"></script>
+<script src="js/prospection.js"></script>
+<script src="js/passoires.js"></script>
+<script src="js/commune.js"></script>
 </body>
 </html>

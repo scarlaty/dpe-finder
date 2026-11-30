@@ -1,0 +1,59 @@
+name: Publier le site
+
+# Publie le site statique sur GitHub Pages : fichiers du dépôt + dernière archive de données (release « donnees-communes »).
+# Réglage unique : Settings → Pages → Source : « GitHub Actions ».
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Données DVF par commune"]
+    types: [completed]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Après le workflow de données, seulement s'il a réussi.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assembler le site
+        run: |
+          mkdir _site
+          rsync -a \
+            --exclude '/.git' --exclude '/.github' --exclude '/_site' --exclude '/node_modules' \
+            --exclude '/scripts' --exclude '/tests' --exclude '/data' \
+            --exclude '*.md' --exclude '.gitignore' \
+            ./ _site/
+          touch _site/.nojekyll
+      - name: Ajouter les données par commune (archive inexistante tolérée, erreur non)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rc=0; bash scripts/communes/archive.sh telecharger archive || rc=$?
+          case $rc in
+            0)
+              mkdir -p _site/data
+              tar -xzf archive/communes.tar.gz -C _site/data
+              echo "Données ajoutées : $(find _site/data/communes -name '*.json' | wc -l) fichiers, $(du -sh _site/data | cut -f1)" ;;
+            3) echo "Pas d'archive donnees-communes : site publié sans données par commune." ;;
+            *) echo "::error::téléchargement de l'archive impossible (code $rc) : on ne publie pas un site sans données par erreur"; exit 1 ;;
+          esac
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

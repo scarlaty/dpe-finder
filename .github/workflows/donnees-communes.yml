@@ -1,0 +1,194 @@
+name: Données DVF par commune
+
+# Précalcule les agrégats DVF / DPE par commune (data/communes/<dep>/<insee>.json, format : scripts/communes/FORMAT.md),
+# les publie comme asset versionné (communes-AAAAMMJJ-HHMM.tar.gz) de la release « donnees-communes », puis déclenche
+# « Publier le site » (workflow_run). Les données ne sont jamais commitées dans la branche.
+#
+# Déclenchement : contrôle MENSUEL léger (un cron mensuel garde aussi le workflow actif : GitHub désactive les workflows planifiés
+# après 60 jours sans activité du dépôt). Le contrôle compare les fichiers geo-dvf (ETag / date / taille) à la signature stockée dans
+# meta.json de la dernière archive ; la reconstruction complète n'a lieu que s'ils ont changé (ou en lancement manuel).
+on:
+  schedule:
+    - cron: "0 4 1 * *"   # le 1er de chaque mois à 04:00 UTC
+  workflow_dispatch:
+    inputs:
+      deps:
+        description: "Départements à traiter, séparés par des virgules (vide : tous). Ex. 69,01"
+        required: false
+        default: ""
+      forcer:
+        description: "Accepter une baisse de plus de 10 % du nombre de communes par rapport à l'archive précédente"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: donnees-communes
+  cancel-in-progress: false
+
+jobs:
+  verifier:
+    name: Les sources DVF ont-elles changé ?
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      changed: ${{ steps.v.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENEMENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENEMENT" = "workflow_dispatch" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "Lancement manuel : reconstruction."
+            exit 0
+          fi
+          rc=0; bash scripts/communes/archive.sh meta precedent || rc=$?
+          case $rc in
+            0) node scripts/communes/verifier-maj.js precedent/meta.json ;;
+            3) echo "Pas d'archive précédente."; node scripts/communes/verifier-maj.js absent.json ;;
+            *) echo "::error::lecture de la release impossible (code $rc)"; exit 1 ;;
+          esac
+
+  plan:
+    name: Découpage en groupes de départements
+    needs: verifier
+    if: needs.verifier.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: m
+        env:
+          DEPS: ${{ inputs.deps }}
+        run: |
+          if [ -n "$DEPS" ]; then
+            # liste fournie à la main : un seul groupe (passée par l'environnement, jamais interpolée dans le script)
+            matrix=$(node -e 'console.log(JSON.stringify([{ id: 1, deps: process.env.DEPS.replace(/\s+/g, "") }]))')
+          else
+            matrix=$(node scripts/communes/groupes.js 6)
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Groupe ${{ matrix.g.id }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350        # limite d'un job hébergé : 360 min ; 6 groupes en parallèle (durée réelle à mesurer au premier lancement)
+    strategy:
+      fail-fast: false
+      matrix:
+        g: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Générer les agrégats (un département en échec fait échouer le job)
+        env:
+          DEPS: ${{ matrix.g.deps }}
+        run: node scripts/communes/build.js --deps "$DEPS" --out data/communes
+      - name: Archiver la partie
+        run: tar -czf partie.tar.gz -C data communes
+      - uses: actions/upload-artifact@v4
+        with:
+          name: partie-${{ matrix.g.id }}
+          path: partie.tar.gz
+          retention-days: 2
+          if-no-files-found: error
+
+  publier:
+    name: Fusion et publication de la release
+    needs: build               # n'a lieu que si tous les groupes ont réussi
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write           # nécessaire uniquement pour créer la release et publier / supprimer ses assets
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEPS: ${{ inputs.deps }}
+      FORCER: ${{ inputs.forcer }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: partie-*
+          path: telechargements
+      - name: Fusionner les parties
+        run: |
+          for f in telechargements/*/partie.tar.gz; do
+            n=$(basename "$(dirname "$f")")
+            mkdir -p "parties/$n"
+            tar -xzf "$f" -C "parties/$n"
+          done
+          node scripts/communes/fusion.js parties data/communes
+      - name: Archive précédente (inexistante tolérée, erreur non)
+        id: prec
+        run: |
+          rc=0; bash scripts/communes/archive.sh telecharger precedent || rc=$?
+          case $rc in
+            0) echo "existe=true" >> "$GITHUB_OUTPUT" ;;
+            3) echo "existe=false" >> "$GITHUB_OUTPUT"; echo "Pas d'archive précédente." ;;
+            *) echo "::error::téléchargement de l'archive précédente impossible (code $rc)"; exit 1 ;;
+          esac
+      - name: "Exécution partielle : fusion avec l'archive précédente"
+        if: env.DEPS != '' && steps.prec.outputs.existe == 'true'
+        run: |
+          mkdir -p fusion-prec parties-final/ancien parties-final/nouveau
+          tar -xzf precedent/communes.tar.gz -C fusion-prec
+          mv fusion-prec/communes parties-final/ancien/communes
+          mv data/communes parties-final/nouveau/communes
+          node scripts/communes/fusion.js parties-final data/communes
+      - name: Garde-fou (baisse du nombre de communes)
+        run: |
+          opts=""
+          [ "$FORCER" = "true" ] && opts="--forcer"
+          if [ "${{ steps.prec.outputs.existe }}" = "true" ]; then
+            tar -xzf precedent/communes.tar.gz -C precedent communes/meta.json
+            node scripts/communes/garde.js data/communes/meta.json precedent/communes/meta.json $opts
+          else
+            node scripts/communes/garde.js data/communes/meta.json $opts
+          fi
+      - name: Publier une archive versionnée, puis supprimer les anciennes
+        run: |
+          ASSET="communes-$(date -u +%Y%m%d-%H%M).tar.gz"
+          tar -czf "$ASSET" -C data communes
+          ls -l "$ASSET"
+          rc=0; bash scripts/communes/archive.sh liste > /dev/null || rc=$?
+          case $rc in
+            0) ;;
+            3) gh release create donnees-communes --target "$GITHUB_SHA" --latest=false \
+                 --title "Données DVF par commune" \
+                 --notes "Archives communes-AAAAMMJJ-HHMM.tar.gz générées par le workflow « Données DVF par commune » (scripts/communes). La plus récente est publiée avec le site par « Publier le site »." ;;
+            *) echo "::error::lecture de la release impossible"; exit 1 ;;
+          esac
+          # 1. le nouvel asset est envoyé (sous un nom unique) AVANT toute suppression : jamais de fenêtre sans archive
+          ok=false
+          for essai in 1 2 3; do
+            if gh release upload donnees-communes "$ASSET" --clobber; then ok=true; break; fi
+            echo "envoi en échec (essai $essai/3)"; sleep $((essai * 15))
+          done
+          $ok || { echo "::error::envoi de l'archive impossible"; exit 1; }
+          bash scripts/communes/archive.sh liste | grep -qx "$ASSET" || { echo "::error::archive absente de la release après envoi"; exit 1; }
+          # 2. meta.json (lu par le contrôle mensuel) après l'archive
+          gh release upload donnees-communes data/communes/meta.json --clobber
+          # 3. suppression des anciennes archives (échec non bloquant)
+          for ancien in $(bash scripts/communes/archive.sh liste | grep -E '^communes-[0-9]{8}-[0-9]{4}\.tar\.gz$' | grep -vx "$ASSET"); do
+            gh release delete-asset donnees-communes "$ancien" --yes || echo "::warning::suppression de $ancien impossible"
+          done

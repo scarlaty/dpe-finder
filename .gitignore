@@ -1,0 +1,6 @@
+
+# Agrégats DVF par commune : produits par la GitHub Action, publiés avec le site, pas versionnés
+data/communes/
+
+# Captures et journaux des tests navigateur
+.playwright-mcp/
