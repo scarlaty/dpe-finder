@@ -26,6 +26,8 @@ Légende — Public : 🏠 particuliers · 💼 professionnels. Effort : **S** (
 | API tabulaire data.gouv — RNIC copropriétés | Syndic, nombre de lots, immatriculation | ✅ |
 | API tabulaire data.gouv — Carte des loyers 2024 | Loyer d'annonce au m² par commune | ✅ |
 | API tabulaire data.gouv — Rendement locatif brut par commune | Rendement déjà calculé (DVF × loyers) | ✅ |
+| API tabulaire data.gouv — Zonage A/B/C (`13f7282b-…`, filtre `CODGEO__exact`), vérifiée le 01/12/2026 | Zone A bis à C de la commune (lot 7) | ✅ |
+| Loyer Conforme `loyerconforme.com/open-data/encadrement-des-loyers` (ODbL, producteur privé), vérifié le 01/12/2026 | Communes, arrêtés, loyers de référence, zonages de l'encadrement des loyers (lot 7) | ✅ |
 | Géorisques API v1 | Risques naturels et technologiques | ✅ |
 | BDNB (`api.bdnb.io`) | Caractéristiques du bâtiment | ✅ |
 | API Adresse / géocodage Géoplateforme | Saisie d'adresse, autocomplétion | ✅ |
@@ -237,12 +239,25 @@ Les fichiers DVF par commune ne sont pas lisibles depuis le navigateur (pas d'en
 | 4 ✅ | P2.2, P1.8, P2.4, P2.6, P3.4 | Onglets Estimer et Investir, prospection |
 | 5 ✅ | P3.1, P3.2, P3.3 + GitHub Action, P4 | Vue commune et valeur verte |
 | 6 ✅ | P0.4, P0.8 (pied de page) + revue produit | Estimation unique ajustée au DPE, verdict d'annonce, fiche technique, passoires honnêtes, export/import, formulaires |
-| 7 | DPE neufs, profil et tension de la commune (rotation), zonage A/B/C et zones tendues, urbanisme (GPU) | Couverture des logements récents, lecture du marché local |
-| 8 | Coûts de rénovation constatés (audits ADEME, précalcul), immeuble enrichi (BDNB, obligations de copropriété), Investir : financement et fiscalité | Arbitrage « rénover ou vendre », investisseurs |
-| 9 | Liste de visite, cadre de vie, PWA | Usage en visite |
-| 10 (conditionnel) | Encadrement des loyers (statut légal incertain depuis le 24/11/2026), alertes e-mail (seul cas justifiant un service serveur optionnel) | — |
+| 7 ✅ | Investir : encadrement des loyers, financement et fiscalité, zonage A/B/C | Rentabilité « automatique » d'un bien sélectionné avec le plafond de l'encadrement, cash-flow et impôt selon trois régimes |
+| 8 | DPE neufs, profil et tension de la commune (rotation), zones tendues, urbanisme (GPU) | Couverture des logements récents, lecture du marché local |
+| 9 | Coûts de rénovation constatés (audits ADEME, précalcul), immeuble enrichi (BDNB, obligations de copropriété) | Arbitrage « rénover ou vendre » |
+| 10 | Liste de visite, cadre de vie, PWA | Usage en visite |
+| 11 (conditionnel) | Alertes e-mail (seul cas justifiant un service serveur optionnel), BPE géolocalisée | — |
 
-Les lots 7 à 10 s'appuient sur l'analyse de faisabilité `docs/analyse-idees.md` (sources interrogées et CORS testés le 30/11/2026, 17 hypothèses à vérifier, section « Faut-il un serveur ? » : rester statique, petit service optionnel seulement pour des alertes e-mail et sur demande avérée).
+Les lots 8 à 11 s'appuient sur l'analyse de faisabilité `docs/analyse-idees.md` (sources interrogées et CORS testés le 30/11/2026, 17 hypothèses à vérifier, dont H2 et H5 tranchées au lot 7, section « Faut-il un serveur ? » : rester statique, petit service optionnel seulement pour des alertes e-mail et sur demande avérée).
+
+### Lot 7 — détail
+
+Retour d'un investisseur de la métropole lilloise : « une renta automatique sur un bien sélectionné avec les valeurs d'encadrement de loyers ».
+
+1. **Encadrement des loyers** (`js/encadrement.js`, `css/encadrement.css`) : données ouvertes Loyer Conforme (ODbL, attribution affichée), chargées à la demande et seulement dans une commune encadrée (`communes.csv` d'abord) ; arrêté actif à la date du jour, sinon dernier arrêté signalé « échu, nouvel arrêté non publié par la source » ; loyers de référence filtrés au territoire et au millésime puis gardés en cache local (le CSV de 6 Mo n'est pas stocké). Zone par point-dans-polygone (IRIS, quartiers) à partir des coordonnées du DPE ou de l'adresse géocodée dans Investir ; sinon choix manuel ou fourchette de toutes les zones. Époque déduite de l'année ou de la période du DPE (choix proposé quand la période chevauche deux époques), pièces, meublé, type. Sortie : loyer de référence, majoré, minoré (€/m² hors charges) et plafond mensuel hors charges, complément de loyer mentionné, comparaison HC / CC explicitée. Statut juridique daté (`ENC_STATUT` : prolongation de deux ans adoptée le 19/11/2026, promulgation non confirmée au 01/12/2026), « seul l'arrêté préfectoral fait foi », lien vers l'arrêté.
+2. **Option « utiliser le plafond comme loyer »** dans le rendement et le cash-flow d'Investir ; bloc d'encadrement aussi sur la fiche (onglet Marché, sous le rendement), avec lien vers Investir prérempli. Rien hors territoire encadré sur la fiche, une ligne discrète dans Investir.
+3. **Zonage A/B/C** : badge et phrase neutre dans Investir (API tabulaire data.gouv, colonne « Zonage ABC… » repérée par motif ; arrondissements ramenés à leur commune).
+4. **Financement et fiscalité** (bloc repliable d'Investir) : mensualité (taux nul compris), assurance emprunteur, cash-flow (vacance, gestion, PNO, charges non récupérables, taxe foncière), effort d'épargne, repères HCSF (35 %, 25 ans) ; impôt estimé et rendement net-net pour micro-foncier, réel (déficit foncier plafonné à 10 700 € hors intérêts) et micro-BIC meublé ; barèmes dans une table datée `INV_FISCAL` (revenus 2026) avec un test qui échoue 18 mois après le millésime. État complet dans l'URL.
+5. Test de noms globaux (`tests/globaux.test.js` : concaténation des scripts d'`index.html` compilée dans un `vm.Script`).
+
+Non fait : LMNP au réel (amortissements), plafond de déficit majoré pour rénovation énergétique, zones tendues (liste DILA sans CORS, précalcul à prévoir au lot 8), sources officielles de l'encadrement en direct (Paris open data) en remplacement de Loyer Conforme.
 
 ### Lot 6 — détail
 

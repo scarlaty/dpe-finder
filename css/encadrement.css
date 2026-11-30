@@ -1,0 +1,32 @@
+/* Encadrement des loyers (js/encadrement.js) et bloc « Financement et fiscalité » de la vue Investir (js/investir.js). */
+
+.enc-bloc { border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:10px 0; }
+.enc-bloc h3 { margin:0 0 6px; font-size:14px; }
+.enc-bloc p { margin:4px 0; }
+.enc-ctl { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:4px 12px; margin:6px 0; }
+.enc-ctl > div { min-width:0; }
+.enc-ctl .hint { display:block; margin-top:2px; }
+.enc-val { margin:6px 0; padding-left:18px; }
+.enc-plafond { font-size:15px; }
+.enc-opt { display:flex; gap:8px; align-items:flex-start; font-size:13px; color:var(--ink); margin:8px 0; }
+.enc-opt input { width:auto; margin-top:2px; }
+.enc-statut { margin-top:8px !important; }
+.enc-bloc .inv-warn { border-left:3px solid #eb8235; background:#fff6ec; padding:6px 10px; border-radius:4px; font-size:13px; }
+.enc-bloc .inv-retry { width:auto; padding:6px 12px; margin-left:6px; }
+.enc-hors { margin:6px 0; }
+.enc-abc { display:inline-block; font-weight:600; font-size:12px; padding:2px 8px; border-radius:10px; background:#e3edff; color:#123a7a; }
+#invView .inv-abc { margin:6px 0 0; }
+
+#invView .inv-fin { border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:14px 0 0; }
+#invView .inv-fin > summary { cursor:pointer; font-weight:600; padding:4px 0; }
+#invView .inv-fin-form { display:grid; grid-template-columns:minmax(0,1fr); gap:0 20px; margin-top:8px; }
+@media screen and (min-width:1000px) { #invView .inv-fin-form { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+#invView .inv-regimes caption { text-align:left; font-weight:600; padding:6px 0; }
+#invView .inv-regimes th[scope="row"] { white-space:normal; color:var(--ink); }
+#invView .inv-regimes tbody tr:hover td { background:none; cursor:default; }
+#invView .inv-hcsf { font-size:13px; margin:8px 0; }
+
+@media screen and (max-width:700px) {
+  .enc-bloc select, .enc-bloc .inv-retry { min-height:44px; }
+  .enc-opt { min-height:44px; align-items:center; }
+}

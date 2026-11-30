@@ -118,7 +118,11 @@ function markAlert(tab, on = true) {
 // parcelle (cadastre + ventes DVF, ~500 Ko) ne se charge qu'à la première ouverture effective de l'onglet Historique (ensureParcelle).
 const TAB_LOADERS = {
   bien: f => { runModule("energie", f); runModule("technique", f); },
-  marche: f => { if (f.ll || dvfIndisponible(f.r.code_departement_ban, f.r.code_insee_ban)) loadMarket(f.r, f.ll); }, // Alsace-Moselle / Mayotte : message même sans coordonnées
+  marche: f => {
+    // Encadrement des loyers (js/encadrement.js) : indépendant des ventes DVF ; rien hors territoire encadré.
+    if (typeof encRenderFiche === "function") try { encRenderFiche({ r:f.r, ll:f.ll, el:$("#dEncadrement") }); } catch (err) { console.error("#dEncadrement", err); }
+    if (f.ll || dvfIndisponible(f.r.code_departement_ban, f.r.code_insee_ban)) loadMarket(f.r, f.ll); // Alsace-Moselle / Mayotte : message même sans coordonnées
+  },
   risques: f => runModule("risques", f),
   immeuble: f => runModule("immeuble", f),
   historique: f => runModule("historique", f),
@@ -241,6 +245,7 @@ function showDetail(r, tab = "bien") {
   // Blocs annexes de l'onglet Marché (rendement, autres ventes, valeur verte) : vidés et requêtes en vol invalidées,
   // même si la nouvelle fiche n'a pas de coordonnées (loadMarket ne serait alors pas appelé).
   if (typeof resetRendementFiche === "function") resetRendementFiche($("#dRendement")); else $("#dRendement").innerHTML = "";
+  if (typeof encResetFiche === "function") encResetFiche($("#dEncadrement")); else $("#dEncadrement").innerHTML = "";
   $("#dAutresVentes").innerHTML = "";
   $("#dValeurVerte").innerHTML = "";
   if (typeof resetValeurVerte === "function") resetValeurVerte();
