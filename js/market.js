@@ -324,6 +324,17 @@ async function loadMarket(r, ll) {
   finishMarket(mkState);
 }
 
+// Estimation du bien par le moteur unique de la vue Estimer (estMoteur, js/estimer.js) : ventes du type du bien dans le rayon,
+// prix au m² SANS déduction des dépendances (comme Estimer), actualisés ; pièces inconnues (le DPE ne les donne pas) ; aucune vente
+// écartée. Avec le même rayon, le chiffre est donc celui de #/estimer ouvert par « Estimer ce bien ». Indépendante du filtre ±30 %.
+// → { ventes, comps, calc } ou null (moteur absent).
+function mkEstimationUnifiee({ all, typeLabel, index, surf, R }) {
+  if (typeof estMoteur !== "function") return null;
+  const ventes = prepSales((all || []).filter(s => s.type === typeLabel).map(s => ({ ...s })), { index });
+  const { comps, calc } = estMoteur(ventes, { surf, pieces: null, R }, { aujourdHui: new Date() });
+  return { ventes, comps, calc };
+}
+
 let mkState = null, mkDeduct = false;
 // Prix au m² (avec ou sans déduction des dépendances), actualisation, échantillon, puis affichage.
 // Rappelée par la case « Déduire les dépendances » sans recharger les données.
@@ -385,6 +396,7 @@ function renderMarket({ r, ll, R, typeLabel, idx, index, idxErr, all, comps, row
   if (!probs.length)
     html += `<p class="hint">Aucune vente de ce bien trouvée dans DVF (${span ? `ventes du ${fmtDate(span[0])} au ${fmtDate(span[1])}` : "5 dernières années"}). Il n'a peut-être pas été vendu sur cette période, ou la vente est trop récente pour être publiée.</p>`;
 
+  const u = mkEstimationUnifiee({ all, typeLabel, index, surf, R }), uc = u && u.calc;
   if (comps.length) {
     const m2 = comps.map(s => s.m2), now = comps.map(s => s.m2Now).filter(Boolean);
     const dates = comps.map(s => s.date).sort();
@@ -393,12 +405,10 @@ function renderMarket({ r, ll, R, typeLabel, idx, index, idxErr, all, comps, row
       <div class="kpi"><div class="k">Prix au m² constaté</div>
         <div class="v">${eur(quantile(m2, .5))}</div>
         <div class="s">Médiane des <b>prix réellement payés</b>, chacun à sa date de vente (${fmtDate(dates[0])} → ${fmtDate(dates[dates.length - 1])}).<br>Fourchette 25–75 % : ${eur(quantile(m2, .25))} – ${eur(quantile(m2, .75))}</div></div>
-      <div class="kpi est"><div class="k">Prix au m² estimé aujourd'hui</div>
+      <div class="kpi"><div class="k">Prix au m² actualisé du secteur</div>
         <div class="v">${medNow ? eur(medNow) : "–"}</div>
-        <div class="s">Les mêmes ventes, <b>ramenées à la valeur du ${lastQ || "?"}</b> avec l'indice des prix.${now.length ? `<br>Fourchette 25–75 % : ${eur(quantile(now, .25))} – ${eur(quantile(now, .75))}` : ""}</div></div>
-      <div class="kpi est"><div class="k">Estimation du bien aujourd'hui</div>
-        <div class="v">${medNow && surf ? "≈ " + eurK(medNow * surf) : "–"}</div>
-        <div class="s">${surf ? `${surf} m² × prix au m² estimé aujourd'hui.` : "Surface du DPE inconnue."}${now.length && surf ? `<br>Fourchette : ${eurK(quantile(now, .25) * surf)} – ${eurK(quantile(now, .75) * surf)}` : ""}</div></div>
+        <div class="s">Médiane simple des mêmes ventes, <b>ramenées à la valeur du ${lastQ || "?"}</b> avec l'indice des prix.${now.length ? `<br>Fourchette 25–75 % : ${eur(quantile(now, .25))} – ${eur(quantile(now, .75))}` : ""}</div></div>
+      ${mkKpiEstimation(uc, surf, R)}
     </div>
     <details class="method"><summary>Comment ces prix sont calculés</summary>
       <p><b>Prix constaté</b> : prix de vente réels publiés par la DGFiP (base DVF, 5 dernières années${span ? `, ventes du ${fmtDate(span[0])} au ${fmtDate(span[1])}` : ""}), divisés par la surface : <b>surface Carrez du lot</b> pour un appartement quand elle est renseignée, sinon surface réelle bâtie (indiquée dans le tableau). Ce sont des prix <u>à la date de chaque vente</u>, non corrigés.</p>
@@ -408,7 +418,9 @@ function renderMarket({ r, ll, R, typeLabel, idx, index, idxErr, all, comps, row
     </details>`;
   } else {
     html += `<p class="hint">Aucune vente comparable dans ce rayon. Élargissez le rayon ou décochez le filtre de surface.</p>`;
+    if (uc && uc.valeur != null) html += `<div class="kpis">${mkKpiEstimation(uc, surf, R)}</div>`;
   }
+  if (uc && uc.valeur != null && surf) html += `<section id="mkVerdict" class="vdcard" aria-labelledby="mkVdTitle"></section>`;
 
   if (depSales.length) {
     const n = depSales.length;
@@ -439,9 +451,9 @@ function renderMarket({ r, ll, R, typeLabel, idx, index, idxErr, all, comps, row
   body.querySelector(".mkretry")?.addEventListener("click", retry);
   body.querySelector("#mkDep")?.addEventListener("change", e => { mkDeduct = e.target.checked; if (mkState) finishMarket(mkState, false); });
   body.querySelector("#mkCsv")?.addEventListener("click", () => { if (typeof downloadCsv === "function") downloadCsv("ventes-dvf.csv", MK_CSV_COLS, list); });
-  // Estimation dans le bandeau de la fiche.
-  const est = $("#dEstim"), nowM2 = comps.map(s => s.m2Now).filter(Boolean);
-  if (est) est.textContent = nowM2.length && surf ? `estimation ≈ ${eurK(quantile(nowM2, .5) * surf)}` : "";
+  // Estimation dans le bandeau de la fiche : moteur unique (le même chiffre que l'onglet Estimer).
+  const est = $("#dEstim");
+  if (est) est.textContent = uc && uc.valeur != null ? `estimation ≈ ${eurK(uc.valeur)}` : "";
 
   salesLayer.clearLayers();
   L.circle(ll, { radius:R, weight:1, color:"#eb8235", fill:false, dashArray:"5 5" }).addTo(salesLayer);
@@ -461,7 +473,7 @@ function renderMarket({ r, ll, R, typeLabel, idx, index, idxErr, all, comps, row
 
   // Modules complémentaires, après les écouteurs du tableau ; sans nouvelle requête DVF (rappelés aussi par « Déduire les dépendances »).
   // Une erreur dans l'un ne doit ni bloquer les autres ni l'onglet : console + message discret dans son conteneur.
-  const estimation = nowM2.length && surf ? quantile(nowM2, .5) * surf : null;
+  const estimation = uc && uc.valeur != null ? uc.valeur : null;
   const surfFilter = $("#mkSurf").checked && surf ? surf : null;
   const annexe = (sel, fn, args) => {
     const el = $(sel);
@@ -472,6 +484,17 @@ function renderMarket({ r, ll, R, typeLabel, idx, index, idxErr, all, comps, row
   annexe("#dRendement", typeof renderRendementFiche === "function" ? renderRendementFiche : null, { r, surf, estimation });
   annexe("#dAutresVentes", typeof renderAutresVentes === "function" ? renderAutresVentes : null, { rows, ll, R, comps, typeLabel, index, surf:surfFilter });
   annexe("#dValeurVerte", typeof renderValeurVerte === "function" ? renderValeurVerte : null, { r, ll, R, sales:all, typeLabel, index });
+  if (uc && uc.valeur != null && surf)
+    annexe("#mkVerdict", typeof verdictFicheMarche === "function" ? verdictFicheMarche : null, { r, ll, R, ventes:u.ventes, calc:uc, numero:r.numero_dpe });
+}
+
+// Carte « Estimation du bien » de l'onglet Marché : résultat du moteur unique, avec renvoi vers la vue Estimer.
+function mkKpiEstimation(c, surf, R) {
+  if (!c || c.valeur == null) return `<div class="kpi est"><div class="k">Estimation du bien aujourd'hui</div><div class="v">–</div>
+    <div class="s">${!c ? "Module d'estimation indisponible : rechargez la page." : surf ? "Aucune vente assez proche en surface (±50 %) dans ce rayon." : "Surface du DPE inconnue."}</div></div>`;
+  return `<div class="kpi est"><div class="k">Estimation du bien aujourd'hui</div>
+    <div class="v">≈ ${eurK(c.valeur)}</div>
+    <div class="s">Fourchette : ${eurK(c.bas)} – ${eurK(c.haut)} · ${eur(c.m2Med)}/m²<br>Même calcul que l'onglet Estimer : médiane pondérée (distance, surface, ancienneté) des prix actualisés, ${c.n} vente${c.n > 1 ? "s" : ""} dans ${R} m (nombre effectif ${c.nEff.toLocaleString("fr-FR", { maximumFractionDigits:1 })}).${c.n < 5 ? " <b>Peu de ventes : estimation fragile.</b>" : ""}<br>Estimation de base, non affectée par le filtre de surface ±30 % ni par « Déduire les dépendances » ; ajustement selon l'étiquette dans le verdict ci-dessous.</div></div>`;
 }
 
 const reloadMarket = () => { if (current) loadMarket(current.r, current.ll); };
@@ -480,4 +503,4 @@ if (typeof document !== "undefined" && typeof $ === "function") {
   $("#mkSurf").addEventListener("change", reloadMarket);
 }
 
-if (typeof module !== "undefined") module.exports = { dvfIndisponible, communeHash, bboxCadastre, toSales, toDependanceSales, carrezOf, isVenteBien, prepSales, quantile, sectionsFromFeatures, geomBbox, distToBbox, normVoie, normNumero, addrKey };
+if (typeof module !== "undefined") module.exports = { mkEstimationUnifiee, dvfIndisponible, communeHash, bboxCadastre, toSales, toDependanceSales, carrezOf, isVenteBien, prepSales, quantile, sectionsFromFeatures, geomBbox, distToBbox, normVoie, normNumero, addrKey };

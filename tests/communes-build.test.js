@@ -102,7 +102,7 @@ test("aggregateCommune : blocs tout / recent, quantiles, medNow", () => {
   ];
   const r = A.aggregateCommune({ insee: "69383", nom: "Lyon 3e Arrondissement", dep: "69", sales: ventes(rows),
     indices: { A: indexFixe(), M: null }, zones: { A: { zone: "agglomération de Lyon" }, M: { zone: "agglomération de Lyon" } }, periode: PERIODE, genere: "2026-11-30" });
-  assert.equal(r.v, 1);
+  assert.equal(r.v, A.FORMAT_VERSION);
   assert.equal(r.insee, "69383");
   assert.equal(r.nom, "Lyon 3e Arrondissement");
   assert.equal(r.dep, "69");
@@ -252,6 +252,9 @@ test("valeur verte : groupes A–C / D–E / F–G à partir de ventes et de DPE
   assert.equal(vv.groupes.DE.p25, 4400);
   assert.equal(vv.groupes.FG.n, 7);
   assert.equal(vv.groupes.FG.medNow, 3300);
+  assert.equal(vv.groupes.tous.n, 25);              // ensemble des ventes utilisées (référence de l'ajustement de l'estimation)
+  assert.ok(vv.groupes.tous.medNow >= vv.groupes.FG.medNow && vv.groupes.tous.medNow <= vv.groupes.AC.medNow);
+  assert.ok(vv.groupes.tous.p25 <= vv.groupes.tous.medNow && vv.groupes.tous.medNow <= vv.groupes.tous.p75);
   assert.equal(r.valeurVerte.M, undefined);
 });
 
@@ -391,7 +394,7 @@ test("ecrireMeta : recompte les fichiers, fusionne la période, conserve ou remp
   let r = B.ecrireMeta(out, "2026-11-30", [{ debut: "2021-01-03", fin: "2025-12-30" }], src1);
   assert.deepEqual(r, { communes: 3, departements: 2 });
   let m = JSON.parse(fs.readFileSync(path.join(out, "meta.json"), "utf8"));
-  assert.deepEqual(m, { v: 1, genere: "2026-11-30", periode: { debut: "2021-01-03", fin: "2025-12-30" }, communes: 3, departements: ["01", "69"], source: src1 });
+  assert.deepEqual(m, { v: A.FORMAT_VERSION, genere: "2026-11-30", periode: { debut: "2021-01-03", fin: "2025-12-30" }, communes: 3, departements: ["01", "69"], source: src1 });
   B.ecrireMeta(out, "2026-12-01", [{ debut: "2020-12-01", fin: "2025-12-31" }], src2, { garderSource: true });
   m = JSON.parse(fs.readFileSync(path.join(out, "meta.json"), "utf8"));
   assert.deepEqual(m.periode, { debut: "2020-12-01", fin: "2025-12-31" });
@@ -420,6 +423,37 @@ test("fusion : un département d'une partie remplace l'ancien (pas de mélange),
   assert.deepEqual(m.periode, { debut: "2021-01-01", fin: "2025-12-31" });
   assert.deepEqual(m.source, { v: "ancienne" }); // première source rencontrée (l'ancienne archive pour une exécution partielle)
   assert.deepEqual(m.departements, ["01", "69"]);
+});
+
+test("version du format : v2 (groupe « tous »), reconstruction complète si elle change, partiel refusé", () => {
+  const { decider } = require("../scripts/communes/verifier-maj.js");
+  assert.equal(A.FORMAT_VERSION, 2);
+  const sig = { annees: [2025], fichiers: { "2025/69": "a" } };
+  assert.deepEqual(decider({ v: A.FORMAT_VERSION, source: sig }, sig), { changed: false, raison: "inchangé" });
+  const ancien = decider({ v: 1, source: sig }, sig);
+  assert.equal(ancien.changed, true); assert.match(ancien.raison, /format/);
+  assert.equal(decider({ source: sig }, sig).changed, true);                       // meta sans version
+  assert.equal(decider(null, sig).changed, true);
+  assert.equal(decider({ v: A.FORMAT_VERSION }, sig).changed, true);               // sans signature
+  assert.equal(decider({ v: A.FORMAT_VERSION, source: { annees: [2025], fichiers: { "2025/69": "b" } } }, sig).changed, true);
+  // Exécution partielle : refusée si le format change (même avec forcer), acceptée sinon.
+  assert.equal(verifierBaisse({ v: 2, communes: 31500 }, { v: 1, communes: 31500 }, { partiel: true }).ok, false);
+  assert.equal(verifierBaisse({ v: 2, communes: 31500 }, { v: 1, communes: 31500 }, { partiel: true, forcer: true }).ok, false);
+  assert.equal(verifierBaisse({ v: 2, communes: 31500 }, { v: 2, communes: 31500 }, { partiel: true }).ok, true);
+  assert.equal(verifierBaisse({ v: 2, communes: 31500 }, { v: 1, communes: 31500 }).ok, true); // complète : acceptée
+  // Archive précédente présente mais meta illisible : partiel refusé (même forcé), complet accepté.
+  assert.equal(verifierBaisse({ v: 2, communes: 31500 }, null, { partiel: true, ancienAttendu: true }).ok, false);
+  assert.equal(verifierBaisse({ v: 2, communes: 31500 }, null, { partiel: true, ancienAttendu: true, forcer: true }).ok, false);
+  assert.equal(verifierBaisse({ v: 2, communes: 31500 }, null, { ancienAttendu: true }).ok, true);
+  assert.equal(verifierBaisse({ v: 2, communes: 31500 }, { v: 2, communes: 31500 }, { partiel: true, ancienAttendu: true }).ok, true);
+  // CLI : 2e chemin illisible → partiel refusé (code 1), complet accepté (code 0).
+  const { spawnSync } = require("node:child_process");
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "garde-"));
+  const nouveau = path.join(dir, "meta.json");
+  fs.writeFileSync(nouveau, JSON.stringify({ v: 2, communes: 31500 }));
+  const cli = args => spawnSync(process.execPath, [path.join(__dirname, "..", "scripts", "communes", "garde.js"), nouveau, path.join(dir, "absent.json"), ...args]).status;
+  assert.equal(cli(["--partiel"]), 1);
+  assert.equal(cli([]), 0);
 });
 
 test("verifierBaisse : baisse de plus de 10 % refusée sauf forcer", () => {

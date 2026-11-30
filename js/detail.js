@@ -76,13 +76,14 @@ $("#dTabs").addEventListener("focusout", e => {
 // Appelle un module (fonction globale éventuellement absente) ; erreurs → message + « Réessayer ».
 const MODULES = {
   energie: () => typeof renderEnergie === "function" ? renderEnergie : null,
+  technique: () => typeof renderTechnique === "function" ? renderTechnique : null,
   historique: () => typeof loadHistorique === "function" ? loadHistorique : null,
   travaux: () => typeof loadTravaux === "function" ? loadTravaux : null,
   risques: () => typeof loadRisques === "function" ? loadRisques : null,
   immeuble: () => typeof loadImmeuble === "function" ? loadImmeuble : null,
   parcelle: () => typeof loadParcelle === "function" ? loadParcelle : null,
 };
-const MODULE_BOX = { energie:"#dEnergie", historique:"#dHistorique", travaux:"#dTravaux", risques:"#dRisques", immeuble:"#dImmeuble",
+const MODULE_BOX = { energie:"#dEnergie", technique:"#dTechnique", historique:"#dHistorique", travaux:"#dTravaux", risques:"#dRisques", immeuble:"#dImmeuble",
   parcelle:"#dParcelle" };
 
 function runModule(name, f) {
@@ -116,7 +117,7 @@ function markAlert(tab, on = true) {
 // Exception : l'historique DPE est chargé à l'ouverture de la fiche pour pouvoir afficher la pastille d'alerte ; en revanche la
 // parcelle (cadastre + ventes DVF, ~500 Ko) ne se charge qu'à la première ouverture effective de l'onglet Historique (ensureParcelle).
 const TAB_LOADERS = {
-  bien: f => runModule("energie", f),
+  bien: f => { runModule("energie", f); runModule("technique", f); },
   marche: f => { if (f.ll || dvfIndisponible(f.r.code_departement_ban, f.r.code_insee_ban)) loadMarket(f.r, f.ll); }, // Alsace-Moselle / Mayotte : message même sans coordonnées
   risques: f => runModule("risques", f),
   immeuble: f => runModule("immeuble", f),
@@ -226,6 +227,8 @@ function showDetail(r, tab = "bien") {
       [`${PANORAMAX}/#focus=map&map=19/${lat}/${lon}`, "📷 Panoramax"]);
   }
   $("#dLinks").innerHTML = links.map(([h, t]) => `<a target="_blank" rel="noopener" href="${h}">${t}</a>`).join("");
+  // Bouton « Estimer ce bien » (#/estimer prérempli) et prix lu dans l'annonce collée (js/verdict.js).
+  if (typeof verdictFicheBien === "function") try { verdictFicheBien(f); } catch (err) { console.error("verdict", err); }
 
   // Réinitialisation des onglets chargés paresseusement
   for (const sel of Object.values(MODULE_BOX)) $(sel).innerHTML = "";

@@ -228,6 +228,38 @@ label.chk { display:flex; gap:6px; align-items:flex-start; color:var(--ink); mar
 .subh { margin:16px 0 6px; font-size:14px; }
 #printHead { display:none; }
 
+/* --- Recherche : suggestions de commune et d'adresse (combobox), bloc « autour d'une adresse » --- */
+.srcombo { position:relative; }
+.srlist { position:absolute; z-index:1200; left:0; right:0; margin:2px 0 0; padding:0; list-style:none; background:var(--card);
+  border:1px solid var(--line); border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,.12); max-height:260px; overflow-y:auto; }
+.srlist[hidden] { display:none; }
+.srlist li { padding:9px 10px; cursor:pointer; }
+.srlist li:hover, .srlist li[aria-selected="true"] { background:#e3edff; }
+#f-locHint { margin:4px 0 0; }
+.srgeo { margin:8px 0 0; border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+.srgeo summary { cursor:pointer; font-weight:600; font-size:13px; }
+.srgeo[open] summary { margin-bottom:4px; }
+
+/* --- Pied de page (toutes les vues) --- */
+#pied { margin:8px 20px 20px; padding:12px 0 0; border-top:1px solid var(--line); font-size:12px; color:var(--muted); line-height:1.5; }
+#pied p { margin:0 0 6px; max-width:1100px; }
+#pied a { color:var(--muted); text-decoration:underline; }
+#pied a:hover { color:var(--accent); }
+
+/* --- Sauvegarde des données (vue Favoris) --- */
+.savbloc { margin-top:16px; padding-top:4px; border-top:1px solid var(--line); }
+.savtools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.savtools button { width:auto; }
+.savfile { position:relative; cursor:pointer; color:var(--accent); font-size:14px; }
+.savfile:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+.savfile.off { opacity:.6; cursor:not-allowed; }
+.savconfirm { margin:10px 0; padding:10px 12px; border:1px solid var(--accent); border-radius:8px; background:#f0f5ff; max-width:760px; }
+.savconfirm p { margin:0 0 6px; }
+.savmode { margin:6px 0 10px; }
+.savmode label.chk { margin-top:4px; }
+.savmode input[type=radio] { width:auto; margin-top:3px; }
+.savconfirm .inline button { width:auto; }
+
 @media screen and (max-width:700px) {
   /* Bandeau de fiche : une ligne [retour] titre tronqué [lien] [favori] [imprimer] ; les libellés passent en icônes (aria-label) */
   .dbar { flex-wrap:nowrap; gap:4px; }
@@ -241,6 +273,11 @@ label.chk { display:flex; gap:6px; align-items:flex-start; color:var(--ink); mar
   .dsticky.compact .dtabs button { min-height:36px; padding-top:4px; padding-bottom:4px; }
   .dsticky { margin-bottom:6px; }
   .favlist { grid-template-columns:1fr; }
+  #pied { margin:8px 16px 16px; }
+  .srlist li { min-height:44px; display:flex; align-items:center; }
+  .srgeo summary { padding:10px 0; }
+  .savtools button, .savfile, .savconfirm .inline button { min-height:44px; }
+  .savfile { display:inline-flex; align-items:center; }
   .cmptbl th, .cmptbl td { min-width:130px; }
   .cmptbl tbody th[scope="row"], .cmptbl .cmpcorner { min-width:92px; max-width:92px; }
 }
@@ -250,7 +287,7 @@ label.chk { display:flex; gap:6px; align-items:flex-start; color:var(--ink); mar
   @page { size:A4; margin:12mm; }
   * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   body { background:#fff; color:#000; font-size:10.5pt; }
-  header, #f, #map, #status, #actions, #favWarn, .sortbar, #resBar, #lightbox, .leaflet-control, button, .dtabs, .btns, .mkctl, .mkwarn, .pcfg { display:none !important; }
+  header, #f, #map, #status, #actions, #favWarn, .sortbar, #resBar, #lightbox, .leaflet-control, button, .dtabs, .btns, .mkctl, .mkwarn, .pcfg, #pied, .savbloc { display:none !important; }
   main { display:block; padding:0; }
   .dbar { display:block; margin:0 0 2px; }
   #detail .dbar h2 { white-space:normal; overflow:visible; }
@@ -293,3 +330,10 @@ label.chk { display:flex; gap:6px; align-items:flex-start; color:var(--ink); mar
   .favcard { break-inside:avoid; margin:0 0 6px; }
 }
 @media (max-width:420px) { #tabs a { padding:12px 9px; font-size:14px; } }
+
+/* --- Erreurs de formulaire (js/formulaires.js) : rouge #b42318 (6,5:1 sur blanc), texte #912018 sur #fef3f2 (8:1) --- */
+:root { --err:#b42318; }
+[aria-invalid="true"] { border-color:var(--err); box-shadow:0 0 0 1px var(--err); }
+.champ-err-msg { margin:4px 0 0; font-size:12px; font-weight:600; color:var(--err); }
+.form-resume { margin:8px 0; padding:8px 10px; border:1px solid var(--err); border-left-width:4px; border-radius:6px; background:#fef3f2; color:#912018; font-weight:600; }
+#f-resume:empty { display:none; }

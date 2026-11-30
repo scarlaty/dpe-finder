@@ -101,7 +101,7 @@ test("colonnes CSV", () => {
   const r = P.pasEnrich(row({ numero_dpe: "N1", etiquette_ges: "E", conso_5_usages_par_m2_ep: 410.5 }), ctx);
   const cols = P.pasCsvColumns(() => ({ label: "Location interdite en 2028" }));
   assert.deepEqual(cols.map(c => c.h), ["Adresse", "Complément", "Surface (m²)", "Étiquette DPE", "Étiquette GES", "Consommation (kWh/m²/an)",
-    "Date d'établissement", "Statut location", "Valeur estimée (€)", "Valeur avec décote passoire (€)", "Gain potentiel D–E (€)", "N° DPE"]);
+    "Date d'établissement", "Statut location", "Valeur estimée (€)", "Valeur avec décote passoire (€)", "Écart de valeur brut avec D–E, hors travaux (€)", "N° DPE"]);
   const v = cols.map(c => c.get(r));
   assert.equal(v[0], "3 Rue A 69003 Lyon"); assert.equal(v[1], "étage 2"); assert.equal(v[2], 40.2);
   assert.equal(v[6], "10/01/2026"); assert.equal(v[7], "Location interdite en 2028"); assert.equal(v[11], "N1");
@@ -123,6 +123,53 @@ test("médiane F–G >= D–E : ni décote ni gain", () => {
 test("gain = valeur de référence − valeur avec décote (même base)", () => {
   const r = P.pasEnrich(row({ surface_habitable_logement: 50 }), P.pasContext(data(), "A"));
   assert.equal(r._gain, r._valeur - r._valeurDecote);
+});
+
+test("coût de travaux saisi : lecture stricte (nombre ≥ 0, plafonné), sinon null", () => {
+  assert.equal(P.pasParseCout("350"), 350);
+  assert.equal(P.pasParseCout("1 200,5"), 1200.5);
+  assert.equal(P.pasParseCout("1 200"), 1200);
+  assert.equal(P.pasParseCout(0), 0);
+  for (const v of ["", "  ", null, undefined, "-10", "abc", "12e3", "3,5,1", String(P.PAS_COUT_MAX + 1), "Infinity"]) assert.equal(P.pasParseCout(v), null, String(v));
+  assert.equal(P.pasParseCout(String(P.PAS_COUT_MAX)), P.PAS_COUT_MAX);
+});
+
+test("écart net : écart brut − coût × surface, seulement si un coût est saisi et l'écart calculable", () => {
+  const ctx = P.pasContext(data(), "A");
+  const sans = P.pasEnrich(row({ surface_habitable_logement: 50 }), ctx);
+  assert.deepEqual([sans._coutTravaux, sans._net], [null, null]);
+  const r = P.pasEnrich(row({ surface_habitable_logement: 50 }), ctx, "400");
+  assert.equal(r._coutTravaux, 20000);
+  assert.equal(r._net, r._gain - 20000);
+  assert.ok(r._net < r._gain);
+  // pas de surface, pas de décote (F–G ≥ D–E) ou saisie invalide : pas d'écart net
+  assert.equal(P.pasEnrich(row({ surface_habitable_logement: null }), ctx, 400)._net, null);
+  const d = data(); d.valeurVerte.A.groupes.FG.medNow = 4600;
+  assert.equal(P.pasEnrich(row({ surface_habitable_logement: 50 }), P.pasContext(d, "A"), 400)._net, null);
+  assert.equal(P.pasEnrich(row({ surface_habitable_logement: 50 }), ctx, "-5")._net, null);
+  // synthèse : cumul du coût et de l'écart net
+  const rows = [row({ surface_habitable_logement: 50 }), row({ surface_habitable_logement: 30 }), row({ surface_habitable_logement: null })].map(x => P.pasEnrich(x, ctx, 100));
+  const s = P.pasSummary(rows);
+  assert.deepEqual([s.nNet, s.cout], [2, 8000]);
+  assert.equal(s.net, s.gain - 8000);
+});
+
+test("colonnes CSV avec coût de travaux saisi", () => {
+  const ctx = P.pasContext(data(), "A");
+  const cols = P.pasCsvColumns(() => ({ label: "" }), true);
+  const h = cols.map(c => c.h);
+  assert.deepEqual(h.slice(-3), ["Coût des travaux saisi (€)", "Écart net après travaux (€)", "N° DPE"]);
+  const r = P.pasEnrich(row({ surface_habitable_logement: 10 }), ctx, 300);
+  const v = cols.map(c => c.get(r));
+  assert.equal(v[h.indexOf("Coût des travaux saisi (€)")], 3000);
+  assert.equal(v[h.indexOf("Écart net après travaux (€)")], r._gain - 3000);
+});
+
+test("prix de référence : effectif de la médiane retenue (nNow pour une médiane actualisée)", () => {
+  assert.equal(P.pasRefPrice(data(), "A").n, 50);
+  const d = data(); d.types.A.recent.nNow = 44;
+  assert.equal(P.pasRefPrice(d, "A").n, 44);
+  d.types.A.recent.medNow = null; assert.equal(P.pasRefPrice(d, "A").n, 50);
 });
 
 test("complément : étage seulement s'il est > 0 et absent du texte", () => {

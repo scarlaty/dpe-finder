@@ -1,5 +1,6 @@
 // Bloc « Gisement de passoires » (P3.3) de la vue Commune : les DPE F et G d'une commune, dédoublonnés par logement,
-// avec une valeur estimée (surface × prix au m² de la commune) et le gain potentiel après rénovation.
+// avec une valeur estimée (surface × prix au m² de la commune) et l'écart de valeur brut avec les biens D–E (hors travaux).
+// Cet écart n'est pas un gain : le coût des travaux n'est déduit que si l'utilisateur en saisit un (€/m², aucun barème inventé).
 // Partie « pure » testable sous Node (tests/passoires.test.js) ; l'interface (DOM) n'est activée que dans un navigateur.
 // Noms préfixés pas / PAS_ : les scripts classiques partagent la même portée globale.
 //
@@ -12,7 +13,8 @@
 
 const PAS_PAGE = 500;         // lignes par page demandée à l'ADEME
 const PAS_CAP = 2000;         // plafond de lignes chargées (le total ADEME reste affiché)
-const PAS_SEUIL = 20;         // ventes minimales par groupe (F–G, D–E) pour la décote et le gain
+const PAS_SEUIL = 20;         // ventes minimales par groupe (F–G, D–E) pour la décote et l'écart de valeur
+const PAS_COUT_MAX = 10000;   // coût de travaux saisi plafonné (€/m²) : au-delà, saisie jugée erronée
 const PAS_SELECT = ["numero_dpe", "adresse_ban", "complement_adresse_logement", "complement_adresse_batiment", "nom_residence",
   "numero_etage_appartement", "type_batiment", "surface_habitable_logement", "etiquette_dpe", "etiquette_ges",
   "conso_5_usages_par_m2_ep", "date_etablissement_dpe", "code_departement_ban", "code_insee_ban"];
@@ -105,7 +107,7 @@ function pasDedup(rows) {
 
 // --- Prix de référence, décote, gain --------------------------------------
 // Prix au m² de référence de la commune pour le type : recent.medNow, à défaut recent.med, tout.medNow, tout.med.
-// { prix, source: "recent.medNow"…, label } ou null.
+// { prix, source: "recent.medNow"…, label, n } ou null (n : ventes de la médiane retenue, null si inconnu).
 function pasRefPrice(data, type) {
   const t = pasNormType(type), st = data && data.types && t ? data.types[t] : null;
   if (!st) return null;
@@ -113,7 +115,7 @@ function pasRefPrice(data, type) {
     ["tout", "medNow", "médiane actualisée (toute la période)"], ["tout", "med", "médiane (toute la période)"]];
   for (const [g, f, label] of cands) {
     const v = pasNum(st[g] && st[g][f]);
-    if (v != null && v > 0) return { prix: v, source: `${g}.${f}`, label };
+    if (v != null && v > 0) return { prix: v, source: `${g}.${f}`, label, n: pasNum(st[g][f === "medNow" && st[g].nNow != null ? "nNow" : "n"]) };
   }
   return null;
 }
@@ -132,8 +134,8 @@ function pasGroupes(data, type) {
 // - decote (« décote passoire constatée ») : ratio = médiane F–G / médiane D–E de la commune, si les deux groupes ont ≥ 20 ventes ;
 //   appliquée en plus au prix de référence (valeur décotée = surface × prix de référence × ratio).
 // - Si la médiane F–G est supérieure ou égale à la médiane D–E : aucune décote constatée (decote et gainM2 null, pasDeDecote true).
-// - gainM2 : prix de référence × (1 − ratio) (€/m²) ; le gain d'un bien = valeur de référence − valeur avec décote (même base) ;
-//   null (« non calculable ») sans décote.
+// - gainM2 : prix de référence × (1 − ratio) (€/m²) ; l'« écart de valeur brut (hors travaux) » d'un bien = valeur de référence
+//   − valeur avec décote (même base) ; null (« non calculable ») sans décote. Ce n'est pas un gain : travaux, frais et délai non déduits.
 function pasContext(data, type) {
   const ref = pasRefPrice(data, type), g = pasGroupes(data, type);
   return {
@@ -144,21 +146,33 @@ function pasContext(data, type) {
     pasDeDecote: !!(g && g.fg >= g.de),
   };
 }
+// Coût de travaux saisi par l'utilisateur (€/m²) : « 350 », « 1 200,5 » → nombre ; vide, négatif, non numérique ou > PAS_COUT_MAX → null.
+function pasParseCout(v) {
+  const t = String(v == null ? "" : v).replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
+  if (!t || !/^\d+(\.\d+)?$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 && n <= PAS_COUT_MAX ? n : null;
+}
 // Ajoute à une ligne : surface, valeur (référence, sans décote), valeurDecote (si décote), valeurRetenue (la plus prudente
-// affichée : décotée si disponible, sinon référence), gain. Chaque champ vaut null si non calculable (surface absente, etc.).
-function pasEnrich(r, ctx) {
+// affichée : décotée si disponible, sinon référence), gain (écart de valeur brut, hors travaux) et, si un coût de travaux (€/m²)
+// est saisi : coutTravaux (surface × coût) et net (écart brut − coût). Chaque champ vaut null si non calculable.
+function pasEnrich(r, ctx, coutM2) {
   const s = pasSurface(r), round = v => Math.round(v);
   const valeur = s != null && ctx && ctx.ref ? round(s * ctx.ref.prix) : null;
   const valeurDecote = s != null && ctx && ctx.ref && ctx.decote ? round(s * ctx.ref.prix * ctx.decote.ratio) : null;
+  const gain = valeur != null && valeurDecote != null ? valeur - valeurDecote : null;
+  const c = pasParseCout(coutM2);
+  const coutTravaux = gain != null && c != null ? round(s * c) : null;
   return Object.assign({}, r, {
     _surface: s, _valeur: valeur, _valeurDecote: valeurDecote,
     _valeurRetenue: valeurDecote != null ? valeurDecote : valeur,
-    _gain: valeur != null && valeurDecote != null ? valeur - valeurDecote : null,
+    _gain: gain, _coutTravaux: coutTravaux, _net: coutTravaux != null ? gain - coutTravaux : null,
   });
 }
-// Synthèse : { nF, nG, n, surface, valeur, nValeur, gain, nGain } (valeur : somme des valeurs retenues ; nValeur : biens concernés).
+// Synthèse : { nF, nG, n, surface, valeur, nValeur, gain, nGain, cout, net, nNet } (valeur : somme des valeurs retenues ;
+// nValeur : biens concernés ; gain : écart brut cumulé ; net : écart brut − coût des travaux saisi, cumulé).
 function pasSummary(rows) {
-  const out = { nF: 0, nG: 0, n: 0, surface: 0, valeur: 0, nValeur: 0, gain: 0, nGain: 0 };
+  const out = { nF: 0, nG: 0, n: 0, surface: 0, valeur: 0, nValeur: 0, gain: 0, nGain: 0, cout: 0, net: 0, nNet: 0 };
   for (const r of rows || []) {
     out.n++;
     const e = pasEtiq(r);
@@ -167,6 +181,7 @@ function pasSummary(rows) {
     if (s != null) out.surface += s;
     if (r._valeurRetenue != null) { out.valeur += r._valeurRetenue; out.nValeur++; }
     if (r._gain != null) { out.gain += r._gain; out.nGain++; }
+    if (r._net != null) { out.cout += r._coutTravaux; out.net += r._net; out.nNet++; }
   }
   out.surface = Math.round(out.surface * 10) / 10;
   return out;
@@ -183,8 +198,9 @@ function pasSortRows(rows, mode) {
 
 // --- CSV --------------------------------------------------------------------
 // Colonnes du CSV (lignes enrichies par pasEnrich). rental(etiquette, département) → { label } (rentalStatus de rules.js), injecté.
-function pasCsvColumns(rental) {
-  return [
+// avecCout : un coût de travaux a été saisi → colonnes « coût des travaux » et « écart net » en plus.
+function pasCsvColumns(rental, avecCout) {
+  const cols = [
     { h: "Adresse", get: r => r.adresse_ban || "" },
     { h: "Complément", get: r => pasComplement(r) },
     { h: "Surface (m²)", get: r => pasSurface(r) },
@@ -195,18 +211,21 @@ function pasCsvColumns(rental) {
     { h: "Statut location", get: r => rental(r.etiquette_dpe, r.code_departement_ban).label },
     { h: "Valeur estimée (€)", get: r => r._valeur == null ? null : r._valeur },
     { h: "Valeur avec décote passoire (€)", get: r => r._valeurDecote == null ? null : r._valeurDecote },
-    { h: "Gain potentiel D–E (€)", get: r => r._gain == null ? null : r._gain },
-    { h: "N° DPE", get: r => r.numero_dpe || "" },
+    { h: "Écart de valeur brut avec D–E, hors travaux (€)", get: r => r._gain == null ? null : r._gain },
   ];
+  if (avecCout) cols.push({ h: "Coût des travaux saisi (€)", get: r => r._coutTravaux == null ? null : r._coutTravaux },
+    { h: "Écart net après travaux (€)", get: r => r._net == null ? null : r._net });
+  cols.push({ h: "N° DPE", get: r => r.numero_dpe || "" });
+  return cols;
 }
 
-if (typeof module !== "undefined") module.exports = { PAS_PAGE, PAS_CAP, PAS_SEUIL, PAS_SELECT, pasNormType, pasTypeBatiment, pasBuildParams,
+if (typeof module !== "undefined") module.exports = { PAS_PAGE, PAS_CAP, PAS_SEUIL, PAS_COUT_MAX, PAS_SELECT, pasParseCout, pasNormType, pasTypeBatiment, pasBuildParams,
   pasFetchPages, pasFrDate, pasComplement, pasKey, pasDedup, pasRefPrice, pasGroupes, pasContext, pasEnrich, pasSummary, pasSortRows, pasCsvColumns };
 
 // ---------------------------------------------------------------------------
 // Interface (navigateur uniquement)
 // ---------------------------------------------------------------------------
-const PAS = { token: 0 };
+const PAS = { token: 0, cout: "" }; // cout : saisie du coût de travaux (€/m²), conservée d'une commune à l'autre pendant la session
 
 if (typeof document !== "undefined") {
   const pasNf = n => Number(n).toLocaleString("fr-FR");
@@ -240,6 +259,9 @@ if (typeof document !== "undefined") {
 }
 .pasbloc .pasnotes { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
 .pasbloc .pasnotes p { margin:4px 0; }
+.pasbloc .pascout { margin:10px 0; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card); max-width:640px; }
+.pasbloc .pascout input { max-width:180px; }
+.pasbloc .pascout p { margin:4px 0; }
 @media screen and (max-width:700px) {
   .pasbloc .tbl { overflow-x:visible; }
   .pasbloc table, .pasbloc tbody, .pasbloc tr, .pasbloc td { display:block; width:100%; }
@@ -271,10 +293,16 @@ if (typeof document !== "undefined") {
 
     el.innerHTML = `<div class="pasbloc">
       <h3 id="pasTitle">Gisement de passoires</h3>
-      <p class="hint">DPE F et G de la commune (${esc(pasTypeLabel(t) || "type inconnu")}), un par logement, avec une valeur estimée et le gain potentiel d'une rénovation.</p>
+      <p class="hint">DPE F et G de la commune (${esc(pasTypeLabel(t) || "type inconnu")}), un par logement, avec une valeur estimée et l'écart de valeur brut avec les biens D–E (hors travaux).</p>
       <div class="pasctl"><button type="button" id="pasGo">Lister les passoires F et G de la commune</button></div>
       <p id="pasStatus" class="hint" role="status"></p>
       <div id="pasActions" class="inline"></div>
+      <div id="pasCoutBox" class="pascout" hidden>
+        <label for="pasCout">Coût des travaux à déduire (€/m², facultatif)</label>
+        <input id="pasCout" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 400" aria-describedby="pasCoutHint pasCoutMsg">
+        <p id="pasCoutHint" class="hint">Votre propre estimation (devis, audit énergétique) : l'application ne propose aucun barème. Écart net = écart brut − coût × surface. Le coût réel d'un audit ADEME, quand il existe, figure dans l'onglet Travaux de la fiche du bien.</p>
+        <p id="pasCoutMsg" class="hint" role="status"></p>
+      </div>
       <div id="pasResults" hidden></div>
       <div class="pasnotes">
         <p><b>Rappel RGPD.</b> Vous pouvez distribuer des courriers dans les boîtes aux lettres ; le démarchage nominatif à partir de ces données est interdit. Les DPE ne contiennent aucun nom de propriétaire.</p>
@@ -291,12 +319,14 @@ if (typeof document !== "undefined") {
         b.addEventListener("click", retry); box.appendChild(b);
       }
     };
-    const go = q("#pasGo");
+    const go = q("#pasGo"), coutIn = q("#pasCout");
+    coutIn.value = PAS.cout;
+    const coutM2 = () => pasParseCout(PAS.cout); // null : rien de saisi (ou saisie invalide)
 
     function valueNote() {
       if (!data) return "Données de marché de la commune indisponibles : liste seule, sans valeur estimée.";
       if (!ctx.ref) return `Aucun prix de référence pour ${pasTypeLabel(t) || "ce type"} dans cette commune : liste seule, sans valeur estimée.`;
-      let s = `Valeur estimée = surface × ${pasNf(ctx.ref.prix)} €/m² (${ctx.ref.label}).`;
+      let s = `Valeur estimée = surface × ${pasNf(ctx.ref.prix)} €/m² (${ctx.ref.label}${ctx.ref.n ? `, ${pasNf(ctx.ref.n)} ventes` : ""}).`;
       if (ctx.decote) {
         s += ` Décote passoire constatée dans la commune : −${pasNf(ctx.decote.pct)} % (F–G ${pasNf(Math.round(ctx.decote.fg))} €/m² contre D–E ${pasNf(Math.round(ctx.decote.de))} €/m², `
           + `${pasNf(ctx.decote.nFG)} et ${pasNf(ctx.decote.nDE)} ventes) : la valeur avec décote applique ce ratio au prix de référence.`;
@@ -309,7 +339,7 @@ if (typeof document !== "undefined") {
       const box = q("#pasResults"), c = cur;
       box.hidden = false;
       const rows = pasSortRows(c.rows, sort), sum = pasSummary(rows);
-      const hasVal = !!ctx.ref, hasDec = !!ctx.decote, hasGain = ctx.gainM2 != null;
+      const hasVal = !!ctx.ref, hasDec = !!ctx.decote, hasGain = ctx.gainM2 != null, cm2 = hasGain ? coutM2() : null, hasNet = cm2 != null;
       let head = c.total ? `<p><b>${pasNf(c.loaded)}</b> DPE chargé${c.loaded > 1 ? "s" : ""}${c.truncated ? ` sur ${pasNf(c.total)}` : ""} → <b>${pasNf(rows.length)}</b> logement${rows.length > 1 ? "s" : ""} après regroupement`
         + (c.regroupes ? ` (${pasNf(c.regroupes)} DPE plus ancien${c.regroupes > 1 ? "s" : ""} du même logement regroupé${c.regroupes > 1 ? "s" : ""})` : "")
         + `.</p>` : `<p>Aucune passoire F ou G trouvée pour ${esc(pasTypeLabel(t))} dans cette commune.</p>`;
@@ -317,16 +347,21 @@ if (typeof document !== "undefined") {
       const chips = [`<li>${lbl("F")} <b>${pasNf(sum.nF)}</b></li>`, `<li>${lbl("G")} <b>${pasNf(sum.nG)}</b></li>`,
         `<li>Surface totale <b>${pasNf(sum.surface)} m²</b></li>`];
       if (hasVal) chips.push(`<li>Valeur cumulée indicative <b>${pasEur(sum.valeur)}</b>${hasDec ? " <span class=\"hint\">(avec décote)</span>" : ""}</li>`);
-      if (hasGain) chips.push(`<li>Gain potentiel cumulé <b>${pasEur(sum.gain)}</b></li>`);
+      if (hasGain) chips.push(`<li>Écart de valeur brut cumulé <span class="hint">(hors travaux)</span> <b>${pasEur(sum.gain)}</b></li>`);
+      if (hasNet) chips.push(`<li>Écart net après ${pasNf(cm2)} €/m² de travaux <b>${pasEur(sum.net)}</b> <span class="hint">(${pasNf(sum.nNet)} logement${sum.nNet > 1 ? "s" : ""})</span></li>`);
       let notes = `<p class="hint">${esc(valueNote())}</p>`;
       notes += hasGain
-        ? `<p class="hint">Gain potentiel si le bien rejoint le prix médian D–E = valeur de référence − valeur avec décote = surface × ${pasNf(Math.round(ctx.ref.prix))} €/m² × ${pasNf(ctx.decote.pct)} %.</p>`
-        : `<p class="hint">Gain potentiel si le bien rejoint le prix médian D–E : non calculable (${ctx.pasDeDecote ? "aucune décote constatée dans la commune" : `au moins ${PAS_SEUIL} ventes F–G et D–E requises`}).</p>`;
+        ? `<p class="hint"><b>Écart de valeur brut (hors travaux)</b> = valeur au prix de référence − valeur avec décote = surface × ${pasNf(Math.round(ctx.ref.prix))} €/m² × ${pasNf(ctx.decote.pct)} %. `
+          + `Base : médianes de toute la commune, F–G ${pasNf(Math.round(ctx.decote.fg))} €/m² (${pasNf(ctx.decote.nFG)} ventes) contre D–E ${pasNf(Math.round(ctx.decote.de))} €/m² (${pasNf(ctx.decote.nDE)} ventes), ventes rapprochées d'un DPE. `
+          + `<b>Ce n'est pas un gain</b> : ni le coût des travaux, ni les frais, ni le délai ne sont déduits, et un bien rénové n'atteint pas forcément la médiane D–E (l'écart reflète aussi d'autres différences entre ces biens : emplacement, état, taille).`
+          + (hasNet ? ` Écart net = écart brut − ${pasNf(cm2)} €/m² × surface (coût saisi par vous).` : " Saisissez un coût de travaux ci-dessus pour obtenir un écart net.") + `</p>`
+        : `<p class="hint">Écart de valeur avec les biens D–E : non calculable (${ctx.pasDeDecote ? "aucune décote constatée dans la commune : des travaux n'y seraient pas compensés par un écart de prix observé" : `au moins ${PAS_SEUIL} ventes F–G et D–E requises`}).</p>`;
       let body = "";
       if (rows.length) {
         const th = ["Adresse", "Complément", "Surface", "DPE / GES", "Conso", "Établi le", "Location"];
         if (hasVal) th.push(hasDec ? "Valeur (réf. / avec décote)" : "Valeur estimée");
-        if (hasGain) th.push("Gain potentiel");
+        if (hasGain) th.push("Écart brut (hors travaux)");
+        if (hasNet) th.push("Écart net après travaux");
         body = `<div class="tbl"><table><caption class="sr">Passoires F et G, triées par ${sort === "valeur" ? "valeur décroissante" : "date du DPE, du plus récent au plus ancien"}</caption>
           <thead><tr>${th.map(h => `<th scope="col">${esc(h)}</th>`).join("")}<th scope="col"><span class="sr">Fiche</span></th></tr></thead><tbody>${rows.slice(0, shown).map(r => {
           const adr = esc(r.adresse_ban || "(adresse inconnue)");
@@ -338,7 +373,8 @@ if (typeof document !== "undefined") {
             + `<td data-label="Conso">${conso != null ? esc(pasNf(Math.round(conso))) + " kWh/m²/an" : ""}</td>`
             + `<td data-label="Établi le">${esc(pasFrDate(r.date_etablissement_dpe))}</td><td data-label="Location">${esc(rent)}</td>`;
           if (hasVal) tr += `<td data-label="Valeur">${r._valeur == null ? "" : esc(pasEur(r._valeur)) + (hasDec ? ` / <b>${esc(pasEur(r._valeurDecote))}</b>` : "")}</td>`;
-          if (hasGain) tr += `<td data-label="Gain potentiel">${r._gain == null ? "" : esc(pasEur(r._gain))}</td>`;
+          if (hasGain) tr += `<td data-label="Écart brut (hors travaux)">${r._gain == null ? "" : esc(pasEur(r._gain))}</td>`;
+          if (hasNet) tr += `<td data-label="Écart net après travaux">${r._net == null ? "" : esc(pasEur(r._net))}</td>`;
           return tr + `<td data-label="Fiche"><a href="${esc(Router.ficheHash(r.numero_dpe))}">Voir la fiche<span class="sr"> : ${adr}</span></a></td></tr>`;
         }).join("")}</tbody></table></div>`
           + (rows.length > shown ? `<p class="pasctl"><span class="hint">${pasNf(shown)} logements affichés sur ${pasNf(rows.length)} (le tri et le CSV portent sur tous).</span> <button type="button" class="sec" id="pasMore">Afficher ${PAS_LOT} de plus</button></p>` : "");
@@ -361,9 +397,27 @@ if (typeof document !== "undefined") {
       if (csv) csv.addEventListener("click", () => {
         if (typeof downloadCsv !== "function") return;
         downloadCsv(`passoires-${String(insee).replace(/[^0-9A-Z]/gi, "")}-${t}-${typeof expDay === "function" ? expDay() : ""}.csv`,
-          pasCsvColumns(rentalStatus), pasSortRows(cur.rows, sort));
+          pasCsvColumns(rentalStatus, hasNet), pasSortRows(cur.rows, sort));
       });
     }
+
+    // Coût de travaux saisi : recalcul des lignes (même base) puis nouveau rendu, sans toucher au champ (focus conservé).
+    let coutTimer = null;
+    const coutMsg = () => {
+      const m = q("#pasCoutMsg");
+      if (m) m.textContent = PAS.cout.trim() && coutM2() == null ? `Saisie ignorée : indiquez un nombre entre 0 et ${pasNf(PAS_COUT_MAX)} €/m².` : "";
+    };
+    coutIn.addEventListener("input", () => {
+      PAS.cout = coutIn.value;
+      clearTimeout(coutTimer);
+      coutTimer = setTimeout(() => {
+        if (stale()) return;
+        coutMsg();
+        if (!cur) return;
+        cur.rows = cur.base.map(x => pasEnrich(x, ctx, coutM2()));
+        draw();
+      }, 300);
+    });
 
     async function run() {
       let params;
@@ -374,7 +428,9 @@ if (typeof document !== "undefined") {
         const r = await pasFetchPages(pasJson, `${API}?${params}`, PAS_CAP, stale);
         if (!r || stale()) return;
         const d = pasDedup(r.rows);
-        cur = { rows: d.rows.map(x => pasEnrich(x, ctx)), total: r.total, loaded: r.rows.length, truncated: r.truncated, regroupes: d.regroupes };
+        cur = { base: d.rows, rows: d.rows.map(x => pasEnrich(x, ctx, coutM2())), total: r.total, loaded: r.rows.length, truncated: r.truncated, regroupes: d.regroupes };
+        q("#pasCoutBox").hidden = !(ctx.gainM2 != null && cur.rows.length); // coût utile seulement s'il y a un écart à corriger
+        coutMsg();
         status(cur.rows.length ? `${pasNf(cur.rows.length)} logement${cur.rows.length > 1 ? "s" : ""} classé${cur.rows.length > 1 ? "s" : ""} F ou G.` : "Aucune passoire trouvée.");
         draw();
       } catch (err) {

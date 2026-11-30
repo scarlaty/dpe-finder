@@ -90,13 +90,16 @@ function favCreateStore(storage) {
 
 // --- Recherches sauvegardées ------------------------------------------------
 // d : critères d'ORIGINE du formulaire (champs non vides) ; hash : #/dpe?… canonique ; seen : jour de la dernière consultation.
+// adr, lat, lon, rayon : recherche autour d'une adresse (P0.4) ; lat et lon valides suffisent à localiser la recherche.
 const FAV_D_KEYS = ["numero", "loc", "conso", "consoTol", "ges", "gesTol", "etiq", "etiqGes", "coutMin", "coutMax", "surf", "surfTol",
-  "type", "etage", "anMin", "anMax", "dateMin", "dateMax"];
+  "type", "etage", "anMin", "anMax", "dateMin", "dateMax", "adr", "lat", "lon", "rayon"];
+const favCoordOk = (v, max) => { const n = Number(v); return v != null && String(v).trim() !== "" && Number.isFinite(n) && Math.abs(n) <= max; };
 function favCleanSearch(s) {
   if (!s || typeof s !== "object" || typeof s.id !== "string" || !s.d || typeof s.d !== "object") return null;
   const d = {};
-  for (const k of FAV_D_KEYS) if (s.d[k] != null && String(s.d[k]) !== "") d[k] = String(s.d[k]).slice(0, 100);
-  if (!d.loc && !d.numero) return null;
+  for (const k of FAV_D_KEYS) if (s.d[k] != null && String(s.d[k]) !== "") d[k] = String(s.d[k]).slice(0, k === "adr" ? 200 : 100);
+  if (!(favCoordOk(d.lat, 90) && favCoordOk(d.lon, 180))) { delete d.adr; delete d.lat; delete d.lon; delete d.rayon; }
+  if (!d.loc && !d.numero && !d.lat) return null;
   const hash = typeof s.hash === "string" && /^#\/dpe(\?|$)/.test(s.hash) ? s.hash.slice(0, 600) : "#/dpe";
   const out = { id: s.id.slice(0, 40), name: favTxt(s.name, 100) || favSearchName(d), hash, d, seen: favTxt(s.seen, 10) || favIso(), created: favTxt(s.created, 10) };
   // known : numéros de DPE déjà vus à la dernière consultation (fenêtre de réception récente) ; absent = jamais relevé.
@@ -110,6 +113,7 @@ function favSearchName(d) {
   if (d.numero) return `DPE n° ${String(d.numero).trim().toUpperCase()}`;
   const parts = [];
   if (d.loc) parts.push(String(d.loc).split(/[,;\s]+/).filter(Boolean).join(", "));
+  if (d.lat && d.lon) parts.push(`${d.adr ? String(d.adr).trim() : "autour d'un point"} (${favFr(d.rayon || 300)} m)`);
   if (d.type) parts.push(d.type);
   if (d.surf) parts.push(`${favFr(d.surf)} m²`);
   if (d.conso) parts.push(`${favFr(d.conso)} kWh/m²/an`);
@@ -437,7 +441,8 @@ function renderFavoris() {
         <p id="favSelMsg" class="hint" role="status"></p>
         <ul class="favlist">${favs.map(favCardHtml).join("")}</ul>`
         : `<p class="hint">Aucun favori. Utilisez l'étoile ☆ d'une ligne de résultat ou d'une fiche pour garder un bien de côté.</p>`}
-    </section>`;
+    </section>
+    ${typeof savSectionHtml === "function" ? savSectionHtml() : ""}`;
   favSelStatus();
   if (focus && focus !== "favTitle") document.getElementById(focus)?.focus();
 }

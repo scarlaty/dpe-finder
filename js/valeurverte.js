@@ -115,7 +115,7 @@ function indexDpes(dpes) {
 // de VV_MIN_AFF à VV_MIN_N - 1 : médiane « indicative » ; en dessous : « faible », médiane non affichée.
 // dpes : tableau ou index (indexDpes) ; cache : Map facultative id de vente → résultat du rapprochement (indépendant du prix, donc
 // réutilisable quand la déduction des dépendances change les prix).
-// → { nVentes, nRattachees, nUtilisees, nAmbigues, nApprox, taux, actualise, groupes: { AC, DE, FG: { n, med, p25, p75, faible, indicatif, ecart } } }
+// → { nVentes, nRattachees, nUtilisees, nAmbigues, nApprox, taux, actualise, groupes: { AC, DE, FG, tous: { n, med, p25, p75, faible, indicatif, ecart } } }
 function valeurVerte(sales, dpes, cache = null) {
   const idx = dpes instanceof Map ? dpes : indexDpes(dpes);
   const matched = [];
@@ -136,6 +136,10 @@ function valeurVerte(sales, dpes, cache = null) {
     groupes[g] = { n: v.length, med: ok ? vvQuantile(v, .5) : null, p25: ok ? vvQuantile(v, .25) : null, p75: ok ? vvQuantile(v, .75) : null,
       faible: !ok, indicatif: ok && v.length < VV_MIN_N, ecart: null };
   }
+  // « tous » : ensemble des ventes utilisées (tous groupes), même règle d'affichage ; sert à l'ajustement de l'estimation (js/estimer.js).
+  const vTous = used.filter(x => VV_GROUPES.some(([g]) => g === x.m.groupe)).map(x => val(x.s)), okTous = vTous.length >= VV_MIN_AFF; // ventes classées A–G
+  groupes.tous = { n: vTous.length, med: okTous ? vvQuantile(vTous, .5) : null, p25: okTous ? vvQuantile(vTous, .25) : null,
+    p75: okTous ? vvQuantile(vTous, .75) : null, faible: !okTous, indicatif: okTous && vTous.length < VV_MIN_N, ecart: null };
   const ref = groupes.DE, solide = g => groupes[g].n >= VV_MIN_N;
   if (solide("DE")) for (const g of ["AC", "FG"]) if (solide(g)) groupes[g].ecart = (groupes[g].med / ref.med - 1) * 100;
   const nVentes = (sales || []).length;
@@ -177,6 +181,8 @@ function fetchDpeRayon(ll, R) {
       rows = rows.slice(0, VV_MAX_LIGNES);
       return { rows, total: Math.max(total, rows.length), tronque: total > rows.length, index: indexDpes(rows), matches: new Map() };
     })();
+    // Prévient les autres blocs (verdict d'annonce, js/verdict.js) que la valeur verte de ce rayon est disponible.
+    p.then(() => { if (typeof document !== "undefined") document.dispatchEvent(new CustomEvent("dpef:valeurverte", { detail: { cle: k } })); }, () => {});
     vvCache.set(k, p);
     while (vvCache.size > VV_CACHE_MAX) vvCache.delete(vvCache.keys().next().value);
     p.catch(() => { if (vvCache.get(k) === p) vvCache.delete(k); });

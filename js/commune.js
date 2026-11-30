@@ -451,7 +451,7 @@ if (typeof document !== "undefined") {
       <li>Prix actualisé : prix ramenés au dernier trimestre de l'indice INSEE-Notaires des prix des logements anciens de la zone la plus locale disponible (${comEsc(comZone(data, type) || "zone non précisée")}).</li>
       <li>Valeur verte : rapprochement des ventes et des DPE (ADEME, base « DPE Logements existants », depuis juillet 2021) par adresse et date ; groupes d'étiquettes A–C, D–E, F–G ; écart affiché seulement avec ${COM_MIN_ECART} ventes ou plus dans chaque groupe comparé.</li>
       <li>Carte : contours des sections cadastrales (cadastre Etalab) ; une section de moins de ${COM_MIN_N} ventes est en gris (données insuffisantes).</li>
-      <li>Limite : le taux de rotation (ventes rapportées au parc de logements) n'est pas affiché, le parc de logements ne figurant pas dans les données.</li>
+      <li>Limite : le taux de rotation (ventes rapportées au parc de logements) n'est pas encore affiché.</li>
       <li>Données générées ${meta && meta.genere ? `le ${comEsc(comFmtDate(meta.genere))}` : data.genere ? `le ${comEsc(comFmtDate(data.genere))}` : "automatiquement"}, mises à jour par une action GitHub planifiée. Statistiques indicatives, pas une expertise.</li></ul></details>`;
   }
 
@@ -674,7 +674,7 @@ if (typeof document !== "undefined") {
       else com.removeAttribute("aria-activedescendant");
     };
     async function choisir(c) {
-      closeList();
+      closeList(); formErreurChamp(com, null);
       nom = c.nom; com.value = c.nom; S.insee = c.code; plm = ""; arrBox.hidden = true;
       if (COM_PLM[c.code]) {
         S.insee = ""; plm = c.code; msg.textContent = "Chargement des arrondissements…";
@@ -719,6 +719,13 @@ if (typeof document !== "undefined") {
       else if (e.key === "Escape") closeList();
     });
     com.addEventListener("blur", () => { clearTimeout(timer); ++comGeoTok; setTimeout(closeList, 150); });
+    // Commune saisie sans choix dans les propositions : message inline au blur (pas pendant la frappe), effacé dès la correction.
+    let comTouche = false;
+    com.addEventListener("input", () => { comTouche = true; });
+    com.addEventListener("blur", () => setTimeout(() => {
+      if (!actif()) return;
+      formErreurChamp(com, formCommuneErreur({ texte: com.value, resolue: !!S.insee, enAttente: !!plm, touche: comTouche }) || null);
+    }, 200));
     list.addEventListener("mousedown", e => {
       const li = e.target.closest("li[data-i]");
       if (li) { e.preventDefault(); choisir(opts[Number(li.dataset.i)]); }

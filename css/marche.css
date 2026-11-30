@@ -21,3 +21,5 @@
 /* Case « Déduire les dépendances » : sur la même ligne que son libellé (les règles globales mettent input et label en bloc pleine largeur). */
 .mkdep label { display:inline-flex; align-items:center; gap:6px; margin:4px 0 0; color:var(--ink); font-size:13px; }
 .mkdep input[type=checkbox] { width:auto; margin:0; }
+#mkVerdict { margin-top:14px; }
+#mkVerdict .btnlink { width:auto; }

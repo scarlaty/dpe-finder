@@ -148,6 +148,15 @@ test("valeurVerte : < 5 ventes → trop faible (rien d'affiché) ; 5 à 19 → i
   assert.equal(x.groupes.AC.ecart, null); assert.equal(x.groupes.FG.ecart, null);
 });
 
+test("valeurVerte : groupe « tous » (ensemble des ventes utilisées, référence de l'ajustement de l'estimation)", () => {
+  const v = valeurVerte(...Object.values(jeu([{ e: "B", m2: 5000, n: 10 }, { e: "D", m2: 4000, n: 20 }, { e: "G", m2: 3000, n: 10 }])));
+  assert.equal(v.groupes.tous.n, 40);
+  assert.ok(Math.abs(v.groupes.tous.med - v.groupes.DE.med) < 50); // médiane de l'ensemble ≈ celle du groupe central D–E
+  assert.ok(v.groupes.tous.p25 <= v.groupes.tous.med && v.groupes.tous.med <= v.groupes.tous.p75);
+  const peu = valeurVerte(...Object.values(jeu([{ e: "D", m2: 4000, n: 3 }])));
+  assert.equal(peu.groupes.tous.n, 3); assert.equal(peu.groupes.tous.med, null);
+});
+
 test("valeurVerte : DPE recalculé non reconstituable (< 40 m²) compté mais exclu des médianes", () => {
   const { sales, dpes } = jeu([{ e: "D", m2: 4000, n: 6 }]);
   const s = sale({ id: "PETIT", numero: "800", suffixe: null, voie: "RUE TEST", surface: 30, surfaceBati: 30, m2: 9000, m2Now: 9900 });

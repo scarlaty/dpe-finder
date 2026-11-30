@@ -302,7 +302,7 @@ if (typeof document !== "undefined") {
       <form id="proForm" class="proform" novalidate>
         <div class="prorow">
           <div class="prof prof-loc"><label for="proLoc">Secteur : codes postaux (séparés par des virgules) ou n° de département</label>
-            <input id="proLoc" name="loc" placeholder="69003, 69006  —  ou  69" autocomplete="off" aria-describedby="proLocErr"></div>
+            <input id="proLoc" name="loc" placeholder="69003, 69006  —  ou  69" autocomplete="off"></div>
           <div class="prof"><label for="proJours">Période</label>
             <select id="proJours" name="jours">${PRO_JOURS.map(j => `<option value="${j}">${j} derniers jours</option>`).join("")}</select></div>
           <div class="prof"><label for="proType">Type de bien</label>
@@ -313,7 +313,7 @@ if (typeof document !== "undefined") {
           <div class="inline"><button type="button" class="sec" id="proPass">Passoires F et G</button><button type="button" class="sec" id="proAll">Toutes les étiquettes</button></div>
           <p class="hint">Aucune case cochée : toutes les étiquettes.</p>
         </fieldset>
-        <p id="proLocErr" class="warn" role="alert"></p>
+        <p id="proLocErr"></p>
         <button type="submit" id="proGo">Rechercher</button>
       </form>
       <p id="proStatus" class="hint" role="status"></p>
@@ -375,9 +375,9 @@ if (typeof document !== "undefined") {
   }
 
   function proSubmit() {
-    const st = proFormState(), err = proValidateLoc(st.loc);
-    proEl("proLocErr").textContent = err;
-    if (err) { proEl("proLoc").focus(); return; }
+    const st = proFormState(), err = proValidateLoc(st.loc), form = proEl("proForm");
+    formEffacerErreurs(form);
+    if (err) { formErreurs(form, [{ champ: "proLoc", message: err }], { resume: "proLocErr" }); return; }
     const hash = proBuildHash(st);
     if (location.hash === hash) proRun(st, hash); // même lien : le routeur ne se déclenche pas, on relance la recherche
     else location.hash = hash;
@@ -387,7 +387,7 @@ if (typeof document !== "undefined") {
   async function proRun(st, key) {
     const token = ++PRO.token;
     let params;
-    try { params = proBuildParams(st); } catch (err) { proSetBusy(false); proStatus(err.message); return; }
+    try { params = proBuildParams(st); } catch (err) { proSetBusy(false); proStatus(err.message); formErreurs(proEl("proForm"), [{ champ: "proLoc", message: err.message }], { resume: "proLocErr", focus: false }); return; }
     proSetBusy(true); proStatus("Recherche en cours…");
     proEl("proResults").hidden = true; PRO.cur = null; PRO.state = st;
     try {
@@ -542,6 +542,7 @@ if (typeof document !== "undefined") {
     proSkeleton();
     const st = proParseQuery(query), key = proBuildHash(st);
     proFillForm(st);
+    formEffacerErreurs(proEl("proForm"));
     proEl("proLocErr").textContent = "";
     if (proActive()) { window.scrollTo(0, 0); proEl("proTitle").focus({ preventScroll: true }); }
     proRenderSaved(true);
