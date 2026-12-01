@@ -8,7 +8,8 @@ const { encPip } = require("../../js/encadrement.js"); // point-dans-polygone du
 // Version du format des fichiers (meta.json et <insee>.json, voir FORMAT.md). À incrémenter à chaque champ ajouté ou modifié :
 // le contrôle mensuel (verifier-maj.js) reconstruit alors tout, même si les fichiers geo-dvf n'ont pas changé.
 // v2 (lot 6) : valeurVerte.<type>.groupes.tous. v3 (lot 9 bis) : iris et irisCouverture (prix par quartier IRIS).
-const FORMAT_VERSION = 3;
+// v4 (recommandation I5) : valeurVerte.<type>.modele (écart selon l'étiquette à surface et quartier IRIS comparables).
+const FORMAT_VERSION = 4;
 const MIN_N = 5;          // sous 5 ventes : médiane et quantiles à null
 const MAX_RUES = 30;
 const RECENT_MOIS = 24;
@@ -222,9 +223,10 @@ function parSection(sales) {
 }
 
 // Valeur verte d'un type : null si moins de 5 ventes rattachées. Médianes en prix actualisés (à défaut à la date : actualise = false).
-function valeurVerteType(sales, dpes) {
+// irisDeVente (facultatif) : Map vente → code IRIS (commune découpée) ; zone du modèle à typologie comparable (vvModele).
+function valeurVerteType(sales, dpes, irisDeVente = null) {
   if (!sales.length || !dpes.length) return null;
-  const v = valeurVerte(sales, dpes);
+  const v = valeurVerte(sales, dpes, null, irisDeVente ? { zone: s => irisDeVente.get(s) ?? null, typeZone: "iris" } : {});
   if (v.nRattachees < MIN_N) return null;
   const groupes = {};
   for (const g of GROUPES) {
@@ -236,7 +238,17 @@ function valeurVerteType(sales, dpes) {
   if (t) groupes.tous = { n: t.n, medNow: t.med == null ? null : r0(t.med), p25: t.p25 == null ? null : r0(t.p25), p75: t.p75 == null ? null : r0(t.p75) };
   const o = { nVentes: v.nVentes, nRattachees: v.nRattachees, nAmbigues: v.nAmbigues, nApprox: v.nApprox, groupes };
   if (!v.actualise) o.actualise = false;
+  const md = modeleCompact(v.modele);
+  if (md) o.modele = md;
   return o;
+}
+
+// Modèle vvModele → champs publiés (coefficients et variances arrondis à 6 chiffres significatifs, parts à 4 décimales) ; null sans modèle.
+function modeleCompact(m) {
+  if (!m) return null;
+  const sig = v => v == null || !Number.isFinite(v) ? null : Number(v.toPrecision(6));
+  return { n: m.n, nAC: m.nAC, nDE: m.nDE, nFG: m.nFG, nAdrAC: m.nAdrAC, nAdrDE: m.nAdrDE, nAdrFG: m.nAdrFG, bAC: sig(m.bAC), bFG: sig(m.bFG), vAC: sig(m.vAC), vFG: sig(m.vFG), cAF: sig(m.cAF),
+    pAC: Number(m.pAC.toFixed(4)), pFG: Number(m.pFG.toFixed(4)), bS: sig(m.bS), nZones: m.nZones, nAdresses: m.nAdresses, nExclus: m.nExclus, zone: m.zone };
 }
 
 // ---- IRIS (quartiers INSEE, contours IGN) ----------------------------------------------------------------------------------
@@ -300,12 +312,13 @@ function irisDe(liste, lon, lat) {
 
 // Agrégats par IRIS d'une commune découpée. sales : ventes toSales préparées (m2Now), pos = [lat, lon] (parcelle, geo-dvf).
 // → { iris: [{ c, nom, t, A?: { ...bloc, recent }, M?: … }], couverture: { iris, publies, ventes, hors } }
-function parIris(sales, liste, recentDe) {
+// irisDeVente (facultatif) : Map vente → code IRIS déjà calculée (irisDesVentes).
+function parIris(sales, liste, recentDe, irisDeVente = null) {
   const by = new Map(liste.map(z => [z.c, { z, A: [], M: [] }]));
   let hors = 0;
   for (const s of sales) {
     const pos = s.pos || [];
-    const z = irisDe(liste, Number(pos[1]), Number(pos[0]));
+    const z = irisDeVente ? (irisDeVente.has(s) ? by.get(irisDeVente.get(s))?.z || null : null) : irisDe(liste, Number(pos[1]), Number(pos[0]));
     if (!z) { hors++; continue; }
     by.get(z.c)[s.type === TYPE_LOCAL.A ? "A" : "M"].push(s);
   }
@@ -319,6 +332,13 @@ function parIris(sales, liste, recentDe) {
   return { iris, couverture: { iris: liste.length, publies: iris.length, ventes: sales.length, hors } };
 }
 
+// Code IRIS de chaque vente (position de la parcelle) → Map vente → code ; ventes hors contours absentes de la Map.
+function irisDesVentes(sales, liste) {
+  const m = new Map();
+  for (const s of sales) { const pos = s.pos || [], z = irisDe(liste, Number(pos[1]), Number(pos[0])); if (z) m.set(s, z.c); }
+  return m;
+}
+
 // ---- Agrégation d'une commune -----------------------------------------------------------------------------------------
 // entrée : { insee, nom, dep, sales (toSales, m2 non actualisés), dpes (lignes ADEME de la commune, ou null), indices: { A, M } (parseSdmxIndex ou null),
 //   zones: { A:{zone,idbank}, M:{…} } (pickIndex), periode: { debut, fin }, genere, iris (liste indexIris de la commune ; null : non découpée) }
@@ -329,6 +349,7 @@ function aggregateCommune({ insee, nom, dep, sales, dpes = null, indices = {}, z
   const recentDe = addMonths(periode.fin, -RECENT_MOIS);
   const types = {}, valeurVerte = {};
   const sectionsSales = [];
+  const irisDeVente = iris && iris.length >= 2 ? irisDesVentes(sales, iris) : null;
   for (const t of TYPES) {
     const ventes = sales.filter(s => s.type === TYPE_LOCAL[t]);
     if (!ventes.length) continue;
@@ -337,7 +358,7 @@ function aggregateCommune({ insee, nom, dep, sales, dpes = null, indices = {}, z
     const recent = ventes.filter(s => s.date > recentDe);
     types[t] = { tout: bloc(ventes), recent: bloc(recent), trimestres: parTrimestre(ventes, trimestres), pieces: parPieces(ventes),
       rues: parRues(ventes), annees: parAnnee(ventes, periode.debut, periode.fin) };
-    if (dpes && dpes.length) { const vv = valeurVerteType(ventes, dpes); if (vv) valeurVerte[t] = vv; }
+    if (dpes && dpes.length) { const vv = valeurVerteType(ventes, dpes, irisDeVente); if (vv) valeurVerte[t] = vv; }
   }
   const indice = {};
   const zA = zones.A, zM = zones.M;
@@ -347,7 +368,7 @@ function aggregateCommune({ insee, nom, dep, sales, dpes = null, indices = {}, z
   const o = { v: FORMAT_VERSION, insee, nom, dep, genere, periode: { debut: periode.debut, fin: periode.fin }, indice, types, sections: parSection(sectionsSales) };
   if (Object.keys(valeurVerte).length) o.valeurVerte = valeurVerte;
   if (iris && iris.length >= 2) {
-    const r = parIris(sectionsSales, iris, recentDe);
+    const r = parIris(sectionsSales, iris, recentDe, irisDeVente);
     o.iris = r.iris;
     o.irisCouverture = r.couverture;
   }
@@ -373,6 +394,6 @@ function compactDpe(r, dateMax) {
     classe_altitude: r.classe_altitude };
 }
 
-module.exports = { FORMAT_VERSION, parseCsvLine, CsvJoiner, DVF_COLS, keepRow, groupMutations, salesFromMutations, parseSdmxIndex, quarter, addMonths,
+module.exports = { FORMAT_VERSION, modeleCompact, irisDesVentes, parseCsvLine, CsvJoiner, DVF_COLS, keepRow, groupMutations, salesFromMutations, parseSdmxIndex, quarter, addMonths,
   quartersBetween, bloc, parTrimestre, parPieces, parRues, parAnnee, parSection, valeurVerteType, aggregateCommune, ADEME_CHAMPS, compactDpe, MIN_N, communeDansDep, dpeComplet,
   IRIS_MIN_VENTES, IRIS_MIN_AFFECTATION, bboxGeom, indexIris, irisDe, parIris };

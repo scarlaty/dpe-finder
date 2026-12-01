@@ -4,7 +4,11 @@
 // Source : BDM INSEE, dataflow SDMX « IPLA-IPLNA-2015 » (séries IPLA_A / IPLA_M, FREQ=T, BASIND=2015,
 // CORRECTION=CVS). Liste exhaustive obtenue par `GET https://bdm.insee.fr/series/sdmx/data/IPLA-IPLNA-2015`
 // (attribut IDBANK de chaque <Series>). Toutes les séries ci-dessous répondent, sont trimestrielles, CVS,
-// base 100 = moyenne annuelle 2015, et vont jusqu'à 2026-T3 (provisoire). Vérifié le 30/11/2026.
+// base 100 = moyenne annuelle 2015, et vont jusqu'à 2026-T3 (provisoire). Vérifié le 30/11/2026, puis le 01/12/2026 (recommandation
+// A12 : la liste complète des séries CVS du dataflow ne contient pour l'agglomération de Lille que la série « Maisons » 010567009,
+// pour Lyon et Marseille que « Appartements » ; il n'existe pas de série Lille appartements, ni Lyon / Marseille maisons). À Lille, les
+// appartements sont donc actualisés avec l'indice Nord-Pas-de-Calais et les maisons avec celui de l'agglomération : ce n'est pas une
+// incohérence mais la zone la plus fine publiée pour chaque type ; idxNote l'explique à l'affichage.
 // Les idbank CVS sont impairs ; le pair qui précède est la série brute (non utilisée).
 //
 // Zones publiées par l'INSEE (et non ici omises) : seules Paris, les 7 départements d'Île-de-France hors Paris,
@@ -55,6 +59,16 @@ function idxAgglo(insee) {
   return null;
 }
 
+// Explication quand l'agglomération de la commune a un indice pour l'autre type seulement ("" sinon). insee : code commune ;
+// t : "A" | "M" ; key : zone retenue (clé de IDX ou libellé de zone, ex. pickIndex(…).key ou indice.zone des agrégats).
+function idxNote(insee, t, key) {
+  const ag = idxAgglo(String(insee || ""));
+  const k = IDX[key] ? key : Object.keys(IDX).find(x => IDX[x].zone === key); // clé ou libellé de zone
+  if (!ag || !k || k === ag) return "";
+  const lib = x => x === "M" ? "maisons" : "appartements";
+  return `L'INSEE ne publie l'indice de l'${IDX[ag].zone} que pour les ${lib(IDX[ag].A ? "A" : "M")} : ${t === "M" ? "maisons actualisées" : "appartements actualisés"} avec l'indice ${IDX[k].zone}, zone la plus fine publiée.`;
+}
+
 // Choisit l'indice le plus local disponible pour la commune et le type de logement (A ou M) :
 // agglomération/ville, département (Île-de-France), région (ancienne région si publiée), Province / Île-de-France, France.
 // r : ligne ADEME { code_insee_ban, code_departement_ban, code_region_ban } ; t : "A" ou "M".
@@ -76,7 +90,7 @@ function pickIndex(r, t) {
   }
   cands.push("FR");
   const key = cands.find(k => IDX[k][t]) || "FR";
-  return { key, zone:IDX[key].zone, idbank:IDX[key][t] || IDX[key].A };
+  return { key, zone:IDX[key].zone, idbank:IDX[key][t] || IDX[key].A, note:idxNote(insee, t, key) };
 }
 
-if (typeof module !== "undefined") module.exports = { IDX, pickIndex };
+if (typeof module !== "undefined") module.exports = { IDX, pickIndex, idxNote };

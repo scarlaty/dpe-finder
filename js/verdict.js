@@ -21,6 +21,7 @@ const vdEurK = v => v == null || !Number.isFinite(v) ? "–" : v >= 1e6 ? (v / 1
   : Math.round(v / 1000).toLocaleString("fr-FR") + " k€";
 const vdPct = v => Math.abs(v) < 0.05 ? "0 %" : (v >= 0 ? "+" : "−") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %";
 const vdNoteEtiq = () => (vdDeps ? vdDeps.EST_NOTE_ETIQ : typeof EST_NOTE_ETIQ !== "undefined" ? EST_NOTE_ETIQ : "") || "";
+const vdReserve = () => (vdDeps ? vdDeps.EST_RESERVE_CAUSALE : typeof EST_RESERVE_CAUSALE !== "undefined" ? EST_RESERVE_CAUSALE : "") || "Corrélation observée, pas un effet causal.";
 const vdMinVv = () => (vdDeps ? vdDeps.EST_VV_MIN : typeof EST_VV_MIN !== "undefined" ? EST_VV_MIN : null) || 20;
 
 // ---- Calcul du verdict ----
@@ -132,7 +133,9 @@ function verdictAjustementHtml(adj, base, opts = {}) {
         <div class="s">Fourchette : ${vdEurK(ajuste.bas)} – ${vdEurK(ajuste.haut)} · ${vdEur(ajuste.m2Med)}/m² (élargie de l'incertitude de l'ajustement)<br>Estimation de base ${vdEurK(base.valeur)} ${adj.pct < 0 ? "−" : "+"} ${vdEurK(Math.abs(ajuste.valeur - base.valeur))}${appliquer ? "" : " · <b>non appliqué</b>"}<br>Source : ${vdEsc(adj.source || (adj.code === "r" ? "ventes du rayon" : "agrégats de la commune"))}</div></div>`;
   }
   if (boutonRayon) html += `<p><button type="button" class="sec vdrayon">Calculer la valeur verte du rayon (requête ADEME volumineuse)</button></p>`;
-  html += `<p class="hint">Rapport entre la médiane des ventes du groupe d'étiquettes du bien et celle de l'ensemble des ventes rattachées à un DPE, appliqué seulement si chaque groupe compte au moins ${vdMinVv()} ventes, si l'écart avec les ventes D–E est significatif et de signe cohérent, et si les prix sont actualisés. ${vdEsc(vdNoteEtiq())} Corrélation, pas causalité : l'écart reflète aussi l'âge, l'état et la localisation des biens.</p>`;
+  if (adj.pctBrut != null && adj.groupe)
+    html += `<p class="hint vdbrut">Pour information, écart brut des médianes (${{ AC: "A–C", DE: "D–E", FG: "F–G" }[adj.groupe] || ""} / ensemble, sans tenir compte de la surface ni du quartier) : ${vdPct(adj.pctBrut)}.</p>`;
+  html += `<p class="hint">Écart de prix au m² entre les ventes du groupe d'étiquettes du bien et l'ensemble des ventes rattachées à un DPE, <b>à surface comparable</b> (et à quartier IRIS égal pour les agrégats de la commune) : modèle sur le logarithme du prix au m², ventes atypiques exclues. Appliqué seulement si le groupe du bien et le groupe D–E comptent chacun au moins ${vdMinVv()} ventes, si l'écart avec les ventes D–E est significatif (95 %) et de signe cohérent, et si les prix sont actualisés. ${vdEsc(vdNoteEtiq())} <b>${vdEsc(vdReserve())}</b></p>`;
   return html;
 }
 
@@ -160,10 +163,69 @@ function verdictResultatHtml(v, opts = {}) {
     ${sig}${mention}`;
 }
 
+// ---- Quartier IRIS du bien (fiche, onglet Marché, et vue Estimer) ----
+// Les agrégats de la commune (format v3, champ iris) donnent les prix par quartier IRIS, sans géométrie publiée. L'IRIS du bien est
+// demandé au WFS de la Géoplateforme IGN (couche des contours IRIS, Licence Ouverte 2.0, CORS ouvert, ≈ 40 ms), une requête par
+// position, mise en cache (js/cache.js, 30 jours). Ce sont les mêmes contours (généralisés) que ceux qui ont servi à rattacher les
+// ventes aux IRIS lors de la construction des agrégats : un bien proche d'une limite peut tomber dans le quartier voisin.
+const VD_IRIS_WFS = "https://data.geopf.fr/wfs/ows";
+const VD_IRIS_TTL = 30 * 864e5;
+// URL de la requête « IRIS contenant le point » (ll = [lat, lon] ; CQL en EPSG:4326, ordre latitude longitude ; sans géométrie).
+function verdictIrisUrl(ll) {
+  const q = new URLSearchParams({ SERVICE: "WFS", VERSION: "2.0.0", REQUEST: "GetFeature", TYPENAMES: "STATISTICALUNITS.IRIS:contours_iris",
+    OUTPUTFORMAT: "application/json", COUNT: "2", PROPERTYNAME: "code_iris,nom_iris,code_insee,type_iris",
+    CQL_FILTER: `INTERSECTS(geometrie,POINT(${Number(ll[0]).toFixed(6)} ${Number(ll[1]).toFixed(6)}))` });
+  return `${VD_IRIS_WFS}?${q}`;
+}
+// Réponse du WFS → { c, nom, insee, t } ou null (aucun IRIS, plusieurs IRIS (point sur une limite), code invalide, ou IRIS d'une autre
+// commune que insee quand il est fourni : commune du DPE ≠ commune des contours, on n'affiche rien plutôt qu'un quartier douteux).
+function verdictIrisLire(j, insee = "") {
+  const f = j && Array.isArray(j.features) ? j.features : [];
+  if (f.length !== 1) return null;
+  const pr = (f[0] && f[0].properties) || {};
+  const c = String(pr.code_iris || "").toUpperCase(), ci = String(pr.code_insee || "").toUpperCase();
+  if (!/^([0-9]{5}|2[AB][0-9]{3})[0-9]{4}$/.test(c) || !c.startsWith(ci)) return null;
+  if (insee && ci !== String(insee).toUpperCase()) return null;
+  return { c, nom: String(pr.nom_iris || c).slice(0, 120), insee: ci, t: String(pr.type_iris || "").slice(0, 1) };
+}
+// Bloc « Prix du quartier IRIS et de la commune » (pur). data : agrégats de la commune ; type : "A" | "M" ; iris : verdictIrisLire,
+// null (non trouvé) ; irisErr : erreur du service. → HTML ("" sans données de commune).
+function verdictReperesHtml({ data, type, iris = null, irisErr = false, chargement = false }) {
+  if (!data || !data.types) return "";
+  const T = type === "M" ? "M" : "A", lib = T === "M" ? "maisons" : "appartements";
+  const nf = v => Number(v).toLocaleString("fr-FR");
+  const stat = x => {
+    if (!x || !(x.n > 0)) return `<td class="num" data-label="Ventes">0</td><td colspan="3" data-label="Prix"><span class="hint">aucune vente de ${lib}</span></td>`;
+    if (x.med == null) return `<td class="num" data-label="Ventes">${nf(x.n)}</td><td colspan="3" data-label="Prix"><span class="hint">moins de 5 ventes : pas de prix publié</span></td>`;
+    return `<td class="num" data-label="Ventes">${nf(x.n)}</td><td class="num" data-label="Médiane (à la date)">${vdEur(x.med)}</td>
+      <td class="num" data-label="Fourchette 25–75 %">${vdEur(x.p25)} – ${vdEur(x.p75)}</td><td class="num" data-label="Médiane actualisée">${x.medNow != null ? vdEur(x.medNow) : "–"}</td>`;
+  };
+  const com = data.types[T] && data.types[T].tout;
+  const nomCom = vdEsc(data.nom || "Commune");
+  let ligneIris = "", note = "";
+  const zones = Array.isArray(data.iris) ? data.iris : null;
+  if (chargement) note = `<p class="hint" role="status">Recherche du quartier IRIS du bien…</p>`;
+  else if (!zones) note = `<p class="hint">${Number(data.v) >= 3 ? "Commune non découpée en quartiers IRIS : la commune est le niveau le plus fin." : "Prix par quartier IRIS pas encore publiés pour cette commune."}</p>`;
+  else if (irisErr) note = `<p class="hint">Quartier IRIS du bien non déterminé (service IGN indisponible pour l'instant).</p>`;
+  else if (!iris) note = `<p class="hint">Quartier IRIS du bien non déterminé (position hors des contours de la commune ou sur une limite).</p>`;
+  else {
+    const z = zones.find(x => x && x.c === iris.c);
+    const nom = `Quartier « ${vdEsc(iris.nom)} » <small>(IRIS ${vdEsc(iris.c)})</small>`;
+    ligneIris = z ? `<tr><th scope="row" data-label="Zone">${nom}</th>${stat(z[T] || null)}</tr>`
+      : `<tr><th scope="row" data-label="Zone">${nom}</th><td colspan="4" data-label="Prix"><span class="hint">moins de 5 ventes dans le quartier : pas de prix publié</span></td></tr>`;
+  }
+  const per = data.periode && data.periode.debut ? `, ventes de ${vdEsc(String(data.periode.debut).slice(0, 4))} à ${vdEsc(String(data.periode.fin || "").slice(0, 4))}` : "";
+  return `<h4>Prix du quartier et de la commune</h4>
+    <div class="tbl"><table class="vdrep"><caption class="sr">Prix au m² des ${lib} du quartier IRIS du bien et de la commune</caption>
+      <thead><tr><th scope="col">Zone</th><th scope="col" class="num">Ventes</th><th scope="col" class="num">Médiane au m² (à la date)</th><th scope="col" class="num">Fourchette 25–75 %</th><th scope="col" class="num">Médiane actualisée</th></tr></thead>
+      <tbody>${ligneIris}<tr><th scope="row" data-label="Zone">Commune ${nomCom}</th>${stat(com)}</tr></tbody></table></div>
+    ${note}<p class="hint">Ventes DVF ${T === "M" ? "de maisons" : "d'appartements"} de toute la période${per}, agrégats publiés avec le site ; fourchette et médiane à la date de chaque vente, médiane actualisée avec l'indice INSEE-Notaires. Quartier : IRIS de l'INSEE (contours IGN, Licence Ouverte 2.0) contenant la position du bien ; repère de marché, pas une estimation du bien.</p>`;
+}
+
 // ---------------------------------------------------------------------------
 // Partie navigateur
 // ---------------------------------------------------------------------------
-const VdS = { communes: new Map(), prix: new Map(), adjOff: new Set(), tok: 0, marche: null, surVv: null }; // prix saisis et ajustements désactivés, par n° de DPE (mémoire seulement)
+const VdS = { communes: new Map(), iris: new Map(), prix: new Map(), adjOff: new Set(), tok: 0, marche: null, surVv: null }; // prix saisis et ajustements désactivés, par n° de DPE (mémoire seulement)
 // Valeur verte du rayon arrivée en cache (événement émis par fetchDpeRayon, js/valeurverte.js).
 if (typeof document !== "undefined") document.addEventListener("dpef:valeurverte", e => { if (VdS.surVv) VdS.surVv(e.detail && e.detail.cle); });
 
@@ -179,6 +241,33 @@ function verdictCommune(insee) {
     p.catch(() => VdS.communes.delete(c));
   }
   return VdS.communes.get(c).catch(() => null);
+}
+
+// IRIS contenant la position ll ([lat, lon]) → { c, nom, insee, t } ou null ; lève en cas d'erreur réseau (non mise en cache).
+// Mémorisé par position (6 décimales) ; réponse du WFS en cache IndexedDB (cacheFetchJson) quand il est disponible.
+function verdictIrisDuPoint(ll, insee) {
+  if (!ll || !Number.isFinite(Number(ll[0])) || !Number.isFinite(Number(ll[1]))) return Promise.resolve(null);
+  const url = verdictIrisUrl(ll), k = url + "|" + String(insee || "");
+  if (!VdS.iris.has(k)) {
+    const p = (typeof cacheFetchJson === "function" ? cacheFetchJson(url, VD_IRIS_TTL, { nom: "IGN IRIS" })
+      : fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error("IGN IRIS HTTP " + r.status)))).then(j => verdictIrisLire(j, insee));
+    VdS.iris.set(k, p);
+    p.catch(() => VdS.iris.delete(k));
+  }
+  return VdS.iris.get(k);
+}
+// Remplit el avec le bloc « Prix du quartier et de la commune ». actif() : faux si la fiche ou l'estimation a changé entre-temps.
+async function verdictReperes({ insee, ll, type, el, actif = () => true }) {
+  if (!el) return;
+  const data = await verdictCommune(insee);
+  if (!actif()) return;
+  if (!data) { el.innerHTML = ""; return; }
+  const decoupee = Array.isArray(data.iris);
+  if (!decoupee || !ll) { el.innerHTML = verdictReperesHtml({ data, type, iris: null }); return; }
+  el.innerHTML = verdictReperesHtml({ data, type, chargement: true });
+  let iris = null, irisErr = false;
+  try { iris = await verdictIrisDuPoint(ll, insee); } catch (e) { irisErr = true; console.warn("IRIS du bien", e); }
+  if (actif()) el.innerHTML = verdictReperesHtml({ data, type, iris, irisErr });
 }
 
 // Ajustement DPE pour un bien. mode : "r" = valeur verte du rayon calculée (requête ADEME si besoin) ; "c" = commune seulement ;
@@ -297,4 +386,4 @@ function verdictFicheMarche(ctx) {
 }
 
 if (typeof module !== "undefined") module.exports = { verdictCalcul, verdictPrixAnnonce, verdictSignaux, verdictLienEstimer, verdictAjustementHtml,
-  verdictResultatHtml, VD_M2_MIN, VD_M2_MAX };
+  verdictResultatHtml, verdictIrisUrl, verdictIrisLire, verdictReperesHtml, verdictIrisDuPoint, verdictReperes, VD_M2_MIN, VD_M2_MAX, VdS };

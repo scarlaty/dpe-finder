@@ -1,11 +1,12 @@
 // ---------------------------------------------------------------------------
-// Prix au m² de l'annonce comparé aux ventes DVF de la commune (agrégats publiés avec le site DPE Finder, formats v2 et v3 :
+// Prix au m² de l'annonce comparé aux ventes DVF de la commune (agrégats publiés avec le site DPE Finder, formats v2 à v4 :
 // scripts/communes/FORMAT.md) et, si la position de l'annonce est précise et le fichier en v3, à celles de son quartier IRIS.
 // Pur : testable sous Node.
 // Référence commune : valeurVerte.<A|M>.groupes.tous (médiane actualisée medNow et quartiles p25 – p75 des ventes rattachées à un
 // DPE, prix actualisés) ; à défaut types.<A|M>.recent (24 derniers mois, prix à la date de la vente). Ajustement selon l'étiquette
 // DPE : estAjustementDpe + estAppliquerAjustement du site (copiés dans lib/site.js), seulement sur la référence « tous » (même
-// population que le ratio). Verdict : verdictCalcul du site (sous / dans / au-dessus de la moitié centrale des ventes ; prix au m²
+// population que le ratio) ; il s'appuie sur valeurVerte.<type>.modele (format v4 : écart à surface et quartier IRIS comparables, avec
+// les comptes d'adresses) et n'est pas appliqué sans lui (fichiers v2 / v3). Verdict : verdictCalcul du site (sous / dans / au-dessus de la moitié centrale des ventes ; prix au m²
 // aberrant écarté). L'écart affiché est toujours nommé : « −12 % vs médiane commune » (ou « quartier »).
 // ---------------------------------------------------------------------------
 
@@ -17,12 +18,13 @@ function mkF(nom) {
     case "estGroupesCommune": return estGroupesCommune;
     case "estAppliquerAjustement": return estAppliquerAjustement;
     case "verdictCalcul": return verdictCalcul;
+    case "EST_RESERVE_CAUSALE": return typeof EST_RESERVE_CAUSALE !== "undefined" ? EST_RESERVE_CAUSALE : null;
   }
   return null;
 }
 const MK_N_FAIBLE = 20;    // moins de 20 ventes : référence signalée comme fragile
 const MK_IRIS_FAIBLE = 30; // quartier de moins de 30 ventes du type : référence signalée comme fragile (seuil du site)
-const MK_EXTRAIT_V = 2;    // version de l'extrait mis en cache (2 : avec les quartiers IRIS) ; un extrait d'une autre version est relu
+const MK_EXTRAIT_V = 3;    // version de l'extrait mis en cache (2 : avec les quartiers IRIS ; 3 : avec le modèle de valeur verte v4) ; un extrait d'une autre version est relu
 const MK_CODE_IRIS = /^[0-9][0-9AB][0-9]{7}$/; // code IRIS : code INSEE de la commune (Corse : 2A, 2B) + 4 chiffres
 
 // Extrait des agrégats d'une commune ce dont l'extension a besoin (le reste du fichier n'est pas conservé).
@@ -39,7 +41,10 @@ function mkExtrait(data) {
     if (vv && vv.groupes) {
       const g = {};
       for (const k of ["AC", "DE", "FG", "tous"]) if (vv.groupes[k]) g[k] = stat(vv.groupes[k]);
-      out.valeurVerte[t] = { groupes: g, ...(vv.actualise === false ? { actualise: false } : {}) };
+      // modele (format v4) : écart selon l'étiquette à surface et quartier IRIS comparables ; sans lui, pas d'ajustement (estAjustementDpe).
+      const md = vv.modele && typeof vv.modele === "object" ? Object.fromEntries(["n", "nAC", "nDE", "nFG", "nAdrAC", "nAdrDE", "nAdrFG", "bAC", "bFG", "vAC", "vFG", "cAF", "pAC", "pFG"]
+        .map(k => [k, mkNb(vv.modele[k])]).concat([["zone", String(vv.modele.zone || "").slice(0, 10)]])) : null;
+      out.valeurVerte[t] = { groupes: g, ...(vv.actualise === false ? { actualise: false } : {}), ...(md ? { modele: md } : {}) };
     }
   }
   // v3 : quartiers IRIS (code, nom, type IGN ; par type de bien : nombre de ventes, médiane et quartiles de la période, médiane
@@ -84,6 +89,7 @@ function mkVerdict(annonce, commune) {
   let ajuste = null, adj = null;
   if (ref.code === "tous" && a.dpe) {
     adj = mkF("estAjustementDpe")(a.dpe, mkF("estGroupesCommune")(commune, T), "agrégats de la commune", "c");
+    if (adj.statut === "ok") mentions.push(`Ajustement selon l'étiquette : ${mkF("EST_RESERVE_CAUSALE") || "corrélation observée, pas un effet causal."}`);
     if (adj.statut === "ok") ajuste = mkF("estAppliquerAjustement")({ m2Med: ref.m2Med, m2Bas: ref.m2Bas, m2Haut: ref.m2Haut, valeur: null, bas: null, haut: null }, adj);
   }
   const m = ajuste && ajuste.m2Med > 0 ? ajuste : ref;
@@ -107,7 +113,8 @@ const MK_POSITIONS = { sous: "sous la moitié centrale des ventes", dans: "dans 
 // reste alors celle de la commune (quartier non publié, trop peu de ventes du type, quartier d'une autre commune…).
 // Référence : médiane actualisée du quartier (medNow) ; quartiles de la période (prix à la date de la vente) ramenés au niveau
 // actualisé par le rapport medNow / med (approximation : même évolution pour toutes les ventes du quartier). Sans medNow : prix non
-// actualisés de la période. L'ajustement DPE de la commune (rapport de médianes) est appliqué tel quel au quartier.
+// actualisés de la période. L'ajustement DPE de la commune (écart du modèle v4, à surface et quartier IRIS
+// comparables, rapporté à la composition moyenne des ventes) est appliqué tel quel au quartier.
 function mkVerdictIris(annonce, commune, code, codeInsee, base) {
   const a = annonce || {};
   const non = message => ({ statut: "impossible", message });

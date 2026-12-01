@@ -8,13 +8,22 @@ const VV_MIN_N = 20;         // au moins 20 ventes dans chaque groupe pour affic
 const EST_VV_MIN = typeof VV_MIN_N !== "undefined" ? VV_MIN_N : 20;
 const EST_GROUPES = { AC: "A–C", DE: "D–E", FG: "F–G" };
 const EST_Z95 = 1.96;
+const EST_ADR_MIN = 10; // adresses distinctes minimales dans le groupe du bien et dans D–E (erreurs types regroupées par adresse)
+const EST_RESERVE_CAUSALE = "Corrélation observée, pas un effet causal : l'écart peut aussi refléter l'état, l'étage, l'époque de construction ou les travaux des logements.";
 function estGroupeEtiq(e) {
   const l = String(e || "").trim().toUpperCase();
   return /^[A-C]$/.test(l) ? "AC" : /^[DE]$/.test(l) ? "DE" : /^[FG]$/.test(l) ? "FG" : null;
 }
 const estNb = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
-function estGroupesDe(src, champMed, actualise) {
-  const out = { actualise: actualise !== false };
+function estModeleDe(m) {
+  if (!m || typeof m !== "object") return null;
+  const o = { n: estNb(m.n) || 0, nAC: estNb(m.nAC) || 0, nDE: estNb(m.nDE) || 0, nFG: estNb(m.nFG) || 0,
+    nAdrAC: estNb(m.nAdrAC), nAdrDE: estNb(m.nAdrDE), nAdrFG: estNb(m.nAdrFG), bAC: estNb(m.bAC), bFG: estNb(m.bFG),
+    vAC: estNb(m.vAC), vFG: estNb(m.vFG), cAF: estNb(m.cAF) || 0, pAC: estNb(m.pAC) || 0, pFG: estNb(m.pFG) || 0, zone: String(m.zone || "") };
+  return o.n > 0 ? o : null;
+}
+function estGroupesDe(src, champMed, actualise, modele) {
+  const out = { actualise: actualise !== false, modele: estModeleDe(modele) };
   for (const g of [...Object.keys(EST_GROUPES), "tous"]) {
     const x = src && src[g];
     out[g] = x ? { n: estNb(x.n) || 0, med: estNb(champMed(x)), p25: estNb(x.p25), p75: estNb(x.p75) } : (g === "tous" ? null : { n: 0, med: null, p25: null, p75: null });
@@ -23,70 +32,72 @@ function estGroupesDe(src, champMed, actualise) {
 }
 function estGroupesCommune(data, type) {
   const vv = data && data.valeurVerte && data.valeurVerte[type === "M" ? "M" : "A"];
-  return vv && vv.groupes ? estGroupesDe(vv.groupes, x => x.medNow ?? x.med, vv.actualise) : null;
+  return vv && vv.groupes ? estGroupesDe(vv.groupes, x => x.medNow ?? x.med, vv.actualise, vv.modele) : null;
 }
 const estPct = v => Math.abs(v) < 0.05 ? "0 %" : (v >= 0 ? "+" : "−") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %";
-const estFacteurInclus = (nG, nT) => { const p = nT > 0 ? Math.min(1, Math.max(0, nG / nT)) : 0; return Math.sqrt((1 - p) / (1 + p)); };
-function estErreurType(x) {
-  if (!x || !Number.isFinite(x.p25) || !Number.isFinite(x.p75) || !(x.n > 0)) return { manque: true };
-  const iqr = x.p75 - x.p25;
-  if (!(iqr > 0)) return { nulle: true };
-  return { se: 1.2533 * (iqr / 1.349) / Math.sqrt(x.n) };
+function estContraste(m, g) {
+  if ((g === "AC" && (m.bAC == null || m.vAC == null)) || (g === "FG" && (m.bFG == null || m.vFG == null))) return null;
+  const idA = m.bAC != null && m.vAC != null, idF = m.bFG != null && m.vFG != null;
+  const c = [idA ? (g === "AC" ? 1 : 0) - m.pAC : 0, idF ? (g === "FG" ? 1 : 0) - m.pFG : 0];
+  const b = [idA ? m.bAC : 0, idF ? m.bFG : 0];
+  const v = c[0] * c[0] * (m.vAC || 0) + c[1] * c[1] * (m.vFG || 0) + 2 * c[0] * c[1] * (idA && idF ? m.cAF : 0);
+  return { l: c[0] * b[0] + c[1] * b[1], se: Math.sqrt(Math.max(0, v)) };
 }
 function estAjustementDpe(etiq, groupes, source = "", code = "") {
   const e = String(etiq || "").trim().toUpperCase(), g = estGroupeEtiq(e);
-  const r = { statut: "absent", etiq: g ? e : null, groupe: g, ratio: null, pct: null, seRel: null, nG: null, nRef: null, nTous: null,
-    medG: null, medRef: null, medTous: null, z: null, contraire: false, source, code, message: "" };
+  const r = { statut: "absent", etiq: g ? e : null, groupe: g, ratio: null, pct: null, pctBrut: null, seRel: null, nG: null, nRef: null, nTous: null,
+    medG: null, medRef: null, medTous: null, z: null, contraire: false, zone: "", source, code, message: "" };
   if (!g) return { ...r, message: "Étiquette DPE non renseignée : pas d'ajustement." };
   if (!groupes || !groupes[g] || !groupes.DE) return { ...r, message: "Valeur verte indisponible pour ce secteur : pas d'ajustement." };
   if (groupes.actualise === false)
     return { ...r, message: "Valeur verte calculée sur des prix non actualisés (indice INSEE indisponible) : pas d'ajustement." };
-  const G = groupes[g], D = groupes.DE, T = groupes.tous, nom = EST_GROUPES[g], nb = n => n.toLocaleString("fr-FR");
-  Object.assign(r, { nG: G.n || 0, nRef: D.n || 0, medG: G.med, medRef: D.med, nTous: T ? T.n || 0 : null, medTous: T ? T.med : null });
-  if (!T)
-    return { ...r, message: code === "c"
-      ? "Données de la commune à régénérer (médiane de l'ensemble des ventes rattachées absente) : pas d'ajustement."
-      : "Médiane de l'ensemble des ventes rattachées indisponible : pas d'ajustement." };
-  if (!(T.med > 0))
-    return { ...r, message: `Échantillon insuffisant pour la médiane de l'ensemble des ventes rattachées (${nb(T.n || 0)} vente${(T.n || 0) > 1 ? "s" : ""}) : pas d'ajustement.` };
-  if (!(r.nG >= EST_VV_MIN && r.nRef >= EST_VV_MIN))
+  const G = groupes[g], D = groupes.DE, T = groupes.tous, m = groupes.modele, nom = EST_GROUPES[g], nb = n => n.toLocaleString("fr-FR");
+  Object.assign(r, { medG: G.med, medRef: D.med, medTous: T ? T.med : null, nTous: T ? T.n || 0 : null });
+  if (G.med > 0 && T && T.med > 0) r.pctBrut = (G.med / T.med - 1) * 100;
+  if (!m)
+    return { ...r, nG: G.n || 0, nRef: D.n || 0, message: code === "c"
+      ? "Données de la commune à régénérer (écart à surface et quartier comparables pas encore publié) : pas d'ajustement depuis la commune."
+      : "Écart à surface comparable non calculable (trop peu de ventes exploitables) : pas d'ajustement." };
+  const nG = m["n" + g], nRef = m.nDE;
+  Object.assign(r, { nG, nRef, nTous: m.n, zone: m.zone });
+  const typo = m.zone === "iris" ? "à surface et quartier IRIS comparables" : "à surface comparable";
+  // Adresses distinctes (fichiers sans ce champ : non vérifiable, seuil de ventes seul).
+  const aG = m["nAdr" + g], aRef = m.nAdrDE;
+  if (nG >= EST_VV_MIN && nRef >= EST_VV_MIN && ((aG != null && aG < EST_ADR_MIN) || (aRef != null && aRef < EST_ADR_MIN)))
+    return { ...r, message: `Ventes concentrées dans trop peu d'immeubles (${nb(aG ?? 0)} adresse${(aG ?? 0) > 1 ? "s" : ""} ${nom}${g === "DE" ? "" : ` et ${nb(aRef ?? 0)} D–E`}, il en faut ${EST_ADR_MIN}) : écart non mesurable de façon fiable, pas d'ajustement.` };
+  if (!(nG >= EST_VV_MIN && nRef >= EST_VV_MIN))
     return { ...r, message: g === "DE"
-      ? `Échantillon insuffisant (${nb(r.nRef)} vente${r.nRef > 1 ? "s" : ""} D–E rattachées à un DPE, il en faut ${EST_VV_MIN}) : pas d'ajustement.`
-      : `Échantillon insuffisant (${nb(r.nG)} vente${r.nG > 1 ? "s" : ""} ${nom} et ${nb(r.nRef)} vente${r.nRef > 1 ? "s" : ""} D–E rattachées à un DPE, il en faut ${EST_VV_MIN} par groupe) : pas d'ajustement.` };
-  if (!(G.med > 0) || !(D.med > 0)) return { ...r, message: "Médianes de la valeur verte manquantes : pas d'ajustement." };
-  // Groupe de comparaison pour la décision : D–E pour A–C et F–G ; l'ensemble des ventes pour D–E (comparaison prudente :
-  // les deux échantillons se recouvrent, leur écart réel est donc mieux mesuré que ne le suppose le calcul).
-  const C = g === "DE" ? T : D, nomC = g === "DE" ? "l'ensemble des ventes" : "D–E";
-  const ecart = (G.med / C.med - 1) * 100;
-  const eG = estErreurType(G), eC = estErreurType(C), eT = estErreurType(T);
-  if (eG.manque || eC.manque)
-    return { ...r, pct: ecart, message: `Écart de ${estPct(ecart)} entre ${nom} et ${nomC}, mais sa significativité n'est pas vérifiable (quartiles manquants) : pas d'ajustement.` };
-  if (eG.nulle || eC.nulle)
-    return { ...r, pct: ecart, message: `Écart de ${estPct(ecart)} entre ${nom} et ${nomC}, mais sa significativité n'est pas vérifiable (dispersion nulle : quartiles égaux) : pas d'ajustement.` };
-  if (eT.manque || eT.nulle)
-    return { ...r, pct: ecart, message: `Quartiles de l'ensemble des ventes rattachées ${eT.manque ? "manquants" : "égaux"} : incertitude de l'ajustement non calculable, pas d'ajustement.` };
-  const fInclus = estFacteurInclus(G.n, T.n); // D–E contre l'ensemble : groupe inclus ; A–C ou F–G contre D–E : groupes disjoints
-  const z = Math.abs(G.med - C.med) / (Math.hypot(eG.se, eC.se) * (g === "DE" ? fInclus : 1));
+      ? `Échantillon insuffisant (${nb(nRef)} vente${nRef > 1 ? "s" : ""} D–E rattachées à un DPE, il en faut ${EST_VV_MIN}) : pas d'ajustement.`
+      : `Échantillon insuffisant (${nb(nG)} vente${nG > 1 ? "s" : ""} ${nom} et ${nb(nRef)} vente${nRef > 1 ? "s" : ""} D–E rattachées à un DPE, il en faut ${EST_VV_MIN} par groupe) : pas d'ajustement.` };
+  // Décision : A–C ou F–G contre D–E (coefficient γ du groupe) ; D–E contre la composition moyenne des ventes.
+  const bG = g === "AC" ? m.bAC : g === "FG" ? m.bFG : null, vG = g === "AC" ? m.vAC : g === "FG" ? m.vFG : null;
+  const cDE = g === "DE" ? estContraste(m, "DE") : null;
+  const dec = g === "DE" ? cDE : bG != null && vG != null ? { l: bG, se: Math.sqrt(Math.max(0, vG)) } : null;
+  if (!dec) return { ...r, message: "Écart de la valeur verte non calculable (coefficient manquant) : pas d'ajustement." };
+  const ecart = (Math.exp(dec.l) - 1) * 100, nomC = g === "DE" ? "l'ensemble des ventes" : "D–E";
+  if (!(dec.se > 0)) return { ...r, pct: ecart, message: `Écart de ${estPct(ecart)} entre ${nom} et ${nomC}, mais sa significativité n'est pas vérifiable (dispersion nulle) : pas d'ajustement.` };
+  const z = Math.abs(dec.l) / dec.se;
   r.z = z;
-  const sens = g === "FG" ? -1 : g === "AC" ? 1 : 0; // sens attendu de l'écart : décote pour F–G, prime pour A–C
-  if (sens && Math.sign(G.med - C.med) !== sens) {
-    r.contraire = z >= EST_Z95 && G.med !== C.med;
+  const sens = g === "FG" ? -1 : g === "AC" ? 1 : 0; // sens attendu : décote pour F–G, prime pour A–C
+  if (sens && Math.sign(dec.l) !== sens) {
+    r.contraire = z >= EST_Z95 && dec.l !== 0;
     return { ...r, pct: ecart, message: g === "FG"
-      ? `Pas de décote constatée : les ventes F–G ne sont pas moins chères que les ventes D–E (${estPct(ecart)}${r.contraire ? ", écart significatif" : ""}) : pas d'ajustement.`
-      : `Pas de prime constatée : les ventes A–C ne sont pas plus chères que les ventes D–E (${estPct(ecart)}${r.contraire ? ", écart significatif" : ""}) : pas d'ajustement.` };
+      ? `Pas de décote constatée : ${typo}, les ventes F–G ne sont pas moins chères que les ventes D–E (${estPct(ecart)}${r.contraire ? ", écart significatif" : ""}) : pas d'ajustement.`
+      : `Pas de prime constatée : ${typo}, les ventes A–C ne sont pas plus chères que les ventes D–E (${estPct(ecart)}${r.contraire ? ", écart significatif" : ""}) : pas d'ajustement.` };
   }
   if (!(z >= EST_Z95)) {
     if (g === "DE") return { ...r, statut: "reference", ratio: 1, pct: 0,
-      message: `Étiquette ${e} (groupe D–E) : prix au m² proche de l'ensemble des ventes (${estPct(ecart)}, écart non significatif) : pas d'ajustement.` };
-    return { ...r, pct: ecart, message: `Écart de ${estPct(ecart)} entre ${nom} et D–E non significatif (ventes trop dispersées pour la taille de l'échantillon) : pas d'ajustement.` };
+      message: `Étiquette ${e} (groupe D–E) : ${typo}, prix au m² proche de l'ensemble des ventes (${estPct(ecart)}, écart non significatif) : pas d'ajustement.` };
+    return { ...r, pct: ecart, message: `Écart de ${estPct(ecart)} entre ${nom} et D–E ${typo}, non significatif (ventes trop dispersées pour la taille de l'échantillon) : pas d'ajustement.` };
   }
-  const ratio = G.med / T.med, pct = (ratio - 1) * 100;
+  const c = g === "DE" ? cDE : estContraste(m, g);
+  if (!c) return { ...r, pct: ecart, message: "Écart avec l'ensemble des ventes non calculable (coefficient manquant) : pas d'ajustement." };
+  const ratio = Math.exp(c.l), pct = (ratio - 1) * 100;
   if (!Number.isFinite(ratio) || (sens && Math.sign(ratio - 1) !== sens))
     return { ...r, pct: ecart, message: `Écart incohérent avec l'ensemble des ventes rattachées (${nom} : ${estPct(pct)} par rapport à l'ensemble) : pas d'ajustement.` };
-  const seRel = Math.hypot(eG.se / G.med, eT.se / T.med) * fInclus;
   const quoi = g === "DE" ? (ratio < 1 ? "décote" : "prime") : g === "FG" ? "décote" : "prime";
-  return { ...r, statut: "ok", ratio, pct, seRel, z,
-    message: `Étiquette ${e} (groupe ${nom}) : ${quoi} de ${Math.abs(pct).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} % par rapport à l'ensemble des ventes rattachées à un DPE (écart ${nom} / D–E : ${estPct((G.med / D.med - 1) * 100)}, ${nb(r.nG)} et ${nb(r.nRef)} ventes${source ? ", " + source : ""}).` };
+  return { ...r, statut: "ok", ratio, pct, seRel: c.se, z,
+    message: `Étiquette ${e} (groupe ${nom}) : ${quoi} de ${Math.abs(pct).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} % par rapport à l'ensemble des ventes rattachées à un DPE, ${typo} (${g === "DE" ? `${nb(nRef)} ventes D–E sur ${nb(m.n)}` : `écart ${nom} / D–E : ${estPct((Math.exp(bG) - 1) * 100)}, ${nb(nG)} et ${nb(nRef)} ventes`}${source ? ", " + source : ""}).` };
 }
 function estAppliquerAjustement(calc, adj) {
   if (!calc || !adj || adj.statut !== "ok" || !(adj.ratio > 0) || !Number.isFinite(adj.ratio)) return null;
@@ -124,4 +135,4 @@ function verdictCalcul(prix, surf, est) {
     ecartBorne: position === "sous" ? (p / bas - 1) * 100 : position === "dessus" ? (p / haut - 1) * 100 : 0, message: "" };
 }
 
-if (typeof module !== "undefined") module.exports = { VV_MIN_N, EST_VV_MIN, EST_GROUPES, EST_Z95, estGroupeEtiq, estNb, estGroupesDe, estGroupesCommune, estPct, estFacteurInclus, estErreurType, estAjustementDpe, estAppliquerAjustement, VD_M2_MIN, vdEur, vdPct, verdictCalcul };
+if (typeof module !== "undefined") module.exports = { VV_MIN_N, EST_VV_MIN, EST_GROUPES, EST_Z95, EST_ADR_MIN, EST_RESERVE_CAUSALE, estGroupeEtiq, estNb, estModeleDe, estGroupesDe, estGroupesCommune, estPct, estContraste, estAjustementDpe, estAppliquerAjustement, VD_M2_MIN, vdEur, vdPct, verdictCalcul };

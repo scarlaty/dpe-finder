@@ -99,11 +99,14 @@ test("verdictLienEstimer : hash prérempli et relu à l'identique par Estimer", 
 test("verdictAjustementHtml / verdictResultatHtml : textes échappés, mention prudente", () => {
   const calc = est.estCalcul([1, 2, 3, 4, 5].map(i => ({ poids: 1, m2Now: 3000 + 100 * i })), 60);
   const G = { AC: { n: 100, med: 4500, p25: 4000, p75: 5000 }, DE: { n: 500, med: 4100, p25: 3600, p75: 4600 }, FG: { n: 80, med: 3700, p25: 3200, p75: 4200 },
-    tous: { n: 680, med: 4150, p25: 3650, p75: 4650 } };
+    tous: { n: 680, med: 4150, p25: 3650, p75: 4650 }, modele: { n: 680, nAC: 100, nDE: 500, nFG: 80, bAC: 0.08, bFG: -0.1, vAC: 0.0004, vFG: 0.0009,
+      cAF: 0.0001, pAC: 100 / 680, pFG: 80 / 680, zone: "iris" } };
   const adj = est.estChoisirAjustement("F", null, { groupes: G, source: "<script>" });
   const h = verdictAjustementHtml(adj, calc, { appliquer: true, idChk: "x" });
   assert.ok(!h.includes("<script>")); assert.ok(h.includes('id="x"')); assert.ok(h.includes("checked"));
   assert.match(h, /Source : &lt;script&gt;/); assert.match(h, /Source : agrégats de la commune/); assert.match(h, /recalcul 2026/);
+  assert.match(h, /Corrélation observée, pas un effet causal/); assert.match(h, /à surface comparable/);
+  assert.match(h, /écart brut des médianes \(F–G \/ ensemble/); // médianes brutes : information seulement
   assert.ok(!verdictAjustementHtml(adj, calc, { appliquer: false }).includes("checked"));
   assert.ok(verdictAjustementHtml(est.estAjustementDpe("F", null), calc).includes("indisponible"));
   assert.equal(verdictAjustementHtml(null, calc), "");

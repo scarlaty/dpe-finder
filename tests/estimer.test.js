@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { estParseQuery, estBuildHash, estPoids, estQuantilePondere, estCalcul, estLienInvestir, estEnTeteHtml, estDepartement,
   estLirePrix, estMoteur, estGroupeEtiq, estGroupesCommune, estGroupesRayon, estAjustementDpe, estChoisirAjustement, estAppliquerAjustement,
-  estErreurType, EST_VV_MIN } = require("../js/estimer.js");
+  estPlafonnerPoids, estPartMax, estBornesAtypiques, EST_POIDS_MAX, EST_ATYP_MIN, EST_VV_MIN } = require("../js/estimer.js");
 
 const NOW = "2026-11-30";
 const cible = { surf: 60, pieces: 3, R: 300 };
@@ -76,8 +76,9 @@ test("estCalcul : médiane pondérée, fourchette, surface, nombre effectif", ()
   assert.deepEqual(c.avertissements, []);
 });
 test("estCalcul : nombre effectif < n quand les poids sont inégaux", () => {
-  const c = estCalcul([{ poids: 10, m2Now: 3000 }, { poids: 1, m2Now: 3200 }, { poids: 1, m2Now: 3100 }, { poids: 1, m2Now: 2900 }, { poids: 1, m2Now: 3000 }], 40);
-  assert.equal(c.n, 5);
+  const c = estCalcul([{ poids: 10, m2Now: 3000 }, { poids: 1, m2Now: 3200 }, { poids: 1, m2Now: 3100 }], 40);
+  assert.equal(c.n, 3); assert.equal(c.plafonnes, 1); // 3 comparables : poids plafonné à 2 / 3 du total (10 → 4), nombre effectif 2
+  assert.ok(c.avertissements.some(a => /plafonné à 67 %/.test(a)));
   assert.ok(c.nEff < 3);
   assert.ok(c.avertissements.some(a => /effectif/.test(a)));
 });
@@ -95,12 +96,12 @@ test("estCalcul : avertissements (moins de 5, aucun, sans indice) et poids nuls 
 });
 
 test("estParseQuery / estBuildHash : aller-retour et valeurs par défaut", () => {
-  const p = { adresse: "12 Rue de la République 69002 Lyon", lat: 45.76511, lon: 4.835769, insee: "69382", type: "M", surf: 62.5, pieces: 3, R: 500, excl: ["2023-1", "2024-9"],
+  const p = { adresse: "12 Rue de la République 69002 Lyon", lat: 45.76511, lon: 4.835769, insee: "69382", type: "M", surf: 62.5, pieces: 3, R: 500, excl: ["2023-1", "2024-9"], incl: ["2022-7"],
     etiq: "F", prix: 245000, adj: false, vv: "r" };
   const h = estBuildHash(p);
   assert.ok(h.startsWith("#/estimer?"));
   assert.deepEqual(estParseQuery(h.slice("#/estimer?".length)), p);
-  assert.deepEqual(estParseQuery(""), { adresse: "", lat: null, lon: null, insee: "", type: "A", surf: null, pieces: null, R: 300, excl: [],
+  assert.deepEqual(estParseQuery(""), { adresse: "", lat: null, lon: null, insee: "", type: "A", surf: null, pieces: null, R: 300, excl: [], incl: [],
     etiq: "", prix: null, adj: true, vv: "" });
   assert.equal(estParseQuery("vv=c").vv, "c"); assert.equal(estParseQuery("vv=x").vv, "");
 });
@@ -109,6 +110,7 @@ test("estParseQuery : valeurs invalides rejetées, virgule décimale, doublons",
   assert.equal(p.lat, null); assert.equal(p.lon, null); assert.equal(p.insee, "");
   assert.equal(p.type, "A"); assert.equal(p.surf, null); assert.equal(p.pieces, null); assert.equal(p.R, 300);
   assert.deepEqual(p.excl, ["a", "b"]);
+  assert.deepEqual(estParseQuery("incl=x,,y,x").incl, ["x", "y"]);
   assert.equal(estParseQuery("surf=45,5").surf, 45.5);
   assert.equal(estParseQuery("insee=2a004").insee, "2A004");
   assert.equal(estParseQuery("lat=95&lon=1").lat, null);
@@ -169,7 +171,7 @@ test("estMoteur : poids, tri, exclusions et calcul identique à estCalcul", () =
   const m = estMoteur(ventes, cible, { aujourdHui: NOW });
   assert.deepEqual(m.comps.map(s => s.id), ["a", "d", "b"]);
   assert.ok(m.comps.every((s, i) => i === 0 || s.poids <= m.comps[i - 1].poids));
-  assert.deepEqual(m.calc, estCalcul(m.comps, 60));
+  assert.deepEqual(m.calc, { ...estCalcul(m.comps, 60), atypiques: 0, bornes: null }); // moins de 8 ventes : pas de détection
   const sansA = estMoteur(ventes, cible, { aujourdHui: NOW, excl: ["a"] });
   assert.equal(sansA.calc.n, 2); assert.equal(sansA.comps.length, 3);
   assert.deepEqual(estMoteur(ventes, cible, { aujourdHui: NOW, excl: new Set(["a"]) }).calc, sansA.calc);
@@ -183,130 +185,126 @@ test("estMoteur : entrées vides ou invalides", () => {
   assert.equal(estMoteur([{ id: "x", surface: 60, m2: 3000, dist: 0, date: "2026-01-01" }], null).calc.valeur, null);
 });
 
-/// ---- Ajustement DPE ----
-// Groupes fabriqués : n, médiane, écart interquartile.
+/// ---- Ajustement DPE (modèle à typologie comparable, recommandation I5) ----
+// Groupes fabriqués : n, médiane, écart interquartile (médianes brutes : affichage seulement).
 const grp = (n, med, iqr = 1000) => ({ n, med, p25: med - iqr / 2, p75: med + iqr / 2 });
-const G = { AC: grp(300, 4500), DE: grp(1000, 4100), FG: grp(120, 3700), tous: grp(1420, 4150), actualise: true };
+// Modèle publié (vvModele) : log-écarts γ vs D–E, variances, covariance, parts des groupes.
+const MOD = (o = {}) => ({ n: 1420, nAC: 300, nDE: 1000, nFG: 120, bAC: 0.08, bFG: -0.10, vAC: 0.0004, vFG: 0.0009, cAF: 0.0001,
+  pAC: 300 / 1420, pFG: 120 / 1420, zone: "iris", ...o });
+const G = { AC: grp(300, 4500), DE: grp(1000, 4100), FG: grp(120, 4000), tous: grp(1420, 4150), actualise: true, modele: MOD() };
+const contraste = (m, g) => {
+  const c = [(g === "AC" ? 1 : 0) - m.pAC, (g === "FG" ? 1 : 0) - m.pFG];
+  return { l: c[0] * m.bAC + c[1] * m.bFG, se: Math.sqrt(c[0] ** 2 * m.vAC + c[1] ** 2 * m.vFG + 2 * c[0] * c[1] * m.cAF) };
+};
 test("estGroupeEtiq", () => {
   assert.equal(estGroupeEtiq("a"), "AC"); assert.equal(estGroupeEtiq("C"), "AC"); assert.equal(estGroupeEtiq(" d "), "DE");
   assert.equal(estGroupeEtiq("G"), "FG"); assert.equal(estGroupeEtiq("H"), null); assert.equal(estGroupeEtiq(""), null); assert.equal(estGroupeEtiq(null), null);
 });
-test("estAjustementDpe : ratio rapporté à l'ensemble des ventes (pas de double comptage), décision vs D–E", () => {
-  const f = estAjustementDpe("F", G, "commune", "c");
-  assert.equal(f.statut, "ok"); near(f.ratio, 3700 / 4150); near(f.pct, (3700 / 4150 - 1) * 100);
-  // Décision F–G contre D–E (groupes disjoints) : z sans correction ; erreur type du ratio corrigée de l'inclusion de F–G dans l'ensemble.
-  near(f.z, 400 / Math.hypot(estErreurType(G.FG).se, estErreurType(G.DE).se), 1e-9);
-  const pF = 120 / 1420;
-  near(f.seRel, Math.hypot(estErreurType(G.FG).se / 3700, estErreurType(G.tous).se / 4150) * Math.sqrt((1 - pF) / (1 + pF)), 1e-12);
-  assert.equal(f.nG, 120); assert.equal(f.nRef, 1000); assert.equal(f.nTous, 1420); assert.ok(f.z >= 1.96); assert.match(f.message, /décote/);
-  assert.equal(f.code, "c"); assert.ok(f.seRel > 0 && f.seRel < 0.1);
-  const a = estAjustementDpe("b", G);
-  assert.equal(a.statut, "ok"); near(a.ratio, 4500 / 4150); assert.match(a.message, /prime/); assert.equal(a.etiq, "B");
-  // Quartier riche en passoires : l'ensemble (4 000) est sous D–E (4 100) ; la décote appliquée est plus faible qu'avec D–E.
-  assert.ok(estAjustementDpe("G", { ...G, tous: grp(1420, 4000) }).ratio > 3700 / 4100);
+test("estAjustementDpe : écart du modèle rapporté à la composition moyenne (pas aux médianes brutes), décision vs D–E", () => {
+  const f = estAjustementDpe("F", G, "commune", "c"), cf = contraste(G.modele, "FG");
+  assert.equal(f.statut, "ok"); near(f.ratio, Math.exp(cf.l)); near(f.pct, (Math.exp(cf.l) - 1) * 100); near(f.seRel, cf.se, 1e-12);
+  near(f.z, 0.10 / Math.sqrt(0.0009), 1e-9); // décision : γ_FG contre son erreur type
+  assert.equal(f.nG, 120); assert.equal(f.nRef, 1000); assert.equal(f.nTous, 1420); assert.equal(f.code, "c"); assert.equal(f.zone, "iris");
+  assert.match(f.message, /décote/); assert.match(f.message, /surface et quartier IRIS comparables/);
+  near(f.pctBrut, (4000 / 4150 - 1) * 100); // écart brut : information seulement, différent de l'écart appliqué
+  assert.ok(Math.abs(f.pct - f.pctBrut) > 1);
+  const a = estAjustementDpe("b", G), ca = contraste(G.modele, "AC");
+  assert.equal(a.statut, "ok"); near(a.ratio, Math.exp(ca.l)); assert.match(a.message, /prime/); assert.equal(a.etiq, "B");
+  // Rayon (zone unique) : libellé « à surface comparable ».
+  assert.match(estAjustementDpe("F", { ...G, modele: MOD({ zone: "" }) }, "rayon", "r").message, /à surface comparable/);
+  // Secteur riche en passoires (p_FG élevé) : la décote appliquée par rapport à l'ensemble est plus faible que γ_FG.
+  const riche = estAjustementDpe("G", { ...G, modele: MOD({ pFG: 0.5, pAC: 0.1 }) });
+  assert.ok(riche.ratio > Math.exp(-0.10) && riche.ratio < 1);
 });
-test("estAjustementDpe : D–E ajusté seulement si l'écart à l'ensemble est significatif", () => {
-  const d = estAjustementDpe("E", { ...G, DE: grp(1000, 4140) }); // 4 140 vs 4 150 : non significatif
-  assert.equal(d.statut, "reference"); assert.equal(d.ratio, 1); assert.equal(d.pct, 0);
-  // Groupe inclus dans l'ensemble (p = 1000 / 1420) : erreur type corrigée de √((1 − p) / (1 + p)), écart de 50 €/m² significatif.
-  const d3 = estAjustementDpe("E", G);
-  const p = 1000 / 1420, f = Math.sqrt((1 - p) / (1 + p));
-  near(d3.z, 50 / (Math.hypot(estErreurType(G.DE).se, estErreurType(G.tous).se) * f), 1e-9);
-  assert.equal(d3.statut, "ok");
-  const d2 = estAjustementDpe("D", { ...G, tous: grp(3000, 4400, 800) });
-  assert.equal(d2.statut, "ok"); near(d2.ratio, 4100 / 4400); assert.match(d2.message, /décote/);
+test("estAjustementDpe : D–E ajusté seulement si l'écart à la composition moyenne est significatif", () => {
+  const d = estAjustementDpe("E", G); // −p_AC γ_AC − p_FG γ_FG ≈ −0,8 % : non significatif
+  assert.equal(d.statut, "reference"); assert.equal(d.ratio, 1); assert.equal(d.pct, 0); assert.ok(d.z < 1.96);
+  const m = MOD({ pAC: 0.4, pFG: 0.05, bAC: 0.12, vAC: 0.0001 }), d2 = estAjustementDpe("D", { ...G, modele: m }), c = contraste(m, "DE");
+  assert.equal(d2.statut, "ok"); near(d2.ratio, Math.exp(c.l)); near(d2.z, Math.abs(c.l) / c.se, 1e-9); assert.match(d2.message, /décote/);
   for (const e of ["", null, "H", "Z"]) { const x = estAjustementDpe(e, G); assert.equal(x.statut, "absent"); assert.equal(x.ratio, null); assert.match(x.message, /non renseignée/); }
 });
-test("estAjustementDpe : groupe « tous » absent (commune à régénérer) ou prix non actualisés", () => {
-  const { tous, ...sansTous } = G;
-  const c = estAjustementDpe("F", sansTous, "commune", "c");
-  assert.equal(c.statut, "absent"); assert.match(c.message, /régénérer/);
-  // « tous » présent mais sans médiane (moins de 5 ventes) : échantillon insuffisant, pas « à régénérer ».
-  const peu = estAjustementDpe("F", { ...G, tous: { n: 3, med: null, p25: null, p75: null } }, "commune", "c");
-  assert.equal(peu.statut, "absent"); assert.match(peu.message, /insuffisant/); assert.doesNotMatch(peu.message, /régénérer/);
-  // Quartiles de l'ensemble manquants : pas d'ajustement (incertitude non calculable), plus d'ignorance silencieuse.
-  const sansQ = estAjustementDpe("F", { ...G, tous: { n: 1420, med: 4150, p25: null, p75: null } });
-  assert.equal(sansQ.statut, "absent"); assert.match(sansQ.message, /Quartiles de l'ensemble/);
-  assert.match(estAjustementDpe("F", { ...G, tous: null }, "rayon", "r").message, /ensemble des ventes/);
-  assert.equal(estAjustementDpe("E", sansTous, "", "c").statut, "absent");
+test("estAjustementDpe : sans modèle (fichier de commune v3 ou antérieur) ou prix non actualisés : pas d'ajustement", () => {
+  const { modele, ...sansModele } = G;
+  const c = estAjustementDpe("F", sansModele, "commune", "c");
+  assert.equal(c.statut, "absent"); assert.match(c.message, /régénérer/); assert.equal(c.ratio, null);
+  near(c.pctBrut, (4000 / 4150 - 1) * 100); // l'écart brut reste affichable
+  assert.match(estAjustementDpe("F", sansModele, "rayon", "r").message, /non calculable/);
+  assert.equal(estAjustementDpe("E", { ...G, modele: null }, "", "c").statut, "absent");
   const na = estAjustementDpe("F", { ...G, actualise: false });
   assert.equal(na.statut, "absent"); assert.match(na.message, /non actualisés/);
-});
-test("estAjustementDpe : seuil de 20 ventes par groupe", () => {
-  assert.equal(EST_VV_MIN, 20);
-  const x = estAjustementDpe("G", { ...G, FG: grp(19, 3000) });
-  assert.equal(x.statut, "absent"); assert.equal(x.ratio, null); assert.match(x.message, /insuffisant/);
-  assert.equal(estAjustementDpe("G", { ...G, DE: grp(19, 4100) }).statut, "absent");
-  assert.equal(estAjustementDpe("G", { ...G, FG: grp(20, 3000, 600), DE: grp(20, 4100, 600) }).statut, "ok");
-  assert.equal(estAjustementDpe("G", { DE: grp(100, 4100), tous: grp(100, 4100) }).statut, "absent"); // groupe manquant
   assert.equal(estAjustementDpe("G", null).statut, "absent");
+  assert.equal(estAjustementDpe("G", { DE: grp(100, 4100), tous: grp(100, 4100), modele: MOD() }).statut, "absent"); // groupe absent
+});
+test("estAjustementDpe : seuil de 20 ventes (groupe du bien et D–E, comptées dans le modèle)", () => {
+  assert.equal(EST_VV_MIN, 20);
+  const x = estAjustementDpe("G", { ...G, modele: MOD({ nFG: 19 }) });
+  assert.equal(x.statut, "absent"); assert.equal(x.ratio, null); assert.match(x.message, /insuffisant/);
+  assert.equal(estAjustementDpe("G", { ...G, modele: MOD({ nDE: 19 }) }).statut, "absent");
+  assert.equal(estAjustementDpe("G", { ...G, modele: MOD({ nFG: 20, nDE: 20 }) }).statut, "ok");
+  assert.match(estAjustementDpe("E", { ...G, modele: MOD({ nDE: 5 }) }).message, /D–E rattachées/);
 });
 test("estAjustementDpe : signe incohérent = pas d'ajustement (règle des passoires), écart contraire signalé", () => {
-  const f = estAjustementDpe("F", { ...G, FG: grp(200, 4100) }); // F–G = D–E
+  const f = estAjustementDpe("F", { ...G, modele: MOD({ bFG: 0.01 }) }); // F–G ≥ D–E, non significatif
   assert.equal(f.statut, "absent"); assert.match(f.message, /Pas de décote/); assert.equal(f.contraire, false);
-  const g = estAjustementDpe("G", { ...G, FG: grp(200, 4500) }); // F–G nettement > D–E
+  const g = estAjustementDpe("G", { ...G, modele: MOD({ bFG: 0.08 }) }); // F–G nettement > D–E
   assert.equal(g.statut, "absent"); assert.equal(g.contraire, true);
-  const a = estAjustementDpe("A", { ...G, AC: grp(200, 3900) });
-  assert.equal(a.statut, "absent"); assert.match(a.message, /Pas de prime/);
-  // Décote vs D–E mais groupe au-dessus de l'ensemble (ensemble très bas) : incohérent, pas d'ajustement.
-  assert.equal(estAjustementDpe("F", { ...G, tous: grp(1420, 3500) }).statut, "absent");
+  const a = estAjustementDpe("A", { ...G, modele: MOD({ bAC: -0.05 }) });
+  assert.equal(a.statut, "absent"); assert.match(a.message, /Pas de prime/); assert.equal(a.contraire, true);
 });
-test("estAjustementDpe : écart non significatif, quartiles manquants ou dispersion nulle", () => {
-  const x = estAjustementDpe("F", { ...G, FG: grp(25, 4000, 1500), DE: grp(25, 4100, 1500) });
-  assert.equal(x.statut, "absent"); assert.match(x.message, /non significatif/); assert.ok(x.z < 1.96);
-  const sansQ = estAjustementDpe("F", { ...G, FG: { n: 200, med: 3000, p25: null, p75: null } });
-  assert.equal(sansQ.statut, "absent"); assert.match(sansQ.message, /quartiles manquants/);
-  const nulle = estAjustementDpe("F", { ...G, FG: { n: 200, med: 3000, p25: 3000, p75: 3000 } });
-  assert.equal(nulle.statut, "absent"); assert.match(nulle.message, /dispersion nulle/);
+test("estAjustementDpe : écart non significatif, coefficient manquant ou dispersion nulle", () => {
+  const x = estAjustementDpe("F", { ...G, modele: MOD({ bFG: -0.02, vFG: 0.0004 }) });
+  assert.equal(x.statut, "absent"); assert.match(x.message, /non significatif/); near(x.z, 1, 1e-9);
+  assert.match(estAjustementDpe("F", { ...G, modele: MOD({ bFG: null }) }).message, /coefficient manquant/);
+  assert.match(estAjustementDpe("F", { ...G, modele: MOD({ vFG: 0 }) }).message, /dispersion nulle/);
+  // A–C absent du modèle (aucune vente) : F–G reste ajustable (p_AC = 0)
+  assert.equal(estAjustementDpe("F", { ...G, modele: MOD({ nAC: 0, pAC: 0, bAC: null, vAC: null, cAF: 0 }) }).statut, "ok");
 });
-test("estAjustementDpe : médianes nulles, négatives ou NaN", () => {
-  for (const med of [0, -1, NaN, null]) assert.equal(estAjustementDpe("F", { ...G, FG: grp(100, med) }).statut, "absent", String(med));
-  assert.equal(estAjustementDpe("F", { ...G, DE: grp(100, 0) }).statut, "absent");
-  assert.equal(estAjustementDpe("F", { ...G, tous: grp(100, 0) }).statut, "absent");
-});
-test("estGroupesCommune / estGroupesRayon : normalisation (tous, actualise)", () => {
+test("estGroupesCommune / estGroupesRayon : normalisation (tous, actualise, modele)", () => {
   const data = { valeurVerte: { A: { groupes: { AC: { n: 936, medNow: 4538, p25: 4049, p75: 4992 }, DE: { n: 1460, medNow: 4130, p25: 3567, p75: 4691 },
-    FG: { n: 109, medNow: 3747, p25: 3344, p75: 4555 } } } } };
+    FG: { n: 109, medNow: 3747, p25: 3344, p75: 4555 }, tous: { n: 2505, medNow: 4290, p25: 3716, p75: 4818 } } } } };
   const g = estGroupesCommune(data, "A");
   assert.deepEqual(g.FG, { n: 109, med: 3747, p25: 3344, p75: 4555 });
-  assert.equal(g.tous, null); assert.equal(g.actualise, true);
-  // Fichier actuel de Lyon 3e (sans « tous ») : pas d'ajustement, message de régénération.
+  assert.equal(g.tous.n, 2505); assert.equal(g.actualise, true); assert.equal(g.modele, null);
+  // Fichier v3 publié (sans modèle) : pas d'ajustement depuis la commune, message de régénération.
   assert.match(estAjustementDpe("G", g, "commune", "c").message, /régénérer/);
-  const g2 = estGroupesCommune({ valeurVerte: { A: { actualise: false, groupes: { ...data.valeurVerte.A.groupes, tous: { n: 2505, medNow: 4200, p25: 3700, p75: 4800 } } } } }, "A");
-  assert.deepEqual(g2.tous, { n: 2505, med: 4200, p25: 3700, p75: 4800 }); assert.equal(g2.actualise, false);
+  const v4 = { valeurVerte: { A: { ...data.valeurVerte.A, modele: { ...MOD(), bS: -0.1, nZones: 30, nExclus: 4, nAdresses: 900 } } } };
+  const g4 = estGroupesCommune(v4, "A");
+  assert.deepEqual(Object.keys(g4.modele).sort(), ["bAC", "bFG", "cAF", "n", "nAC", "nAdrAC", "nAdrDE", "nAdrFG", "nDE", "nFG", "pAC", "pFG", "vAC", "vFG", "zone"]);
+  assert.equal(estAjustementDpe("G", g4, "commune", "c").statut, "ok");
+  assert.equal(estGroupesCommune({ valeurVerte: { A: { ...data.valeurVerte.A, modele: { n: 0 } } } }, "A").modele, null);
+  const g2 = estGroupesCommune({ valeurVerte: { A: { actualise: false, groupes: data.valeurVerte.A.groupes } } }, "A");
+  assert.equal(g2.actualise, false);
   assert.equal(estGroupesCommune(data, "M"), null);
   assert.equal(estGroupesCommune(null, "A"), null);
   const r = estGroupesRayon({ actualise: true, groupes: { AC: { n: 5, med: 4000, p25: 3800, p75: 4200 }, DE: { n: 30, med: 3900, p25: 3500, p75: 4300 }, FG: { n: 0, med: null },
-    tous: { n: 35, med: 3950, p25: 3600, p75: 4250 } } });
-  assert.deepEqual(r.FG, { n: 0, med: null, p25: null, p75: null }); assert.equal(r.tous.n, 35);
+    tous: { n: 35, med: 3950, p25: 3600, p75: 4250 } }, modele: MOD({ zone: "" }) });
+  assert.deepEqual(r.FG, { n: 0, med: null, p25: null, p75: null }); assert.equal(r.tous.n, 35); assert.equal(r.modele.zone, "");
   assert.equal(estGroupesRayon(null), null);
 });
 test("estChoisirAjustement : rayon retenu seulement s'il est probant, sinon commune (avec motif)", () => {
   const commune = { groupes: G, source: "commune" };
+  const rayon = o => ({ groupes: { ...G, modele: MOD({ zone: "", ...o }) }, source: "rayon" });
   // Rayon suffisant mais non significatif : la commune significative l'emporte.
-  const rayonNs = { groupes: { ...G, FG: grp(25, 4000, 1500), DE: grp(25, 4100, 1500), tous: grp(80, 4080, 1500) }, source: "rayon" };
-  const a = estChoisirAjustement("F", rayonNs, commune);
+  const a = estChoisirAjustement("F", rayon({ nFG: 25, nDE: 25, bFG: -0.02, vFG: 0.0025 }), commune);
   assert.equal(a.statut, "ok"); assert.equal(a.code, "c"); assert.match(a.motif, /commune.*non significatif/);
   // Rayon significatif : retenu.
-  const rayonOk = { groupes: { ...G, FG: grp(60, 3400, 600), DE: grp(200, 4100, 600), tous: grp(400, 4000, 600) }, source: "rayon" };
-  const b = estChoisirAjustement("F", rayonOk, commune);
-  assert.equal(b.code, "r"); near(b.ratio, 3400 / 4000); assert.match(b.motif, /rayon/);
+  const b = estChoisirAjustement("F", rayon({ bFG: -0.15 }), commune);
+  assert.equal(b.code, "r"); assert.equal(b.statut, "ok"); assert.match(b.motif, /rayon/);
   // Rayon significatif de sens contraire : preuve locale, pas d'ajustement même si la commune en a un.
-  const rayonContraire = { groupes: { ...G, FG: grp(60, 4800, 600), DE: grp(200, 4100, 600), tous: grp(400, 4200, 600) }, source: "rayon" };
-  const c = estChoisirAjustement("F", rayonContraire, commune);
+  const c = estChoisirAjustement("F", rayon({ bFG: 0.1 }), commune);
   assert.equal(c.statut, "absent"); assert.equal(c.code, "r"); assert.match(c.motif, /contraire/);
   // Rayon insuffisant : commune.
-  const d = estChoisirAjustement("F", { groupes: { ...G, FG: grp(8, 3000) }, source: "rayon" }, commune);
+  const d = estChoisirAjustement("F", rayon({ nFG: 8 }), commune);
   assert.equal(d.code, "c"); assert.equal(d.rayonInsuffisant, true); assert.match(d.motif, /insuffisant/);
   assert.equal(estChoisirAjustement("F", null, commune).rayonInsuffisant, false);
-  // Rayon non probant et commune sans « tous » : le motif reprend le message de la commune.
-  const { tous, ...sansTous } = G;
-  const e = estChoisirAjustement("F", rayonNs, { groupes: sansTous, source: "commune" });
+  // Rayon non probant et commune sans modèle (v3) : le motif reprend le message de la commune.
+  const { modele, ...sansModele } = G;
+  const e = estChoisirAjustement("F", rayon({ nFG: 25, nDE: 25, bFG: -0.02, vFG: 0.0025 }), { groupes: sansModele, source: "commune" });
   assert.equal(e.statut, "absent"); assert.equal(e.code, "r"); assert.match(e.motif, /Commune : .*régénérer/);
   // Ni l'un ni l'autre.
-  assert.equal(estChoisirAjustement("F", rayonNs, null).statut, "absent");
+  assert.equal(estChoisirAjustement("F", rayon({ nFG: 8 }), null).statut, "absent");
   assert.equal(estChoisirAjustement("F", null, null).statut, "absent");
-  assert.equal(estChoisirAjustement("", rayonOk, commune).statut, "absent");
+  assert.equal(estChoisirAjustement("", rayon({}), commune).statut, "absent");
 });
 test("estAppliquerAjustement : centre × ratio, fourchette élargie de l'incertitude, bas ≤ centre ≤ haut", () => {
   const c = estCalcul([100, 200, 300, 400, 500].map(m => ({ poids: 1, m2Now: m * 10 })), 50);
@@ -323,11 +321,92 @@ test("estAppliquerAjustement : centre × ratio, fourchette élargie de l'incerti
   assert.ok(y.bas <= y.valeur && y.valeur <= y.haut);
   const z = estAppliquerAjustement({ valeur: 100, bas: 10, haut: 200, m2Med: 2, m2Bas: 1, m2Haut: 3 }, { statut: "ok", ratio: 0.5, seRel: 0.6 });
   assert.ok(z.bas >= 0); // borne basse jamais négative
-  assert.equal(estAppliquerAjustement(c, estAjustementDpe("E", { ...G, DE: grp(1000, 4140) })), null); // D–E non significatif
+  assert.equal(estAppliquerAjustement(c, estAjustementDpe("E", G)), null); // D–E non significatif
   assert.equal(estAppliquerAjustement(c, estAjustementDpe("F", null)), null);
   assert.equal(estAppliquerAjustement(null, adj), null);
   assert.equal(estAppliquerAjustement(c, { statut: "ok", ratio: NaN }), null);
   assert.equal(estAppliquerAjustement(c, { statut: "ok", ratio: -1 }), null);
   const vide = estAppliquerAjustement(estCalcul([], 50), adj);
   assert.equal(vide.valeur, null); assert.equal(vide.bas, null);
+});
+
+// ---- Comparables atypiques et plafond de poids (recommandation A3) ----
+test("estPlafonnerPoids : aucune vente au-delà de max(20 %, 2 / n) du total, autres poids inchangés", () => {
+  assert.equal(estPartMax(10), 0.2); assert.equal(estPartMax(20), 0.2); assert.equal(estPartMax(8), 0.25); assert.equal(estPartMax(4), 0.5);
+  const w = estPlafonnerPoids([10, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+  const S = w.reduce((s, v) => s + v, 0);
+  near(Math.max(...w) / S, EST_POIDS_MAX, 1e-12); assert.deepEqual(w.slice(1), Array(9).fill(1));
+  // Deux poids lourds : tous deux écrêtés au même niveau.
+  const w2 = estPlafonnerPoids([10, 8, 1, 1, 1, 1, 1, 1]), S2 = w2.reduce((s, v) => s + v, 0);
+  near(w2[0], w2[1]); near(Math.max(...w2) / S2, 0.25, 1e-12); // 8 poids : 25 %
+  assert.deepEqual(estPlafonnerPoids([1, 1, 1, 1, 1, 1]), [1, 1, 1, 1, 1, 1]); // rien à écrêter
+  near(Math.max(...estPlafonnerPoids([10, 1, 1, 1])) / 6, 0.5, 1e-12); // 4 poids : 50 % (10 → 3)
+  assert.deepEqual(estPlafonnerPoids([1]), [1]); assert.deepEqual(estPlafonnerPoids([3, 1]), [3, 1]); // n × part ≤ 1 : sans effet
+  assert.deepEqual(estPlafonnerPoids([]), []);
+  assert.deepEqual(estPlafonnerPoids([10, 1, 1, 1, 1], 0.2), [10, 1, 1, 1, 1]); // part explicite, n × part = 1 : sans effet
+  // Pas de saut : en ajoutant des ventes de poids faible, la part maximale décroît progressivement, l'ordre des poids est conservé.
+  const base = [0.9, 0.3, 0.05, 0.01, 0.002];
+  for (let n = 5; n <= 12; n++) {
+    const w = [...base, ...Array(n - 5).fill(0.001)], c = estPlafonnerPoids(w);
+    for (let j = 1; j < c.length; j++) assert.ok(c[j - 1] >= c[j] - 1e-15, `n = ${n}`);
+    near(Math.max(...c) / c.reduce((t, v) => t + v, 0), estPartMax(n), 1e-9);
+  }
+  // Poids réalistes très inégaux (6 à 12 ventes, 0,002 à 1) : le plafond est toujours respecté (pas d'échec d'arrondi).
+  let g = 5; const u = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
+  for (let i = 0; i < 5000; i++) {
+    const n = 6 + Math.floor(u() * 7), w = Array.from({ length: n }, () => (u() < 0.3 ? 0.002 + u() * 0.05 : 0.05 + u() * 0.95));
+    const c = estPlafonnerPoids(w), S = c.reduce((t, v) => t + v, 0);
+    assert.ok(Math.max(...c) / S <= estPartMax(n) + 1e-9, JSON.stringify(w));
+    assert.ok(c.every((v, j) => v <= w[j] + 1e-15 && (v === w[j] || Math.abs(v - Math.max(...c)) < 1e-12)));
+  }
+});
+test("estBornesAtypiques : barrières de Tukey sur le log du prix au m², au moins ±15 % autour de la médiane, au moins 8 valeurs", () => {
+  const v = [3000, 3100, 3200, 3300, 3400, 3500, 3600, 3700, 625];
+  const b = estBornesAtypiques(v), l = x => Math.log(x), q1 = l(3100), q3 = l(3500);
+  near(b.q1, 3100, 1e-6); near(b.q3, 3500, 1e-6);
+  near(b.bas, Math.exp(q1 - 1.5 * (q3 - q1)), 1e-6); near(b.haut, Math.exp(q3 + 1.5 * (q3 - q1)), 1e-6);
+  assert.ok(625 < b.bas && 3700 < b.haut);
+  // Échelle log : barrières asymétriques en euros (plus larges vers le haut).
+  assert.ok(b.haut - 3300 > 3300 - b.bas);
+  // Jeu très homogène : une vente à +3 % n'est pas atypique (demi-largeur minimale de 15 %), une à 9 000 l'est.
+  const h = estBornesAtypiques([3000, 3000, 3000, 3000, 3000, 3000, 3100, 9000]);
+  assert.ok(h.bas <= 3000 * 0.85 + 1e-9 && h.haut >= 3000 * 1.15 - 1e-9 && h.haut < 9000);
+  assert.ok(estBornesAtypiques(Array(10).fill(3000)).haut >= 3450 - 1e-9); // dispersion nulle : marge seule
+  assert.equal(estBornesAtypiques([1, 2, 3, 4, 5, 6, 7]), null); // moins de EST_ATYP_MIN
+  assert.equal(EST_ATYP_MIN, 8);
+  assert.equal(estBornesAtypiques([NaN, null, 1, 2, -5, 0]), null);
+});
+test("estCalcul : parts du poids retenu (après plafond), somme 1", () => {
+  const c = estCalcul([{ id: "a", poids: 10, m2Now: 3000 }, ...[1, 2, 3, 4, 5, 6].map(i => ({ id: "v" + i, poids: 1, m2Now: 3000 + i }))], 50);
+  near(c.parts.reduce((t, x) => t + x.part, 0), 1, 1e-12); near(c.parts[0].part, estPartMax(7), 1e-12); assert.equal(c.parts[0].id, "a");
+});
+test("estAjustementDpe : au moins 10 adresses distinctes dans le groupe du bien et dans D–E ; groupe non identifié = 0", () => {
+  const peu = estAjustementDpe("F", { ...G, modele: MOD({ nAdrFG: 3, nAdrDE: 400 }) });
+  assert.equal(peu.statut, "absent"); assert.match(peu.message, /trop peu d'immeubles/); assert.match(peu.message, /3 adresses F–G/);
+  assert.equal(estAjustementDpe("F", { ...G, modele: MOD({ nAdrFG: 10, nAdrDE: 9 }) }).statut, "absent");
+  assert.equal(estAjustementDpe("F", { ...G, modele: MOD({ nAdrFG: 10, nAdrDE: 10 }) }).statut, "ok");
+  assert.equal(estAjustementDpe("E", { ...G, modele: MOD({ pAC: 0.4, pFG: 0.05, bAC: 0.12, vAC: 0.0001, nAdrDE: 5 }) }).statut, "absent");
+  // A–C présent mais non identifié à zone égale (γ_AC null, p_AC > 0) : F–G reste ajustable, A–C compte pour 0.
+  const m = MOD({ bAC: null, vAC: null }), f = estAjustementDpe("F", { ...G, modele: m });
+  assert.equal(f.statut, "ok"); near(f.ratio, Math.exp((1 - m.pFG) * m.bFG));
+  assert.equal(estAjustementDpe("B", { ...G, modele: m }).statut, "absent");
+});
+test("estMoteur : vente atypique (625 €/m²) signalée, écartée du calcul, recochable ; poids plafonné", () => {
+  const v = (id, m2, dist = 100) => ({ id, dist, surface: 60, date: "2026-06-01", pieces: 3, m2, m2Now: m2 });
+  const ventes = [v("x", 625, 0), ...[3000, 3100, 3200, 3300, 3400, 3500, 3600, 3700, 3800].map((m, i) => v("v" + i, m, 280))]; // « x » au pied du bien : un tiers du poids total
+  const m = estMoteur(ventes, cible, { aujourdHui: NOW });
+  assert.equal(m.comps[0].id, "x"); // la plus proche : le plus gros poids
+  assert.equal(m.comps.find(s => s.id === "x").atypique, true); assert.equal(m.comps.filter(s => s.atypique).length, 1);
+  assert.equal(m.calc.atypiques, 1); assert.equal(m.calc.n, 9); assert.ok(m.calc.m2Bas > 3000);
+  assert.ok(m.calc.avertissements.some(a => /atypique/.test(a) && /écartée/.test(a)));
+  // Recochée à la main (incl) : reprise, mais son poids est plafonné à 20 %.
+  const r = estMoteur(ventes, cible, { aujourdHui: NOW, incl: ["x"] });
+  assert.equal(r.calc.n, 10); assert.equal(r.calc.atypiques, 0); assert.equal(r.calc.plafonnes, 1);
+  assert.ok(r.calc.avertissements.some(a => /plafonné/.test(a)));
+  assert.ok(r.calc.m2Med > 3000); // une seule vente ne détermine plus la médiane
+  // Décochée (excl) : ni retenue ni comptée comme atypique écartée.
+  assert.equal(estMoteur(ventes, cible, { aujourdHui: NOW, excl: ["x"], incl: ["x"] }).calc.n, 9);
+  assert.equal(estMoteur(ventes, cible, { aujourdHui: NOW, excl: new Set(["x"]) }).calc.atypiques, 0);
+  // Bornes calculées sur toutes les ventes pondérées : décocher une vente ne déplace pas les barrières.
+  assert.deepEqual(estMoteur(ventes, cible, { aujourdHui: NOW, excl: ["v8"] }).bornes, m.bornes);
 });

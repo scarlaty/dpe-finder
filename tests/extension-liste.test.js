@@ -145,12 +145,14 @@ test("SeLoger : état __UFRN_FETCHER__ (double JSON.parse), id et legacyId, loca
 });
 
 // ---------------------------------------------------------------------------
-// Agrégats d'une commune (format v2), valeurs fictives : médiane 4 400 €/m², moitié centrale 3 740 – 5 060 €/m².
+// Agrégats d'une commune (format v4), valeurs fictives : médiane 4 400 €/m², moitié centrale 3 740 – 5 060 €/m².
 function commune() {
   const g = (n, med) => ({ n, medNow: med, p25: Math.round(med * 0.85), p75: Math.round(med * 1.15) });
-  return mkExtrait({ v: 2, insee: "37261", nom: "Tours", periode: { debut: "2021-01-01", fin: "2025-12-31" },
+  return mkExtrait({ v: 4, insee: "37261", nom: "Tours", periode: { debut: "2021-01-01", fin: "2025-12-31" },
     types: { A: { tout: { n: 6000, med: 4400, p25: 3900, p75: 5100 }, recent: { n: 2300, med: 4300, p25: 3800, p75: 4900 } } },
-    valeurVerte: { A: { groupes: { AC: g(300, 4700), DE: g(500, 4400), FG: g(300, 3870), tous: g(900, 4400) } } } });
+    valeurVerte: { A: { groupes: { AC: g(300, 4700), DE: g(500, 4400), FG: g(300, 3870), tous: g(900, 4400) },
+      modele: { n: 1100, nAC: 300, nDE: 500, nFG: 300, bAC: 0.06, bFG: Math.log(3870 / 4400), vAC: 0.0004, vFG: 0.0004, cAF: 0.0001,
+        pAC: 300 / 1100, pFG: 300 / 1100, zone: "iris" } } } });
 }
 
 test("badge marché : même verdict que le panneau (mkVerdict), écart à la médiane, explication accessible", () => {

@@ -267,13 +267,17 @@ test("export / import : aller-retour, fusion des prix, fichier invalide refusé,
 });
 
 // ---------------------------------------------------------------------------
-// Agrégats d'une commune au format v2 (scripts/communes/FORMAT.md), valeurs fictives.
-function commune({ vv = true, tousN = 900, ecartFG = -0.12 } = {}) {
+// Agrégats d'une commune au format v4 (scripts/communes/FORMAT.md), valeurs fictives ; modele = false : format v2 (sans modèle de
+// valeur verte à typologie comparable, donc sans ajustement selon l'étiquette).
+function commune({ vv = true, tousN = 900, ecartFG = -0.12, modele = true } = {}) {
   const g = (n, med) => ({ n, medNow: med, p25: Math.round(med * 0.85), p75: Math.round(med * 1.15) });
-  return { v: 2, insee: "69383", nom: "Lyon 3e Arrondissement", genere: "2026-11-30", periode: { debut: "2021-01-01", fin: "2025-12-31" },
+  const md = { n: 1100, nAC: 300, nDE: 500, nFG: 300, bAC: 0.06, bFG: Math.log(1 + ecartFG), vAC: 0.0004, vFG: 0.0004, cAF: 0.0001,
+    pAC: 300 / 1100, pFG: 300 / 1100, bS: -0.1, nZones: 30, nAdresses: 800, nExclus: 5, zone: "iris" };
+  return { v: modele ? 4 : 2, insee: "69383", nom: "Lyon 3e Arrondissement", genere: "2026-11-30", periode: { debut: "2021-01-01", fin: "2025-12-31" },
     types: { A: { tout: { n: 6000, med: 4400, p25: 3900, p75: 5100, medNow: 4380 }, recent: { n: 2300, med: 4300, p25: 3800, p75: 4900, medNow: 4290 },
       trimestres: [], pieces: {}, rues: [] } },
-    ...(vv ? { valeurVerte: { A: { groupes: { AC: g(300, 4700), DE: g(500, 4400), FG: g(300, Math.round(4400 * (1 + ecartFG))), tous: g(tousN, 4400) } } } } : {}) };
+    ...(vv ? { valeurVerte: { A: { groupes: { AC: g(300, 4700), DE: g(500, 4400), FG: g(300, Math.round(4400 * (1 + ecartFG))), tous: g(tousN, 4400) },
+      ...(modele ? { modele: md } : {}) } } } : {}) };
 }
 
 test("verdict commune : référence « tous », ajustement DPE du site, positions sous / dans / au-dessus", () => {
@@ -287,10 +291,22 @@ test("verdict commune : référence « tous », ajustement DPE du site, position
   // F–G : décote significative → ajustement appliqué (médiane plus basse)
   r = mkVerdict({ ...base, dpe: "G", prix: 200000 }, c);
   assert.equal(r.adj.statut, "ok"); assert.ok(r.ajuste.m2Med < 4400 && r.ajuste.m2Med > 3800, String(r.ajuste.m2Med));
+  assert.match(r.adj.message, /surface et quartier IRIS comparables/);
+  assert.ok(r.mentions.some(m => /Corrélation observée, pas un effet causal/.test(m))); // réserve affichée avec l'ajustement
+  assert.equal(c.valeurVerte.A.modele.zone, "iris"); assert.equal(c.valeurVerte.A.modele.nExclus, undefined); // extrait réduit
+  // Seuil d'adresses distinctes transmis à l'extension : même refus que le site (F–G dans 5 immeubles).
+  const brut = commune(); brut.valeurVerte.A.modele = { ...brut.valeurVerte.A.modele, nAdrFG: 5, nAdrDE: 400, nAdrAC: 200 };
+  const concentre = mkVerdict({ ...base, dpe: "G", prix: 200000 }, mkExtrait(brut));
+  assert.equal(mkExtrait(brut).valeurVerte.A.modele.nAdrFG, 5);
+  assert.equal(concentre.adj.statut, "absent"); assert.match(concentre.adj.message, /trop peu d'immeubles/); assert.equal(concentre.ajuste, null);
+  // Fichier v2 / v3 (sans modèle) : pas d'ajustement depuis la commune, message de régénération.
+  const ancien = mkVerdict({ ...base, dpe: "G", prix: 200000 }, mkExtrait(commune({ modele: false })));
+  assert.equal(ancien.adj.statut, "absent"); assert.match(ancien.adj.message, /régénérer/); assert.equal(ancien.ajuste, null);
   // Pas de DPE : pas d'ajustement
   r = mkVerdict({ ...base, dpe: undefined, prix: 200000 }, c);
   assert.equal(r.adj, null); assert.equal(r.ajuste, null);
   assert.ok(r.mentions.some(m => /pas une expertise/.test(m)));
+  assert.ok(!r.mentions.some(m => /effet causal/.test(m)));
 });
 
 test("verdict commune : repli sur les ventes récentes, cas impossibles et prix aberrant", () => {
@@ -307,7 +323,7 @@ test("verdict commune : repli sur les ventes récentes, cas impossibles et prix 
 });
 
 test("agrégats au format v3 (quartiers IRIS, lot 9 bis) : même verdict commune qu'en v2, quartiers réduits conservés", () => {
-  const v2 = commune();
+  const v2 = commune({ modele: false });
   const v3 = { ...v2, v: 3, iris: [{ c: "693830101", nom: "Part-Dieu 1", t: "H", A: { n: 120, med: 9999, p25: 9000, p75: 11000, medNow: 9999, nNow: 120, recent: { n: 40, med: 9999 } } },
     { c: "<img>", nom: "hostile" }, null], irisCouverture: { iris: 25, publies: 1, ventes: 6000, hors: 3 } };
   const e2 = mkExtrait(v2), e3 = mkExtrait(v3);

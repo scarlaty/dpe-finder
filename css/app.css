@@ -67,6 +67,7 @@ tr.sel td { background:#e3edff; }
 .tag { display:inline-block; font-size:11px; font-weight:700; padding:1px 6px; border-radius:10px; vertical-align:middle; }
 .tag.date { background:#eef0f3; color:#444; }
 .tag.estim { background:#dbe8ff; color:#1349a8; }
+.tag.estatyp { background:#fde2cf; color:#7a3300; font-weight:600; }
 .sale { border:2px solid #2da44e; background:#f1faf3; border-radius:8px; padding:10px 12px; margin-bottom:10px; }
 .sale b { font-size:15px; }
 .sale.weak { border:1px dashed #9aa4b2; background:#fafbfc; }

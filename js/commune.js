@@ -282,6 +282,31 @@ function comRuesTable(rues, key = "n", dir = "desc") {
   const body = sorted.map(r => `<tr><td data-label="Rue">${comEsc(r.voie)}</td><td data-label="Ventes">${comEsc(comNf(r.n))}</td><td data-label="Prix médian">${comEsc(comEurM2(r.med))}</td></tr>`).join("");
   return `<table class="comtbl" id="comRuesTbl"><caption class="sr">Classement des rues, triable par prix médian ou par nombre de ventes</caption><thead><tr><th scope="col">Rue</th>${th("n", "Ventes")}${th("med", "Prix médian au m²")}</tr></thead><tbody>${body}</tbody></table>`;
 }
+const comVvDeps = typeof module !== "undefined" && typeof require === "function" ? require("./valeurverte.js") : null;
+const comEcartEnsemble = (m, g) => (comVvDeps ? comVvDeps.vvEcartEnsemble : vvEcartEnsemble)(
+  { bAC: Number.isFinite(Number(m.bAC)) && m.bAC != null ? Number(m.bAC) : null, bFG: Number.isFinite(Number(m.bFG)) && m.bFG != null ? Number(m.bFG) : null,
+    pAC: Number(m.pAC) || 0, pFG: Number(m.pFG) || 0 }, g) ?? 0;
+
+// ---------- Pure : écart selon l'étiquette à typologie comparable (format v4, valeurVerte.<type>.modele) ----------
+// Les médianes brutes par groupe mêlent l'effet de l'étiquette à celui de la surface et du quartier (recommandation I5) : le modèle
+// publié (vvModele, js/valeurverte.js) compare à surface et quartier IRIS égaux. Écart affiché à partir de COM_MIN_ECART ventes dans le
+// groupe et dans D–E ; « non significatif » sous 1,96 erreur type. "" sans modèle (fichier antérieur au format v4).
+function comVvModeleHtml(m) {
+  if (!m || !(m.n > 0)) return "";
+  const z = m.zone === "iris" ? "à surface et quartier IRIS comparables" : "à surface comparable";
+  const part = (g, nom) => {
+    const b = Number(m["b" + g]), v = Number(m["v" + g]), n = Number(m["n" + g]) || 0;
+    if (!(n >= COM_MIN_ECART) || !(Number(m.nDE) >= COM_MIN_ECART) || !Number.isFinite(b) || !(v > 0))
+      return `${nom} : non calculé (moins de ${COM_MIN_ECART} ventes)`;
+    const pct = (Math.exp(b) - 1) * 100, sig = Math.abs(b) / Math.sqrt(v) >= 1.96;
+    // Écart appliqué aux estimations : vs la composition moyenne des ventes (vvEcartEnsemble de js/valeurverte.js, même règle que
+    // estContraste de js/estimer.js ; un groupe non identifié compte pour 0).
+    const ens = comEcartEnsemble(m, g);
+    return `${nom} : <b>${comEsc(comPctSigne(pct))}</b> vs D–E${sig ? "" : " (non significatif)"}, soit ${comEsc(comPctSigne(ens))} vs l'ensemble`;
+  };
+  return `<p>Écart ${z} (modèle sur ${comEsc(comNf(m.n))} ventes${m.nExclus ? `, ${comEsc(comNf(m.nExclus))} atypiques exclues` : ""}) : ${part("AC", "A–C")} ; ${part("FG", "F–G")}. Les estimations sont ajustées de l'écart <b>vs l'ensemble</b> des ventes (l'estimation de base mélange les étiquettes), et non de celui des médianes brutes. Corrélation observée, pas un effet causal.</p>`;
+}
+
 // ---------- Pures : prix par quartier (IRIS, format v3) ----------
 
 const COM_IRIS_TYPES = { H: "habitat", A: "activité", D: "divers" };
@@ -359,7 +384,7 @@ if (typeof module !== "undefined") {
     comDepartement, comValidInsee, comDataPath, comIsArrondissement, comParseQuery, comBuildQuery, comHash, comQuantile, comClassBreaks,
     comClassOf, comLegend, comColorFor, comNiceScale, comLinePath, comEvolutionModel, comBarsModel, comSortRues, comFeatureKey,
     comJoinSections, comEcart, comValeurVerteRows, comAnneesPeriode, comPeriodeDates, comEvolutionSvg, comBarsSvg, comEvolutionTable, comRuesTable, comLiensHash,
-    COM_IRIS_TYPES, comIrisEtat, comIrisFiab, comIrisLignes, comSortIris, comIrisTable, comIrisCouverture,
+    comVvModeleHtml, COM_IRIS_TYPES, comIrisEtat, comIrisFiab, comIrisLignes, comSortIris, comIrisTable, comIrisCouverture,
   };
 }
 
@@ -505,6 +530,7 @@ if (typeof document !== "undefined") {
       <td data-label="Écart vs D–E">${r.k === "DE" ? `<span class="hint">référence</span>` : r.ecart != null ? `<b>${comEsc(comPctSigne(r.ecart))}</b>` : `<span class="hint">non calculé (moins de ${COM_MIN_ECART} ventes dans un des groupes)</span>`}</td></tr>`).join("");
     h += `<p>${v.taux != null ? `Sur ${comEsc(comNf(v.nVentes))} ventes ${type === "M" ? "de maisons" : "d'appartements"} de la commune, <b>${comEsc(comNf(v.nRattachees))}</b> (${comEsc(comPct(v.taux))}) ont pu être rapprochées d'un DPE` : `Rapprochement vente / DPE`}${v.nAmbigues ? ` ; ${comEsc(comNf(v.nAmbigues))} rapprochements ambigus écartés` : ""}.</p>`;
     h += `<table class="comtbl"><caption class="sr">Prix médian actualisé au m² selon le groupe d'étiquettes DPE</caption><thead><tr><th scope="col">Étiquettes</th><th scope="col">Ventes</th><th scope="col">Prix médian actualisé</th><th scope="col">Fourchette 25–75 %</th><th scope="col">Écart vs D–E</th></tr></thead><tbody>${rows}</tbody></table>`;
+    h += comVvModeleHtml(vv.modele);
     if (vv.actualise === false) h += `<p class="hint">Indice INSEE indisponible : prix à la date de vente, non actualisés.</p>`;
     if (v.nApprox) h += `<p class="hint">${comEsc(comNf(v.nApprox))} DPE de moins de 40 m² recalculés en 2026 : exclus des médianes (étiquette approximative).</p>`;
     h += `<div id="comVvChart"></div>`;
@@ -518,7 +544,7 @@ if (typeof document !== "undefined") {
     return `<details class="comdet" id="comMethode"><summary>Méthode et sources</summary><ul class="hint">
       <li>Ventes : Demandes de valeurs foncières (DVF, DGFiP, via Etalab)${per ? `, période ${comEsc(per)}` : ""}. Ventes retenues : mutations de type « Vente » portant un seul logement (appartement ou maison), surface Carrez si plausible sinon surface bâtie, prix entre 300 et 30 000 €/m². Ventes en l'état futur d'achèvement, adjudications et ventes de plusieurs logements exclues.</li>
       <li>Médianes et fourchette 25–75 % calculées sur les prix au m² à la date de vente ; aucune statistique n'est publiée sous ${COM_MIN_N} ventes. « Récent » : les 24 derniers mois de la période.</li>
-      <li>Prix actualisé : prix ramenés au dernier trimestre de l'indice INSEE-Notaires des prix des logements anciens de la zone la plus locale disponible (${comEsc(comZone(data, type) || "zone non précisée")}).</li>
+      <li>Prix actualisé : prix ramenés au dernier trimestre de l'indice INSEE-Notaires des prix des logements anciens de la zone la plus locale disponible (${comEsc(comZone(data, type) || "zone non précisée")}).${typeof idxNote === "function" && data.insee ? (n => n ? " " + comEsc(n) : "")(idxNote(data.insee, type, comZone(data, type))) : ""}</li>
       <li>Valeur verte : rapprochement des ventes et des DPE (ADEME, base « DPE Logements existants », depuis juillet 2021) par adresse et date ; groupes d'étiquettes A–C, D–E, F–G ; écart affiché seulement avec ${COM_MIN_ECART} ventes ou plus dans chaque groupe comparé.</li>
       <li>Carte : contours des sections cadastrales (cadastre Etalab) ; une section de moins de ${COM_MIN_N} ventes est en gris (données insuffisantes).</li>
       <li>Quartiers : IRIS de l'INSEE (contours IGN « Contours… IRIS », Licence Ouverte 2.0) ; chaque vente est rattachée au quartier qui contient sa parcelle (position geo-dvf). Contours généralisés : une vente proche d'une limite peut être rattachée au quartier voisin. Un quartier n'est publié qu'à partir de ${COM_MIN_N} ventes ; seules les communes découpées en IRIS (en général 5 000 habitants et plus) en ont.</li>
