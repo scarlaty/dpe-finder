@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossaire — DPE Finder</title>
+<meta name="description" content="Glossaire des indicateurs de DPE Finder : médiane, fourchette 25–75 %, médiane actualisée, nombre effectif, valeur verte, R² ajusté, IRIS, DVF.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  :root { color-scheme: light dark; --fond: #fff; --texte: #1f2933; --doux: #52606d; --acc: #0b69a3; --bord: #d9e2ec; }
+  @media (prefers-color-scheme: dark) { :root { --fond: #1f2933; --texte: #e4e7eb; --doux: #9aa5b1; --acc: #7cc4fa; --bord: #3e4c59; } }
+  body { margin: 0; background: var(--fond); color: var(--texte); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  a { color: var(--acc); } .doux { color: var(--doux); }
+  dt { font-weight: 700; margin-top: 18px; scroll-margin-top: 12px; } dd { margin: 4px 0 0; }
+  dt:target { outline: 2px solid var(--acc); outline-offset: 4px; }
+</style>
+</head>
+<body>
+<main>
+<p><a href="./">← DPE Finder</a> · <a href="mentions.html">Mentions légales et confidentialité</a></p>
+<h1>Glossaire</h1>
+<p class="doux">Les termes des onglets Marché, Estimer, Investir, Commune et du comparateur de communes. Chiffres indicatifs : ce
+n'est ni une expertise ni un conseil en investissement.</p>
+<dl>
+  <dt id="mediane">Médiane</dt>
+  <dd>Prix au m² qui partage les ventes en deux moitiés : la moitié s'est vendue moins cher, l'autre plus cher. Contrairement à la
+    moyenne, quelques ventes atypiques (très chères ou très bon marché) la déplacent peu. Aucune médiane n'est publiée sous 5 ventes.</dd>
+
+  <dt id="fourchette">Fourchette 25–75 %</dt>
+  <dd>Moitié centrale des ventes (écart interquartile) : un quart des ventes s'est fait sous la borne basse, un quart au-dessus de la
+    borne haute. Elle mesure la <b>dispersion des prix</b> du secteur, pas la marge d'erreur d'une estimation : un bien précis peut se
+    situer en dehors. Plusieurs fourchettes peuvent coexister sur une fiche (rayon, commune, groupe d'étiquettes) car elles ne portent
+    pas sur les mêmes ventes.</dd>
+
+  <dt id="actualisee">Médiane actualisée (prix actualisé)</dt>
+  <dd>Chaque vente est ramenée au dernier trimestre connu avec l'indice des prix des logements anciens INSEE-Notaires de la zone la plus
+    proche disponible (agglomération, département ou région), puis on prend la médiane. Elle corrige l'évolution du marché depuis la
+    vente ; ce n'est pas une prévision.</dd>
+
+  <dt id="effectif">Nombre effectif</dt>
+  <dd>Dans une estimation pondérée (ventes proches et récentes comptant davantage), nombre de ventes sur lequel l'estimation repose
+    réellement : (somme des poids)² ÷ somme des poids². Il est inférieur au nombre de ventes quand quelques ventes pèsent beaucoup ; plus
+    il est faible, plus l'estimation est fragile.</dd>
+
+  <dt id="valeurVerte">Valeur verte</dt>
+  <dd>Écart de prix au m² observé entre logements de différentes étiquettes DPE (groupes A–C, D–E et F–G, D–E servant de référence),
+    à partir des ventes rapprochées d'un DPE. C'est une <b>corrélation</b>, pas un effet causal : les logements mal classés diffèrent
+    aussi par leur âge, leur emplacement, leur étage ou leur état.</dd>
+
+  <dt id="r2">R² ajusté</dt>
+  <dd>Indicateur de qualité du modèle de la carte des loyers (ANIL, ministère) : part des écarts de loyers d'annonces que le modèle
+    explique, entre 0 et 1. Plus il est faible, plus le loyer prédit pour la commune est incertain.</dd>
+
+  <dt id="iris">IRIS (quartier)</dt>
+  <dd>Quartier statistique de l'INSEE (« îlots regroupés pour l'information statistique »), d'environ 2 000 habitants. Seules les
+    communes découpées (en général 5 000 habitants et plus) en comptent plusieurs ; les autres forment un seul IRIS. Les prix par
+    quartier ne sont publiés qu'à partir de 5 ventes.</dd>
+
+  <dt id="dvf">DVF</dt>
+  <dd>Demandes de valeurs foncières : ventes immobilières publiées par la DGFiP (prix, date, surface, nature du bien), sans le nom des
+    parties, avec environ six mois de décalage et sur cinq ans glissants ; rien en Alsace-Moselle ni à Mayotte. La réidentification des
+    vendeurs et acquéreurs est interdite.</dd>
+</dl>
+</main>
+</body>
+</html>

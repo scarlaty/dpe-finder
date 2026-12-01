@@ -43,6 +43,7 @@ function selectTab(tab) {
     b.tabIndex = on ? 0 : -1;
   }
   for (const p of $$("#detail .dpanel")) p.hidden = p.id !== "dp-" + t;
+  dtabsVoir($(`#dt-${t}`));
   if (t === "photos") showPhotos(f);
   ensureTab(t);
   if (t === "historique") ensureParcelle(f);
@@ -66,6 +67,32 @@ $("#dTabs").addEventListener("keydown", e => {
   e.preventDefault();
   for (const b of $$("#dTabs button")) b.tabIndex = b.dataset.tab === list[i].id ? 0 : -1;
   $(`#dt-${list[i].id}`).focus();
+});
+// Onglets plus larges que l'écran (mobile) : défilement horizontal signalé par un dégradé et des flèches de part et d'autre
+// (#dTabsWrap.peut-g / .peut-d, css/a11y.css). Les flèches ne sont qu'une aide à la souris / au toucher (hors ordre de tabulation) :
+// au clavier, les flèches gauche/droite parcourent les onglets et l'onglet focalisé est ramené dans la zone visible.
+function dtabsMaj() {
+  const t = $("#dTabs"), w = $("#dTabsWrap"); if (!t || !w) return;
+  const max = t.scrollWidth - t.clientWidth, g = t.scrollLeft > 2, d = t.scrollLeft < max - 2;
+  w.classList.toggle("peut-g", g); w.classList.toggle("peut-d", d);
+  const fg = w.querySelector(".dtabs-fl.g"), fd = w.querySelector(".dtabs-fl.d");
+  if (fg) fg.hidden = !g;
+  if (fd) fd.hidden = !d;
+}
+function dtabsVoir(b) {
+  const t = $("#dTabs"); if (!t || !b || t.scrollWidth <= t.clientWidth) return;
+  const marge = 32, l = b.offsetLeft, r = l + b.offsetWidth;
+  if (l - marge < t.scrollLeft) t.scrollLeft = Math.max(0, l - marge);
+  else if (r + marge > t.scrollLeft + t.clientWidth) t.scrollLeft = r + marge - t.clientWidth;
+  dtabsMaj();
+}
+$("#dTabs").addEventListener("scroll", dtabsMaj, { passive:true });
+$("#dTabs").addEventListener("focusin", e => { if (e.target.matches("button[data-tab]")) dtabsVoir(e.target); });
+window.addEventListener("resize", dtabsMaj);
+$("#dTabsWrap")?.addEventListener("click", e => {
+  const b = e.target.closest(".dtabs-fl"); if (!b) return;
+  const t = $("#dTabs");
+  t.scrollBy({ left:(b.classList.contains("g") ? -1 : 1) * Math.max(120, t.clientWidth * 0.7), behavior:"smooth" });
 });
 // Le focus quitte la liste d'onglets : le tabindex 0 revient à l'onglet actif.
 $("#dTabs").addEventListener("focusout", e => {
@@ -200,6 +227,7 @@ function showDetail(r, tab = "bien") {
 
   // Bandeau résumé
   $("#dTitle").textContent = r.adresse_ban || "(adresse inconnue)";
+  if (typeof setPageTitle === "function") setPageTitle(r.adresse_ban || r.numero_dpe, "Fiche DPE");
   $("#dInfo").innerHTML = [compl && esc(compl), `${r.surface_habitable_logement ?? "?"} m²`,
     `${lbl(r.etiquette_dpe)} ${r.conso_5_usages_par_m2_ep ?? "?"} kWh/m²/an`,
     `${lbl(r.etiquette_ges)} ${r.emission_ges_5_usages_par_m2 ?? "?"} kg CO₂/m²/an`,
@@ -211,7 +239,9 @@ function showDetail(r, tab = "bien") {
   $("#dSticky").classList.remove("compact");
 
   // Onglet Bien : infos détaillées, avis, liens externes
-  $("#dDetail").innerHTML = `<dl class="kv">${kv("Adresse", esc(r.adresse_ban))}${kv("Complément", esc(compl))}
+  const COMPL_LIB = { logement:"Complément (logement)", residence:"Résidence", batiment:"Bâtiment", etage:"Étage" };
+  const complKv = complementParts(r).map(x => kv(COMPL_LIB[x.k] || "Complément", esc(x.k === "etage" ? x.v.replace(/^étage /, "") : x.v))).join("");
+  $("#dDetail").innerHTML = `<dl class="kv">${kv("Adresse", esc(r.adresse_ban))}${complKv}
     ${kv("Type", esc(r.type_batiment))}${kv("Surface habitable", r.surface_habitable_logement != null ? `${esc(r.surface_habitable_logement)} m²` : "")}
     ${kv("Énergie primaire", `${lbl(r.etiquette_dpe)} ${r.conso_5_usages_par_m2_ep ?? "?"} kWh/m²/an`)}
     ${kv("Émissions de GES", `${lbl(r.etiquette_ges)} ${r.emission_ges_5_usages_par_m2 ?? "?"} kg CO₂/m²/an`)}
@@ -255,8 +285,11 @@ function showDetail(r, tab = "bien") {
   if (ll) map.setView(ll, 18);
   selectTab(tab);
   ensureTab("historique"); // chargé d'emblée : l'alerte « DPE refait » doit se voir sans ouvrir l'onglet
-  $("#detail").scrollIntoView({ behavior:"smooth", block:"nearest" });
+  // Une colonne (mobile, tablette) : la fiche est amenée en haut de l'écran (formulaire replié, css/a11y.css) ; deux colonnes : au plus près.
+  const uneColonne = window.matchMedia?.("(max-width:900px)").matches;
+  $("#detail").scrollIntoView({ behavior:uneColonne ? "auto" : "smooth", block:uneColonne ? "start" : "nearest" });
   $("#dTitle").focus({ preventScroll:true });
+  dtabsMaj();
 }
 
 async function loadPhotos(ll, token) {
@@ -287,7 +320,7 @@ async function loadPhotos(ll, token) {
     const pano = fov >= 180;
     const diff = az == null ? null : Math.abs(((bearing - az) % 360 + 540) % 360 - 180);
     return { id:f.id, pos, dist, az, bearing, pano, date:p.datetime, thumb:f.assets?.thumb?.href, sd:f.assets?.sd?.href,
-      face: pano || (diff != null && diff <= 50) };
+      face: pano || (diff != null && diff <= 50), attr: pxAttribution(f) };
   }).filter(p => p.thumb && p.dist <= RADIUS)
     .sort((a, b) => (b.face - a.face) || (a.dist - b.dist))
     .slice(0, 24);
@@ -303,8 +336,10 @@ async function loadPhotos(ll, token) {
     const caption = `${Math.round(p.dist)} m · ${when} · ${p.pano ? "360°" : p.face ? "vers le bien" : "autre direction"}`;
     const el = document.createElement("div");
     el.className = "ph" + (p.face ? " face" : "");
-    el.tabIndex = 0; el.setAttribute("role", "button"); el.setAttribute("aria-label", `Agrandir la photo : ${caption}`);
-    el.innerHTML = `<img loading="lazy" src="${esc(p.thumb)}" alt=""><span>${esc(caption)}</span>`;
+    const credit = pxCredit(p.attr); // auteur et licence propres à chaque photo (js/attribution.js)
+    el.tabIndex = 0; el.setAttribute("role", "button"); el.setAttribute("aria-label", `Agrandir la photo : ${caption} (${credit})`);
+    el.title = credit;
+    el.innerHTML = `<img loading="lazy" src="${esc(p.thumb)}" alt=""><span>${esc(caption)}<br><small>${esc(credit)}</small></span>`;
     el.addEventListener("click", () => openPhoto(p, caption));
     el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPhoto(p, caption); } });
     box.appendChild(el);
@@ -366,7 +401,8 @@ function openPhoto(p, caption) {
   } else {
     $("#lbImg").src = p.sd || p.thumb;
   }
-  $("#lbCap").innerHTML = `${esc(caption)} — <a target="_blank" rel="noopener" href="${PANORAMAX}/#focus=pic&pic=${encodeURIComponent(p.id)}&map=19/${p.pos[0]}/${p.pos[1]}">ouvrir dans Panoramax (navigation, HD)</a>`;
+  const a = p.attr || {}, lic = a.licence ? (a.url ? `<a target="_blank" rel="noopener license" href="${esc(a.url)}">${esc(a.licence)}</a>` : esc(a.licence)) : "licence non précisée";
+  $("#lbCap").innerHTML = `${esc(caption)} — photo © ${esc(a.auteur || "auteur non précisé")}, ${lic}, via Panoramax — <a target="_blank" rel="noopener" href="${PANORAMAX}/#focus=pic&pic=${encodeURIComponent(p.id)}&map=19/${p.pos[0]}/${p.pos[1]}">ouvrir dans Panoramax (navigation, HD)</a>`;
   $("#lbClose").focus();
 }
 const lbOpen = () => !$("#lightbox").hidden;

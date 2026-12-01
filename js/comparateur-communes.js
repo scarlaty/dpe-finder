@@ -355,11 +355,15 @@ const CCM_COLS = [
 ];
 const ccmEvoCell = e => !e ? `<span class="hint" title="Moins de ${CCM_MIN_N} ventes dans une des périodes comparées">–</span>`
   : `<span class="${e.fiable ? "" : "ccmpeu"}" title="${ccmEsc(`${ccmNf(e.med0)} → ${ccmNf(e.med1)} €/m² (${ccmNf(e.n0)} puis ${ccmNf(e.n1)} ventes)${e.fiable ? "" : " ; peu de ventes : indicatif"}`)}">${ccmEsc(ccmPct(e.pct))}${e.fiable ? "" : "<sup aria-hidden=\"true\">*</sup><span class=\"sr\"> (peu de ventes, indicatif)</span>"}</span>`;
+// « INSEE 59350 » : un code commune INSEE ressemble à un code postal (Lille : INSEE 59350, codes postaux 59000 à 59800).
+const ccmInseeLib = insee => `<abbr title="Code officiel géographique de la commune (INSEE), différent du code postal">INSEE</abbr> ${ccmEsc(insee)}`;
 function ccmTableHtml(rows, tri, sens) {
   const aria = k => tri === k ? (sens === "asc" ? "ascending" : "descending") : "none";
-  const th = c => `<th scope="col" aria-sort="${aria(c.k)}"><button type="button" class="ccmsort" data-sort="${c.k}">${c.lab}<span aria-hidden="true">${tri === c.k ? (sens === "asc" ? " ▲" : " ▼") : ""}</span></button></th>`;
+  const gl = { p25: "fourchette", medNow: "actualisee", med: "mediane" }; // info-bulles « ? » (js/glossaire.js), hors du bouton de tri
+  const th = c => `<th scope="col" aria-sort="${aria(c.k)}"><button type="button" class="ccmsort" data-sort="${c.k}">${c.lab}<span aria-hidden="true">${tri === c.k ? (sens === "asc" ? " ▲" : " ▼") : ""}</span></button>${gl[c.k] && typeof glossBtn === "function" ? glossBtn(gl[c.k]) : ""}</th>`;
   const body = rows.map(r => {
-    const lien = `<a href="#/commune?insee=${encodeURIComponent(r.insee)}&amp;type=${r.type === "M" ? "M" : "A"}" title="Ouvrir le marché de la commune">${ccmEsc(r.nom)}</a>${r.nom !== r.insee ? ` <span class="hint">${ccmEsc(r.insee)}</span>` : ""}`;
+    // Code INSEE (pas un code postal : « Lille 59350 » prêtait à confusion), libellé explicite.
+    const lien = `<a href="#/commune?insee=${encodeURIComponent(r.insee)}&amp;type=${r.type === "M" ? "M" : "A"}" title="Ouvrir le marché de la commune">${ccmEsc(r.nom)}</a>${r.nom !== r.insee ? ` <span class="hint">${ccmInseeLib(r.insee)}</span>` : ""}`;
     if (!r.type) {
       const msg = { absent: "Pas de données (moins de 5 ventes, Alsace-Moselle ou Mayotte)", erreur: "Erreur de chargement" + (r.erreur ? ` (${ccmEsc(r.erreur)})` : ""), attente: "Chargement…" }[r.statut] || "–";
       return `<tr class="ccmfaible ccm-${ccmEsc(r.statut)}"><th scope="row" data-label="Commune">${lien}</th><td data-label="État" colspan="${CCM_COLS.length - 1}">${msg}</td></tr>`;
@@ -397,7 +401,7 @@ if (typeof module !== "undefined") {
     CCM_MIN_N, CCM_N_MOYEN, CCM_N_BON, CCM_MAX_COMMUNES, CCM_CONCURRENCE, CCM_TRIS, ccmPct, ccmValidInsee, ccmValidEpci, ccmDataPath,
     ccmParseQuery, ccmBuildQuery, ccmHash, ccmArrondissements, ccmEclaterPlm, ccmMembresEpci, ccmCommunes, ccmQIndex, ccmFenetre, ccmEvolution,
     ccmFiabilite, ccmMediane, ccmLignes, ccmFiltrer, ccmEcarts, ccmTrier, ccmTrierListe, ccmInfra, ccmCsvColonnes, ccmCsv, ccmFile, ccmTableHtml,
-    ccmPetitTableHtml,
+    ccmPetitTableHtml, ccmInseeLib,
   };
 }
 

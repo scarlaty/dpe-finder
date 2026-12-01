@@ -1,0 +1,57 @@
+// Glossaire : définitions courtes affichées par un bouton « ? » (info-bulle accessible) aux endroits clés, et page glossaire.html
+// (définitions complètes, une ancre par terme : tests/glossaire.test.js vérifie que chaque clé y a son ancre).
+// Info-bulle : bouton natif (clavier, lecteurs d'écran) avec aria-expanded / aria-controls ; la définition est un élément voisin
+// role="note" affiché au clic (Échap ou clic ailleurs la referme). Rien au survol seul : utilisable au toucher.
+
+const GLOSSAIRE = {
+  mediane: { terme: "Médiane", def: "Prix au m² qui partage les ventes en deux moitiés : la moitié s'est vendue moins cher, l'autre plus cher. Moins sensible aux ventes atypiques qu'une moyenne." },
+  fourchette: { terme: "Fourchette 25–75 %", def: "Moitié centrale des ventes : un quart s'est vendu sous la borne basse, un quart au-dessus de la borne haute. Elle mesure la dispersion des prix, pas la marge d'erreur d'une estimation." },
+  actualisee: { terme: "Médiane actualisée", def: "Médiane des prix ramenés au dernier trimestre connu avec l'indice des prix des logements anciens INSEE-Notaires de la zone. Ce n'est pas une prévision." },
+  effectif: { terme: "Nombre effectif", def: "Nombre de ventes sur lequel une estimation pondérée repose réellement : (somme des poids)² ÷ somme des poids². Il est inférieur au nombre de ventes quand quelques ventes très proches pèsent beaucoup." },
+  valeurVerte: { terme: "Valeur verte", def: "Écart de prix au m² observé entre logements de différentes étiquettes DPE (A–C, D–E, F–G). C'est une corrélation : âge, emplacement ou état des logements jouent aussi." },
+  r2: { terme: "R² ajusté", def: "Part des écarts de loyers d'annonces expliquée par le modèle de la carte des loyers (0 à 1). Plus il est faible, plus la prédiction est incertaine." },
+  iris: { terme: "IRIS (quartier)", def: "Quartier statistique de l'INSEE, d'environ 2 000 habitants. Seules les communes découpées (en général 5 000 habitants et plus) en comptent plusieurs ; les autres forment un seul IRIS." },
+  dvf: { terme: "DVF", def: "Demandes de valeurs foncières : ventes immobilières publiées par la DGFiP (prix, date, surface), sans le nom des parties, avec environ six mois de décalage." },
+};
+
+let glossSeq = 0;
+// Bouton « ? » + définition repliée (HTML). cle : clé de GLOSSAIRE ; inconnue → "".
+function glossBtn(cle) {
+  const g = GLOSSAIRE[cle];
+  if (!g) return "";
+  const id = `gl-${cle}-${++glossSeq}`;
+  const e = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  return `<span class="gl"><button type="button" class="gl-q" aria-expanded="false" aria-controls="${id}" aria-label="Définition : ${e(g.terme)}">?</button>`
+    + `<span class="gl-pop" id="${id}" role="note" hidden><b>${e(g.terme)}</b> : ${e(g.def)} <a href="glossaire.html#${cle}" target="_blank" rel="noopener">Glossaire</a></span></span>`;
+}
+
+function glossFermer(sauf) {
+  if (typeof document === "undefined") return;
+  for (const b of document.querySelectorAll('.gl-q[aria-expanded="true"]')) {
+    if (b === sauf) continue;
+    b.setAttribute("aria-expanded", "false");
+    const p = document.getElementById(b.getAttribute("aria-controls"));
+    if (p) p.hidden = true;
+  }
+}
+if (typeof document !== "undefined" && document.addEventListener) {
+  // Délégation : les boutons sont créés par les vues (innerHTML) à tout moment.
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest(".gl-q");
+    if (!b) { if (!(e.target.closest && e.target.closest(".gl-pop"))) glossFermer(null); return; }
+    e.preventDefault(); e.stopPropagation(); // dans un en-tête triable : ne pas trier
+    const p = document.getElementById(b.getAttribute("aria-controls")), ouvrir = b.getAttribute("aria-expanded") !== "true";
+    glossFermer(b);
+    b.setAttribute("aria-expanded", String(ouvrir));
+    if (p) p.hidden = !ouvrir;
+  }, true);
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    const ouvert = document.querySelector('.gl-q[aria-expanded="true"]');
+    if (!ouvert) return;
+    glossFermer(null);
+    if (ouvert.isConnected) ouvert.focus();
+  });
+}
+
+if (typeof module !== "undefined") module.exports = { GLOSSAIRE, glossBtn };

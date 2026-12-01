@@ -234,6 +234,10 @@ function comValeurVerteRows(vv) {
 // Zone de l'indice INSEE : zoneM pour les maisons si elle existe, sinon zone.
 const comZone = (data, type) => (data && data.indice && ((type === "M" && data.indice.zoneM) || data.indice.zone)) || "";
 const comAnneesPeriode = p => p && p.debut && p.fin ? `${String(p.debut).slice(0, 4)} à ${String(p.fin).slice(0, 4)}` : "";
+// Période exacte du fichier (« du 02/07/2021 au 31/12/2025 ») : mêmes dates que la méthode et le pied de page, lues dans les
+// données plutôt qu'écrites en dur (la période des agrégats diffère de celle de l'API DVF de l'onglet Marché d'une fiche).
+const comPeriodeDates = p => p && /^\d{4}-\d{2}-\d{2}/.test(String(p.debut)) && /^\d{4}-\d{2}-\d{2}/.test(String(p.fin))
+  ? `du ${comFmtDate(String(p.debut).slice(0, 10))} au ${comFmtDate(String(p.fin).slice(0, 10))}` : "";
 
 // ---------- Pures : rendu HTML / SVG ----------
 
@@ -274,7 +278,7 @@ function comEvolutionTable(trimestres) {
 function comRuesTable(rues, key = "n", dir = "desc") {
   const sorted = comSortRues((rues || []).slice(0, 30), key, dir);
   const aria = k => key === k ? (dir === "asc" ? "ascending" : "descending") : "none";
-  const th = (k, lab) => `<th scope="col" aria-sort="${aria(k)}"><button type="button" class="comsort" data-sort="${k}">${lab}${key === k ? (dir === "asc" ? " ▲" : " ▼") : ""}</button></th>`;
+  const th = (k, lab) => `<th scope="col" aria-sort="${aria(k)}"><button type="button" class="comsort" data-sort="${k}">${lab}<span aria-hidden="true">${key === k ? (dir === "asc" ? " ▲" : " ▼") : ""}</span></button></th>`;
   const body = sorted.map(r => `<tr><td data-label="Rue">${comEsc(r.voie)}</td><td data-label="Ventes">${comEsc(comNf(r.n))}</td><td data-label="Prix médian">${comEsc(comEurM2(r.med))}</td></tr>`).join("");
   return `<table class="comtbl" id="comRuesTbl"><caption class="sr">Classement des rues, triable par prix médian ou par nombre de ventes</caption><thead><tr><th scope="col">Rue</th>${th("n", "Ventes")}${th("med", "Prix médian au m²")}</tr></thead><tbody>${body}</tbody></table>`;
 }
@@ -354,7 +358,7 @@ if (typeof module !== "undefined") {
     COM_MIN_N, COM_MIN_ECART, COM_COULEURS, COM_GRIS, COM_GROUPES, comZone, comEsc, comNf, comEur, comEurM2, comPctSigne, comPct, comFmtQ, comFmtDate,
     comDepartement, comValidInsee, comDataPath, comIsArrondissement, comParseQuery, comBuildQuery, comHash, comQuantile, comClassBreaks,
     comClassOf, comLegend, comColorFor, comNiceScale, comLinePath, comEvolutionModel, comBarsModel, comSortRues, comFeatureKey,
-    comJoinSections, comEcart, comValeurVerteRows, comAnneesPeriode, comEvolutionSvg, comBarsSvg, comEvolutionTable, comRuesTable, comLiensHash,
+    comJoinSections, comEcart, comValeurVerteRows, comAnneesPeriode, comPeriodeDates, comEvolutionSvg, comBarsSvg, comEvolutionTable, comRuesTable, comLiensHash,
     COM_IRIS_TYPES, comIrisEtat, comIrisFiab, comIrisLignes, comSortIris, comIrisTable, comIrisCouverture,
   };
 }
@@ -465,12 +469,13 @@ if (typeof document !== "undefined") {
     const now = r.medNow != null ? r : a;
     const q = data.indice && data.indice[type];
     const nonPub = `<div class="s">Moins de ${COM_MIN_N} ventes : non publié.</div>`;
+    const gl = k => typeof glossBtn === "function" ? " " + glossBtn(k) : ""; // info-bulle « ? » (js/glossaire.js)
     return `<div class="kpis comkpis">
-      <div class="kpi est"><div class="k">Prix médian récent (24 mois)</div><div class="v">${comEsc(comEurM2(r.med))}</div>
-        ${r.med != null ? `<div class="s">Fourchette 25–75 % : ${comEsc(comRange(r.p25, r.p75))}<br>${comEsc(comNf(r.n))} ventes</div>` : nonPub}</div>
+      <div class="kpi est"><div class="k">Prix médian récent (24 mois)${gl("mediane")}</div><div class="v">${comEsc(comEurM2(r.med))}</div>
+        ${r.med != null ? `<div class="s">Fourchette 25–75 %${gl("fourchette")} : ${comEsc(comRange(r.p25, r.p75))}<br>${comEsc(comNf(r.n))} ventes</div>` : nonPub}</div>
       <div class="kpi"><div class="k">Prix médian sur la période${per ? ` (${comEsc(per)})` : ""}</div><div class="v">${comEsc(comEurM2(a.med))}</div>
         ${a.med != null ? `<div class="s">Fourchette 25–75 % : ${comEsc(comRange(a.p25, a.p75))}<br>${comEsc(comNf(a.n))} ventes</div>` : nonPub}</div>
-      <div class="kpi"><div class="k">Prix actualisé</div><div class="v">${comEsc(comEurM2(now.medNow))}</div>
+      <div class="kpi"><div class="k">Prix actualisé${gl("actualisee")}</div><div class="v">${comEsc(comEurM2(now.medNow))}</div>
         <div class="s">${now.medNow != null && q ? `Prix ramenés au ${comEsc(comFmtQ(q))} par l'indice INSEE-Notaires (${comEsc(comZone(data, type) || "zone")}), ${now === r ? "ventes des 24 derniers mois" : "toute la période"}.` : "Indice INSEE indisponible ou moins de 5 ventes."}</div></div>
     </div>`;
   }
@@ -490,7 +495,7 @@ if (typeof document !== "undefined") {
   function comValeurVerteHtml(data, type) {
     const vv = data.valeurVerte && data.valeurVerte[type];
     const v = comValeurVerteRows(vv);
-    let h = `<h3 id="comVvTitre">Valeur verte de la commune</h3>`;
+    let h = `<h3 id="comVvTitre">Valeur verte de la commune${typeof glossBtn === "function" ? " " + glossBtn("valeurVerte") : ""}</h3>`;
     if (!v) {
       return h + `<p class="hint">Pas assez de ventes rattachées à un DPE dans cette commune (moins de ${COM_MIN_N}) pour comparer les prix selon l'étiquette énergie.</p>${comVvPrudence()}`;
     }
@@ -524,7 +529,7 @@ if (typeof document !== "undefined") {
   // ---------- Prix par quartier (IRIS) ----------
 
   function comIrisHtml(data, type, tri) {
-    let h = `<h3 id="comIrisTitre">Prix par quartier (IRIS)</h3>`;
+    let h = `<h3 id="comIrisTitre">Prix par quartier (IRIS)${typeof glossBtn === "function" ? " " + glossBtn("iris") : ""}</h3>`;
     const etat = comIrisEtat(data);
     if (etat === "a-regenerer") return h + `<p class="hint" role="note">Prix par quartier pas encore disponibles pour cette commune : les données publiées datent d'avant leur ajout et seront régénérées à la prochaine mise à jour.</p>`;
     if (etat === "non-decoupee") return h + `<p class="hint" role="note">Commune non découpée en quartiers IRIS par l'INSEE (en général moins de 5 000 habitants) : le niveau quartier est la commune elle-même.</p>`;
@@ -532,7 +537,7 @@ if (typeof document !== "undefined") {
     const cv = comIrisCouverture(data);
     if (!rows.length) return h + `<p class="hint">Aucun quartier publié n'a de vente de ${type === "M" ? "maisons" : "appartements"} sur la période.${cv ? " " + comEsc(cv) : ""}</p>`;
     return h + `<div id="comIris">${comIrisTable(rows, tri.key, tri.dir)}</div>
-      <p class="hint">Ventes de toute la période${data.periode ? ` (${comEsc(comAnneesPeriode(data.periode))})` : ""}, affectées au quartier IRIS (INSEE, contours IGN) par la position de la parcelle. Quartiers d'au moins ${COM_MIN_N} ventes (tous types) ; médiane non publiée sous ${COM_MIN_N} ventes du type ; lignes grisées sous 30 ventes, classées après les autres dans les tris par prix. ${comEsc(cv)}</p>`;
+      <p class="hint">Ventes de toute la période${comPeriodeDates(data.periode) ? ` (${comEsc(comPeriodeDates(data.periode))})` : ""}, affectées au quartier IRIS (INSEE, contours IGN) par la position de la parcelle. Quartiers d'au moins ${COM_MIN_N} ventes (tous types) ; médiane non publiée sous ${COM_MIN_N} ventes du type ; lignes grisées sous 30 ventes, classées après les autres dans les tris par prix. ${comEsc(cv)}</p>`;
   }
 
   // ---------- Carte par section ----------
@@ -567,7 +572,7 @@ if (typeof document !== "undefined") {
       const colorOf = it => it.ok ? comColorFor(comClassOf(it.med, breaks), nCl) : COM_GRIS;
       comDestroyMap();
       comMap = L.map(el, { scrollWheelZoom: false });
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(comMap);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: typeof ATTR_OSM !== "undefined" ? ATTR_OSM : "© les contributeurs d'OpenStreetMap" }).addTo(comMap);
       const byFeature = new Map(j.items.map(it => [it.feature, it]));
       const gj = L.geoJSON({ type: "FeatureCollection", features: j.items.map(i => i.feature) }, {
         style: f => { const it = byFeature.get(f); return { color: "#475467", weight: 1, fillColor: colorOf(it), fillOpacity: it.ok ? 0.75 : 0.45, dashArray: it.ok ? null : "4 3" }; },
@@ -656,7 +661,8 @@ if (typeof document !== "undefined") {
       const data = cur.data, t = data.types[S.type], meta = await comFetchMeta();
       if (my !== renderTok || !actif() || !cur || cur.data !== data) return;
       const typeLib = S.type === "M" ? "maisons" : "appartements";
-      let h = `<h3 class="comnom">${comEsc(data.nom || data.insee)} <span class="hint">· ${typeLib}${data.periode ? ` · ventes ${comEsc(comAnneesPeriode(data.periode))}` : ""}</span></h3>`;
+      let h = `<h3 class="comnom">${comEsc(data.nom || data.insee)} <span class="hint">· ${typeLib}${comPeriodeDates(data.periode) ? ` · ventes ${comEsc(comPeriodeDates(data.periode))}` : ""}</span></h3>`;
+      if (typeof setPageTitle === "function") setPageTitle(data.nom || data.insee, "Commune");
       if (!t) {
         h += `<p class="hint" role="note">Aucune vente de ${typeLib} retenue dans cette commune sur la période (moins de ${COM_MIN_N} ventes). ${data.types[S.type === "A" ? "M" : "A"] ? `Essayez l'autre type de bien.` : ""}</p>`;
       } else {

@@ -21,11 +21,17 @@ const TABS = [
   { id:"estimer", label:"Estimer", hash:"#/estimer", visible:true, sub:"Estimer un bien sans DPE à partir des ventes DVF voisines." },
   { id:"investir", label:"Investir", hash:"#/investir", visible:true, sub:"Loyer estimé et rendement locatif d'un bien." },
   { id:"commune", label:"Commune", hash:"#/commune", visible:true, sub:"Marché immobilier d'une commune, valeur verte et passoires énergétiques." },
+  { id:"communes", label:"Comparer les communes", hash:"#/communes", visible:true, sub:"Prix au m² de plusieurs communes côte à côte (ventes DVF)." },
   { id:"prospection", label:"Prospection", hash:"#/prospection", visible:true, sub:"DPE récents d'un secteur, sur carte et en tableau." },
   { id:"favoris", label:"Favoris", hash:"#/favoris", visible:true, sub:"Favoris, recherches enregistrées, comparateur et sauvegarde de vos données." },
 ];
 // Vue d'un onglet autonome (Estimer, Investir, Prospection) : la fonction de route vit dans son module (js/estimer.js…).
 // Module absent ou en échec de chargement : message dans le volet plutôt qu'une page blanche.
+// Titre de la page (onglet du navigateur, historique) : « <vue précise> — DPE Finder ». Les vues le précisent une fois les données
+// chargées (fiche : adresse ; commune : nom). Les impressions le remplacent temporairement (js/export.js, js/estimer.js).
+const VIEW_TITLES = { comparer:"Comparateur de biens", communes:"Comparer les communes" };
+const pageTitle = (...parts) => [...parts.map(p => String(p ?? "").trim()).filter(Boolean), APP_NAME].join(" — ");
+function setPageTitle(...parts) { if (typeof document !== "undefined") document.title = pageTitle(...parts); }
 function routeVue(fnName, viewId, query) {
   const fn = typeof window !== "undefined" ? window[fnName] : null;
   if (typeof fn === "function") return fn(query || "");
@@ -45,7 +51,7 @@ const ROUTES = [
   { tab:"estimer", re:/^#\/estimer(?:\?(.*))?$/, run:m => routeVue("routeEstimer", "estView", m[1]) },
   { tab:"investir", re:/^#\/investir(?:\?(.*))?$/, run:m => routeVue("routeInvestir", "invView", m[1]) },
   { tab:"commune", re:/^#\/commune(?:\?(.*))?$/, run:m => routeVue("routeCommune", "comView", m[1]) },
-  { tab:"commune", view:"communes", re:/^#\/communes(?:\?(.*))?$/, run:m => routeVue("routeComparateurCommunes", "ccmView", m[1]) },
+  { tab:"communes", view:"communes", re:/^#\/communes(?:\?(.*))?$/, run:m => routeVue("routeComparateurCommunes", "ccmView", m[1]) },
   { tab:"prospection", re:/^#\/prospection(?:\?(.*))?$/, run:m => routeVue("routeProspection", "proView", m[1]) },
 ];
 
@@ -82,7 +88,10 @@ function route(force) {
     if (m) {
       markTab(r.tab); setView(r.view || r.tab);
       const t = TABS.find(x => x.id === r.tab);
-      document.title = t ? `${t.label} — ${APP_NAME}` : APP_NAME; // titre d'onglet et d'historique
+      // Fiche ouverte (#/bien/…) : sur mobile, la fiche passe avant le formulaire (css/a11y.css, body[data-fiche]).
+      document.body.dataset.fiche = /^#\/bien\//.test(hash) ? "1" : "";
+      document.body.classList.remove("form-ouvert");
+      setPageTitle(VIEW_TITLES[r.view] || (/^#\/bien\//.test(hash) ? "Fiche DPE" : t ? t.label : "")); // titre d'onglet et d'historique
       const sub = document.getElementById("subtitle");
       if (sub && t && t.sub) sub.textContent = t.sub;
       return r.run(m, force);
@@ -174,7 +183,7 @@ $("#tabs").addEventListener("click", e => {
   if (last) { e.preventDefault(); Router.navigate(last); }
 });
 // Vue autonome d'un hash (estimer, investir, prospection) ou null.
-const vueOf = h => (/^#\/(estimer|investir|prospection|commune)(?:\?|$)/.exec(h || "") || [])[1] || null;
+const vueOf = h => (/^#\/(estimer|investir|prospection|commune|communes)(?:\?|$)/.exec(h || "") || [])[1] || null;
 function markTab(id) {
   $$("#tabs a").forEach(a => a.dataset.tab === id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
 }
@@ -183,8 +192,7 @@ window.addEventListener("hashchange", e => {
   // oldURL porte l'état final de la vue quittée (les vues le tiennent à jour par history.replaceState).
   const oldH = e.oldURL ? new URL(e.oldURL).hash : "", newH = location.hash;
   const v = vueOf(oldH);
-  if (v) Router.lastHash[v] = oldH;
-  else if (/^#\/communes(?:\?|$)/.test(oldH)) Router.lastHash.commune = oldH; // l'onglet Commune rouvre le comparateur quitté
+  if (v) Router.lastHash[v] = oldH; // l'onglet « Comparer les communes » rouvre le comparateur quitté
   if (/^#\/bien\//.test(newH)) { if (v) Router.origin = oldH; }
   else Router.origin = null;
   route();
@@ -194,9 +202,15 @@ window.addEventListener("hashchange", e => {
 function piedDateMaj(meta) {
   const m = meta && typeof meta.genere === "string" ? meta.genere.match(/^(\d{4})-(\d{2})-(\d{2})/) : null;
   if (!m) return "";
-  const p = meta.periode, an = s => typeof s === "string" && /^\d{4}/.test(s) ? s.slice(0, 4) : "";
-  const per = p && an(p.debut) && an(p.fin) ? ` (ventes ${an(p.debut)}–${an(p.fin)})` : "";
-  return ` Agrégats par commune (DVF × DPE) mis à jour le ${m[3]}/${m[2]}/${m[1]}${per}.`;
+  const per = periodeTexte(meta.periode);
+  return ` Agrégats par commune (DVF × DPE) mis à jour le ${m[3]}/${m[2]}/${m[1]}${per ? ` (ventes ${per})` : ""}.`
+    + " L'onglet Marché d'une fiche interroge l'API DVF en direct : sa période (indiquée dans l'onglet) peut être plus récente.";
+}
+// Période DVF lue dans les données (meta.json ou fichier de commune) : « du 01/01/2021 au 31/12/2025 » ; "" si illisible.
+// Dates exactes plutôt qu'années : la période des agrégats et celle de l'API DVF en direct (onglet Marché) ne coïncident pas.
+function periodeTexte(p) {
+  const d = s => { const m = typeof s === "string" ? s.match(/^(\d{4})-(\d{2})-(\d{2})/) : null; return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
+  return p && d(p.debut) && d(p.fin) ? `du ${d(p.debut)} au ${d(p.fin)}` : "";
 }
 async function piedInit() {
   const el = document.getElementById("piedMaj");
@@ -207,4 +221,24 @@ async function piedInit() {
   } catch { /* hors ligne, file:// ou fichier absent */ }
 }
 // Scripts en fin de body : DOMContentLoaded suffit (inutile d'attendre tuiles et CDN du « load »).
-document.addEventListener("DOMContentLoaded", () => { renderTabs(); route(); piedInit(); });
+// Lien d'évitement : le hash sert au routeur, le lien est donc géré ici (focus sur le titre de la vue affichée, sinon sur <main>).
+function skipToContent(e) {
+  e.preventDefault();
+  const v = document.body.dataset.view, cible = (v === "dpe" ? (document.body.dataset.fiche === "1" && !$("#detail").hidden ? $("#dTitle") : $("#f"))
+    : $$(`main > section`).find(s => s.offsetParent !== null && s.id !== "dpePanel")?.querySelector("h2")) || $("main");
+  if (!cible.hasAttribute("tabindex")) cible.setAttribute("tabindex", "-1");
+  cible.focus();
+  cible.scrollIntoView({ block:"start" });
+}
+// Formulaire replié derrière la fiche (mobile, #/bien/…) : bouton « Modifier la recherche ».
+function ficheMontrerFormulaire() {
+  document.body.classList.add("form-ouvert");
+  const f = $("#f"); f.scrollIntoView({ block:"start" });
+  const champ = f.querySelector("#f-loc"); if (champ) champ.focus({ preventScroll:true });
+}
+document.addEventListener("DOMContentLoaded", () => {
+  renderTabs(); route(); piedInit();
+  $(".skip")?.addEventListener("click", skipToContent);
+  $("#showForm")?.addEventListener("click", ficheMontrerFormulaire);
+});
+if (typeof module !== "undefined") module.exports = { pageTitle, periodeTexte, piedDateMaj, TABS, ROUTES };

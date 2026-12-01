@@ -1,0 +1,68 @@
+/* Accessibilité et mobile (chargée en dernier : elle prime sur les feuilles des vues). */
+
+/* Lien d'évitement : invisible jusqu'au focus clavier (géré par js/router.js, le hash servant au routeur). */
+.skip { position:absolute; left:8px; top:-60px; z-index:3000; padding:10px 14px; background:var(--card); color:var(--accent);
+  border:2px solid var(--accent); border-radius:6px; font-weight:600; text-decoration:none; }
+.skip:focus { top:8px; }
+
+/* Icônes de tri en contenu généré : texte de remplacement vide pour les lecteurs d'écran (syntaxe « contenu / alternative »). */
+.sortbtn .arr::after { content:" ↕" / ""; }
+th[aria-sort="ascending"] .arr::after { content:" ▲" / ""; }
+th[aria-sort="descending"] .arr::after { content:" ▼" / ""; }
+
+/* Cases à cocher et boutons radio : 18 px au moins (24 px au toucher) ; !important face aux « width:auto » des vues. */
+input[type=checkbox], input[type=radio] { width:18px !important; height:18px !important; min-width:18px; min-height:0 !important;
+  flex:none; margin:0 2px 0 0; accent-color:var(--accent); vertical-align:middle; }
+@media (max-width:700px), (pointer:coarse) {
+  input[type=checkbox], input[type=radio] { width:24px !important; height:24px !important; min-width:24px; }
+}
+
+/* Champs en 16 px sur mobile : pas de zoom automatique d'iOS à la saisie. */
+@media (max-width:900px), (pointer:coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { font-size:16px; }
+}
+
+/* Fiche ouverte par un lien direct (#/bien/…) en une colonne : la fiche d'abord, formulaire replié derrière un bouton. */
+#showForm { display:none; margin:0 0 10px; }
+@media (max-width:900px) {
+  body[data-fiche="1"]:not(.form-ouvert) #f { display:none; }
+  body[data-fiche="1"]:not(.form-ouvert) #showForm { display:inline-flex; }
+  body[data-fiche="1"] #dpePanel { display:flex; flex-direction:column; }
+  body[data-fiche="1"] #dpePanel > #showForm { order:-2; align-self:flex-start; }
+  body[data-fiche="1"] #dpePanel > #detail:not([hidden]) { order:-1; }
+}
+@media print { #showForm { display:none !important; } }
+
+/* Onglets de la fiche défilables : dégradé et flèches indiquent qu'il en reste à gauche ou à droite. */
+.dtabs-wrap { position:relative; }
+.dtabs { position:relative; scroll-behavior:smooth; }
+.dtabs-wrap::before, .dtabs-wrap::after { content:""; position:absolute; top:0; bottom:0; width:40px; pointer-events:none; opacity:0;
+  transition:opacity .15s; z-index:1; }
+.dtabs-wrap::before { left:0; background:linear-gradient(to right, var(--card) 35%, rgba(255,255,255,0)); }
+.dtabs-wrap::after { right:0; background:linear-gradient(to left, var(--card) 35%, rgba(255,255,255,0)); }
+.dtabs-wrap.peut-g::before, .dtabs-wrap.peut-d::after { opacity:1; }
+.dtabs-fl { position:absolute; top:50%; transform:translateY(-50%); z-index:2; width:28px !important; min-width:0 !important; min-height:0 !important;
+  height:32px; padding:0; border-radius:16px; background:var(--card); color:var(--accent); border:1px solid var(--line); font-size:20px; line-height:1; }
+.dtabs-fl.g { left:0; }
+.dtabs-fl.d { right:0; }
+.dtabs-fl[hidden] { display:none; }
+
+/* Info-bulles « ? » du glossaire (js/glossaire.js). */
+.gl { position:relative; display:inline-block; text-transform:none; letter-spacing:normal; font-weight:400; }
+.gl-q { min-width:0; min-height:0; display:inline-flex; align-items:center; justify-content:center; width:20px !important;
+  height:20px; padding:0; margin-left:2px; border:1px solid var(--accent); border-radius:50%; background:var(--card); color:var(--accent);
+  font-size:12px; font-weight:700; line-height:1; vertical-align:middle; cursor:pointer; }
+.gl-q[aria-expanded="true"] { background:var(--accent); color:#fff; }
+@media (pointer:coarse) { .gl-q { width:28px !important; height:28px; font-size:14px; } }
+.gl-pop { position:absolute; z-index:1500; left:0; top:calc(100% + 4px); width:min(300px, 80vw); padding:8px 10px; background:var(--card);
+  color:var(--ink); border:1px solid var(--line); border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,.15); font-size:13px; line-height:1.4;
+  white-space:normal; text-align:left; }
+.gl-pop[hidden] { display:none; }
+th .gl-pop { right:0; left:auto; }
+
+/* Légende des photos Panoramax : auteur et licence. */
+.ph span small { opacity:.9; }
+
+/* Prospection : mention d'information RGPD. */
+.prorgpd { border-left:3px solid #f0b40f; padding:4px 10px; margin:0 0 8px; background:#fffbe6; color:var(--ink); }
+.prorgpd ul { margin:4px 0; padding-left:18px; }

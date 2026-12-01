@@ -260,4 +260,57 @@ function wideningPlan(d) {
   return steps;
 }
 
-if (typeof module !== "undefined") module.exports = { RULES_EP_SEUILS, RULES_GES_SEUILS, RULES_EP_SEUILS_ALT, RULES_GES_SEUILS_ALT, rulesAltitude, rulesNum, rentalStatus, dpeValidity, etiquetteDouble, avant2026, consoCompatible, etiqCompatible, rowMatchesForm, matchInfo, scoreDpe, confidence, countCriteria, smallSurfaceNotice, wideningPlan };
+// Message d'élargissement placé avant le compte des résultats : « Recherche élargie (tolérances élargies : …). 3 DPE trouvés. »
+function wideningNote(step) {
+  const d = String((step && step.desc) || "").trim();
+  return d ? `Recherche élargie (${d[0].toLowerCase()}${d.slice(1)}). ` : "Recherche élargie. ";
+}
+
+// Classe GES saisie (annonce) incompatible avec la valeur en kg CO₂/m²/an ? Seuils de l'arrêté du 31/03/2021 (RULES_GES_SEUILS,
+// bornes exclusives), variante altitude > 800 m acceptée. Tolérance ±0,5 kg (valeurs arrondies dans les annonces). Surface < 40 m²
+// ou inconnue : les seuils « petites surfaces » (arrêté du 25/03/2024) étant plus favorables, seule une classe PIRE que la classe
+// attendue est signalée. Renvoie null (cohérent ou non vérifiable) ou { attendues:[lettres], message }.
+function gesClasseIncoherente(ges, classe, surface) {
+  const g = rulesNum(ges), c = String(classe ?? "").trim().toUpperCase(), s = rulesNum(surface);
+  if (g == null || g < 0 || c.length !== 1 || RULES_LETTRES.indexOf(c) < 0) return null;
+  const rang = (v, seuils) => { const i = seuils.findIndex(t => v < t); return i < 0 ? 6 : i; };
+  const ok = new Set();
+  for (const v of [Math.max(0, g - 0.5), g, g + 0.5])
+    for (const seuils of [RULES_GES_SEUILS, RULES_GES_SEUILS_ALT]) ok.add(rang(v, seuils));
+  const ic = RULES_LETTRES.indexOf(c);
+  if (ok.has(ic)) return null;
+  if ((s == null || s < 40) && ic < Math.max(...ok)) return null; // petites surfaces : une classe meilleure est possible
+  const attendues = [...ok].sort((a, b) => a - b).map(i => RULES_LETTRES[i]);
+  const fmt = attendues.length > 1 ? `${attendues.slice(0, -1).join(", ")} ou ${attendues[attendues.length - 1]}` : attendues[0];
+  return { attendues, message: `Classe GES ${c} incohérente avec ${String(g).replace(".", ",")} kg CO₂/m²/an (classe ${fmt} attendue d'après les seuils du DPE) : vérifiez l'annonce.` };
+}
+
+// Complément d'adresse affichable : parties « logement », « résidence » et « bâtiment » nettoyées. Les saisies des diagnostiqueurs
+// mêlent références internes (n° de dossier, nom du client, « 1--24-DPE-4190-PP-… ») et vraies indications (« Etage 2 ; Porte 39 »).
+// Sont écartés : valeurs vides ou de remplissage (NC, -, 0…), références de dossier et, pour le bâtiment, toute valeur sans mot
+// d'adresse reconnu (bâtiment, escalier, entrée, tour, résidence…), souvent un nom de client ou une référence. Doublons retirés.
+const RULES_COMPL_VIDE = /^(?:nc|n\/?a|nr|néant|neant|sans|aucun|inconnu|non renseign[ée]e?|[-_./0\s]*)$/i;
+const RULES_COMPL_REF = /DPE-\d|^\d+--|-LogZone$|^\d{6,}$|^[^\s/]*\d[^\s/]*\/[^\s]*\d+$/i;
+const RULES_COMPL_BAT = /(?:^|[^\p{L}])(?:b[aâ]t(?:iment)?|bt|esc(?:alier)?|entr[ée]e|tour|r[ée]s(?:idence)?|bloc|aile|immeuble|villa|cour|porte|[ée]tage|appt?|appartement|hall)(?:$|[^\p{L}])/iu;
+function complementParts(r) {
+  r = r || {};
+  const out = [], vus = [];
+  const add = (k, v, filtre) => {
+    const t = String(v ?? "").replace(/\s+/g, " ").trim();
+    if (!t || RULES_COMPL_VIDE.test(t) || RULES_COMPL_REF.test(t) || (filtre && !filtre.test(t))) return;
+    const cle = t.toLowerCase();
+    if (vus.some(x => x.includes(cle))) return; // déjà dit par une partie précédente
+    const i = vus.findIndex(x => x.length >= 3 && cle.includes(x)); // partie précédente plus courte reprise ici : remplacée
+    if (i >= 0) { vus[i] = cle; out[i] = { k: out[i].k, v: t }; return; }
+    vus.push(cle); out.push({ k, v: t });
+  };
+  add("logement", r.complement_adresse_logement);
+  add("residence", r.nom_residence);
+  add("batiment", r.complement_adresse_batiment, RULES_COMPL_BAT);
+  const e = rulesNum(r.numero_etage_appartement);
+  if (e != null && e > 0 && !out.some(x => /[ée]tage|\betg\b|\bR\+\d/i.test(x.v))) out.push({ k: "etage", v: `étage ${e}` });
+  return out;
+}
+
+if (typeof module !== "undefined") module.exports = { RULES_EP_SEUILS, RULES_GES_SEUILS, RULES_EP_SEUILS_ALT, RULES_GES_SEUILS_ALT, rulesAltitude, rulesNum, rentalStatus, dpeValidity, etiquetteDouble, avant2026, consoCompatible, etiqCompatible, rowMatchesForm, matchInfo, scoreDpe, confidence, countCriteria, smallSurfaceNotice, wideningPlan,
+  wideningNote, gesClasseIncoherente, complementParts };
