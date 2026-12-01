@@ -103,8 +103,10 @@ const ExtPanneau = {
       if (vue.relire) { const b = extH("button", { type: "button" }, "Relire la page"); b.addEventListener("click", () => actions.relire()); c.append(b); }
       return;
     }
-    c.append(...this.blocLecture(a, vue.lecture), ...this.blocMarche(a, vue.marche), ...this.blocHisto(a, vue.histo), ...this.blocLiens(a, actions));
-    c.append(extH("p", { class: "h" }, "Lu sur la page affichée, analysé dans votre navigateur. Seuls le code postal et la commune sont envoyés à geo.api.gouv.fr et au site DPE Finder (données publiques)."));
+    c.append(...this.blocLecture(a, vue.lecture), ...this.blocMarche(a, vue.marche),
+      ...(typeof ExtInvestir !== "undefined" ? ExtInvestir.bloc(vue) : []), // section « Investir » (content/investir.js)
+      ...this.blocHisto(a, vue.histo), ...this.blocLiens(a, actions));
+    c.append(extH("p", { class: "h" }, "Lu sur la page affichée, analysé dans votre navigateur. Seuls le code postal et la commune sont envoyés à geo.api.gouv.fr et au site DPE Finder (données publiques), et à data.gouv.fr si vous ouvrez la section « Investir » (ou l'avez laissée ouverte)."));
   },
   focus(sel) { const el = this.racine && this.racine.querySelector(sel); if (el) el.focus(); },
 

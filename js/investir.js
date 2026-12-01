@@ -400,11 +400,13 @@ async function invFetchJson(url) {
     throw new Error(e && e.name === "AbortError" ? "délai dépassé" : (e && e.message) || "erreur réseau");
   } finally { clearTimeout(t); }
 }
+// URL (pure) de l'API tabulaire : lignes d'une ressource dont la colonne col vaut exactement val (réutilisée par l'extension).
+const invUrlLignes = (resId, col, val) => `${INV_TABULAR}/${resId}/data/?${encodeURIComponent(col + "__exact")}=${encodeURIComponent(val)}&page_size=5`;
 // Première ligne (ou null) d'une ressource tabulaire pour une valeur exacte ; mémorisée, retirée du cache en cas d'échec.
 function invFetchRow(resId, col, val) {
   const key = resId + "|" + val;
   if (!invCache.has(key)) {
-    const p = invFetchJson(`${INV_TABULAR}/${resId}/data/?${encodeURIComponent(col + "__exact")}=${encodeURIComponent(val)}&page_size=5`)
+    const p = invFetchJson(invUrlLignes(resId, col, val))
       .then(j => (j && Array.isArray(j.data) && j.data[0]) || null);
     invCache.set(key, p);
     p.catch(() => invCache.delete(key));
@@ -948,5 +950,6 @@ if (typeof module !== "undefined") {
     INV_RES, INV_FRAIS_DEFAUT, invVueActive, INV_MENTIONS, invNum, invResource, invDepartement, invParseQuery, invBuildQuery, invHash,
     invNormLoyer, invLoyer, invFiabilite, invRendements, invRendementSurPrix, invPrixRepere, invCalcul, invAlerteLocation, invErreurs,
     invMentions, INV_FISCAL, INV_HCSF, INV_FIN_DEFAUT, INV_FIN_MENTIONS, invMensualite, invInteretsAn1, invFinancement, invLoyerHC, invCashFlow, invImpot, invRegimes, invHcsf,
+    invUrlLignes, INV_TABULAR, INV_PEU_ANNONCES,
   };
 }
