@@ -4,12 +4,14 @@
 // Noms préfixés ext / EXT : les scripts de contenu partagent une même portée globale avec lib/parse.js et lib/site.js.
 //
 // Modèle : { site, id, url, prix, surface, pieces, type ("appartement" | "maison" | null), dpe, ges (lettres A–G), conso (kWh/m²/an),
-//   gesVal (kg CO2/m²/an), cp, ville, insee, lat, lng, precPos ("rue" | "quartier" | "commune"), datePub, dateMaj ("AAAA-MM-JJ"), oldPrice, description (jamais stockée),
+//   gesVal (kg CO2/m²/an), cp, ville, insee, lat, lng, geoPrecis (true : coordonnées de la rue ou de l'adresse, pas du centre de la
+//   commune ou du quartier), precPos ("rue" | "quartier" | "commune" : précision de la position, recherche de la vente DVF),
+//   annee (année de construction), datePub, dateMaj ("AAAA-MM-JJ"), oldPrice, description (jamais stockée),
 //   source ("json" | "jsonld" | "dom" | "texte" : source du prix), sources ({ champ: source }), confiance ("haute" | "moyenne" | "faible") }
 // ---------------------------------------------------------------------------
 
 const EXT_CHAMPS = ["prix", "surface", "pieces", "type", "dpe", "ges", "conso", "gesVal", "cp", "ville", "insee", "lat", "lng", "datePub",
-  "dateMaj", "oldPrice", "inseeIndice", "description", "precPos"];
+  "dateMaj", "oldPrice", "inseeIndice", "description", "geoPrecis", "annee", "precPos"];
 const EXT_RANG_SOURCE = { json: 0, jsonld: 1, dom: 2, texte: 3 };
 const EXT_SITES = { lbc: "Leboncoin", seloger: "SeLoger", pap: "PAP" };
 // Précision de la position donnée par le portail : « rue » (point de la rue ou de l'adresse), « quartier » (centre d'un quartier),
@@ -91,8 +93,10 @@ function extNettoyer(a) {
   put("inseeIndice", extInsee(a.inseeIndice)); // code INSEE proposé par le portail, non garanti : indice pour geo.api.gouv.fr, jamais stocké
   const coord = (v, lim) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim ? v : null;
   const lat = coord(a.lat, 90), lng = coord(a.lng, 180);
-  if (lat != null && lng != null) { o.lat = lat; o.lng = lng; }
+  if (lat != null && lng != null) { o.lat = lat; o.lng = lng; if (a.geoPrecis === true) o.geoPrecis = true; }
   if (EXT_PRECISIONS.includes(a.precPos)) o.precPos = a.precPos;
+  const an = extNombre(a.annee, 1000, 2100);
+  if (an != null && Number.isInteger(an)) o.annee = an;
   put("datePub", extDate(a.datePub));
   put("dateMaj", extDate(a.dateMaj));
   put("oldPrice", extNombre(a.oldPrice, 1000, 1e8));
@@ -122,8 +126,9 @@ function extFusionner(base, parts) {
       if (v != null) { out[k] = v; out.sources[k] = p.source; break; }
     }
   }
-  // lat / lng vont ensemble (nettoyés ensemble)
+  // lat / lng vont ensemble (nettoyés ensemble) ; la précision n'est retenue que si elle vient de la même source que les coordonnées
   if ((out.lat == null) !== (out.lng == null)) { delete out.lat; delete out.lng; }
+  if (out.geoPrecis && (out.lat == null || out.sources.geoPrecis !== out.sources.lat)) { delete out.geoPrecis; delete out.sources.geoPrecis; }
   // Précision : seulement celle de la source qui a fourni la position retenue.
   if (out.lat == null || out.sources.precPos !== out.sources.lat) { delete out.precPos; delete out.sources.precPos; }
   out.source = out.sources.prix || out.sources.surface || (tri[0] && tri[0].source) || "texte";

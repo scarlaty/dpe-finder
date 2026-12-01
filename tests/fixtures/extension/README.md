@@ -13,6 +13,7 @@ portails).
 | `sl-annonce-nouveau.html` | SeLoger, octobre 2026 (URL `/annonce/achat/…/<REF>`) | état `__UFRN_LIFECYCLE_SERVERREQUEST__` réduit, étiquettes DPE et GES avec valeurs |
 | `lbc-recherche.html` | **synthétique** (lot badges des listes) | page de résultats Leboncoin : `__NEXT_DATA__` → `props.pageProps.searchData.ads` (7 annonces fictives), cartes `data-qa-id="aditem_container"` (dont deux absentes des données, une carte ambiguë à deux annonces, une location, une ville piégée) |
 | `sl-recherche.html` | **synthétique** (idem) | page de résultats SeLoger : `window["__UFRN_FETCHER__"]=JSON.parse("…")` → `data["classified-serp-init-data"].pageProps.classifiedsData`, cartes `data-testid="serp-core-classified-card-testid"` (dont une carte aux identifiants contradictoires, une absente des données, une location) |
+| `lbc-annonce-lille.html` | **synthétique** (structure de `lbc-annonce.html`) | annonce fictive à Lille (commune encadrée), position précise (`location.type` « street ») au centre de Lille (zone 1 de l'arrêté) : section « Investir » |
 
 Les fixtures de pages de résultats sont générées une fois puis figées (pas de script de génération dans le dépôt).
 

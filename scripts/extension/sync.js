@@ -9,6 +9,8 @@
 // - lib/site.js  : déclarations de premier niveau extraites par leur nom (valeur verte de la commune, ajustement DPE, verdict).
 //   Une déclaration s'étend de sa première ligne à la ligne qui précède la prochaine ligne non vide commençant en colonne 0 par
 //   autre chose que « } », « ) » ou « ] » (convention de style du dépôt : le corps est indenté).
+// - lib/investir.js, lib/encadrement.js : extraits de même nature depuis js/investir.js et js/encadrement.js (section « Investir »
+//   du panneau : loyer estimé, rendements, cash-flow, encadrement des loyers).
 // - lib/dvf.js   : même principe, extraits de js/market.js (sections cadastrales, ventes DVF), chargés par l'arrière-plan seulement.
 "use strict";
 const fs = require("node:fs");
@@ -24,11 +26,28 @@ const EXTRAITS = [
     "estFacteurInclus", "estErreurType", "estAjustementDpe", "estAppliquerAjustement"]],
   ["js/verdict.js", ["VD_M2_MIN", "vdEur", "vdPct", "verdictCalcul"]],
 ];
-// lib/dvf.js (arrière-plan seulement) : sections cadastrales autour d'un point et ventes DVF d'un seul logement (js/market.js),
-// pour l'écart annonce / vente DVF (core/dvf.js).
-const EXTRAITS_DVF = [
-  ["js/market.js", ["bboxCadastre", "geomBbox", "distToBbox", "sectionsFromFeatures", "DVF_ABSENT", "dvfIndisponible", "dv", "dn", "toSales", "carrezOf"]],
-];
+// Autres copies par extraits (section « Investir » du panneau) : fichier de lib/ → { description, extraits: [[source, [noms]]] }.
+const COPIES = {
+  "investir.js": {
+    description: "loyer d'annonce estimé de la Carte des loyers, rendements, crédit, cash-flow, lien vers l'onglet Investir",
+    extraits: [["js/investir.js", ["INV_TABULAR", "INV_RES", "INV_FRAIS_DEFAUT", "INV_PEU_ANNONCES", "INV_FIN_DEFAUT", "invNum", "invPos",
+      "invResource", "invBuildQuery", "invHash", "invUrlLignes", "invNormLoyer", "invLoyer", "invFiabilite", "invRendements", "invMensualite",
+      "invInteretsAn1", "invFinancement", "invLoyerHC", "invCashFlow"]]],
+  },
+  "encadrement.js": {
+    description: "encadrement des loyers : arrêté applicable, zone au point, plafond, filtrats des fichiers Loyer Conforme sous licence ODbL",
+    extraits: [["js/encadrement.js", ["ENC_BASE", "ENC_SOURCE_PAGE", "ENC_ATTRIBUTION", "ENC_TTL", "ENC_TIMEOUT", "ENC_TIMEOUT_CORPS", "ENC_TTL_VIDE",
+      "ENC_STATUT", "encIso", "encParseCsv", "encNum", "encListe", "encCommune", "encPartielle", "encUrlSure", "encArrete", "encIntervalle",
+      "encEpoquesPossibles", "encPiecesCle", "encPiecesSurface", "encTypeCle", "encDansAnneau", "encDansPolygone", "encPip", "encBbox",
+      "encZoneAuPoint", "encZonesAdmissibles", "encZoneAuto", "encTypeAvertissement", "encLignes", "encValeurs", "encPlafond", "encCalcul",
+      "encValiderCsv", "ENC_COLS", "encFiltrerLoyers", "encFiltrerZonage", "encContexteAvec"]]],
+  },
+  // Arrière-plan seulement : écart annonce / vente DVF (core/dvf.js)
+  "dvf.js": {
+    description: "sections cadastrales autour d'un point, ventes DVF d'un seul logement",
+    extraits: [["js/market.js", ["bboxCadastre", "geomBbox", "distToBbox", "sectionsFromFeatures", "DVF_ABSENT", "dvfIndisponible", "dv", "dn", "toSales", "carrezOf"]]],
+  },
+};
 
 const ENTETE = src => `// FICHIER GÉNÉRÉ par scripts/extension/sync.js à partir de ${src} : ne pas modifier à la main.\n`;
 
@@ -44,32 +63,29 @@ function extraireDeclaration(source, nom, fichier = "") {
   return lignes.slice(debut, fin).join("\n");
 }
 
-// Contenu attendu de chaque copie : { "parse.js": texte, "site.js": texte, "dvf.js": texte }.
+// Contenu attendu de chaque copie : { "parse.js": texte, "site.js": texte, "investir.js": texte, "encadrement.js": texte, "dvf.js": texte }.
 function copiesAttendues() {
   const lire = f => fs.readFileSync(path.join(RACINE, f), "utf8").replace(/\r\n/g, "\n");
   const out = {};
   out["parse.js"] = ENTETE("js/parse.js") + lire("js/parse.js");
-  let site = `// FICHIER GÉNÉRÉ par scripts/extension/sync.js : ne pas modifier à la main.\n`
-    + `// Fonctions pures du site DPE Finder recopiées à l'identique (valeur verte de la commune, ajustement selon l'étiquette DPE, verdict).\n`;
-  const noms = [];
-  for (const [f, liste] of EXTRAITS) {
-    const src = lire(f);
-    site += `\n// ---- ${f}\n`;
-    for (const nom of liste) { site += extraireDeclaration(src, nom, f) + "\n"; noms.push(nom); }
-  }
-  site += `\nif (typeof module !== "undefined") module.exports = { ${noms.join(", ")} };\n`;
-  out["site.js"] = site;
-  let dvf = `// FICHIER GÉNÉRÉ par scripts/extension/sync.js : ne pas modifier à la main.\n`
-    + `// Fonctions pures du site DPE Finder recopiées à l'identique (sections cadastrales autour d'un point, ventes DVF d'un seul logement).\n`;
-  const nomsDvf = [];
-  for (const [f, liste] of EXTRAITS_DVF) {
-    const src = lire(f);
-    dvf += `\n// ---- ${f}\n`;
-    for (const nom of liste) { dvf += extraireDeclaration(src, nom, f) + "\n"; nomsDvf.push(nom); }
-  }
-  dvf += `\nif (typeof module !== "undefined") module.exports = { ${nomsDvf.join(", ")} };\n`;
-  out["dvf.js"] = dvf;
+  out["site.js"] = assembler(`// FICHIER GÉNÉRÉ par scripts/extension/sync.js : ne pas modifier à la main.\n`
+    + `// Fonctions pures du site DPE Finder recopiées à l'identique (valeur verte de la commune, ajustement selon l'étiquette DPE, verdict).\n`, EXTRAITS, lire);
+  for (const [nom, c] of Object.entries(COPIES))
+    out[nom] = assembler(`// FICHIER GÉNÉRÉ par scripts/extension/sync.js : ne pas modifier à la main.\n`
+      + `// Fonctions pures du site DPE Finder recopiées à l'identique (${c.description}).\n`, c.extraits, lire);
   return out;
+}
+
+// Texte d'une copie par extraits (lire : chemin relatif → contenu).
+function assembler(entete, extraits, lire) {
+  let out = entete;
+  const noms = [];
+  for (const [f, liste] of extraits) {
+    const src = lire(f);
+    out += `\n// ---- ${f}\n`;
+    for (const nom of liste) { out += extraireDeclaration(src, nom, f) + "\n"; noms.push(nom); }
+  }
+  return out + `\nif (typeof module !== "undefined") module.exports = { ${noms.join(", ")} };\n`;
 }
 
 // → [noms des copies absentes ou différentes]
@@ -99,4 +115,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { extraireDeclaration, copiesAttendues, copiesPerimees, EXTRAITS, EXTRAITS_DVF };
+module.exports = { extraireDeclaration, copiesAttendues, copiesPerimees, EXTRAITS, COPIES };

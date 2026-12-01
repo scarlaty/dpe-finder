@@ -364,35 +364,42 @@ async function encFiltrat(cle, charger, ttlVide = 0) {
 }
 const ENC_COLS = ["zone", "zone_nom", "quartier_code", "quartier_nom", "type_logement", "nombre_pieces", "epoque_construction", "meuble",
   "loyer_reference", "loyer_reference_majore", "loyer_reference_minore"];
-// Lignes de loyers d'un territoire et d'un millésime (colonnes utiles seulement).
-const encLoyers = (territoire, millesime) => encMemo(`loyers|${territoire}|${millesime}`, () => encFiltrat(encCacheCle("loyers", territoire, millesime), async () => {
-  const all = encParseCsv(await encGrosLoyers()); // analysé puis abandonné : seul le filtrat est conservé
-  return all.filter(r => r.territoire === territoire && String(r.millesime) === String(millesime))
+// Filtrat (pur) des lignes de loyers analysées : territoire et millésime, colonnes utiles seulement (réutilisé par l'extension).
+function encFiltrerLoyers(all, territoire, millesime) {
+  return (all || []).filter(r => r.territoire === territoire && String(r.millesime) === String(millesime))
     .map(r => Object.fromEntries(ENC_COLS.map(k => [k, r[k]])));
-}));
-// Unités du zonage (géométries) d'un territoire.
-const encZonage = (territoire, zonage) => encMemo(`zonage|${territoire}|${zonage}`, () => encFiltrat(encCacheCle("zonage", territoire, zonage), async () => {
-  const g = JSON.parse(await encGrosZonages());
-  return (g.features || []).filter(f => f.properties && f.properties.territoire === territoire && f.properties.zonage === zonage)
+}
+// Filtrat (pur) des unités du zonage (géométries) d'un territoire, à partir du GeoJSON analysé (réutilisé par l'extension).
+function encFiltrerZonage(g, territoire, zonage) {
+  return ((g && g.features) || []).filter(f => f && f.properties && f.properties.territoire === territoire && f.properties.zonage === zonage)
     .map(f => ({ type: "Feature", properties: f.properties, geometry: f.geometry }));
-}, ENC_TTL_VIDE)); // aucune géométrie (Grenoble) : marqueur d'un jour, pour ne pas analyser 1,6 Mo à chaque session
+}
+// Lignes de loyers d'un territoire et d'un millésime (colonnes utiles seulement).
+const encLoyers = (territoire, millesime) => encMemo(`loyers|${territoire}|${millesime}`, () => encFiltrat(encCacheCle("loyers", territoire, millesime), async () =>
+  encFiltrerLoyers(encParseCsv(await encGrosLoyers()), territoire, millesime))); // analysé puis abandonné : seul le filtrat est conservé
+// Unités du zonage (géométries) d'un territoire.
+const encZonage = (territoire, zonage) => encMemo(`zonage|${territoire}|${zonage}`, () => encFiltrat(encCacheCle("zonage", territoire, zonage), async () =>
+  encFiltrerZonage(JSON.parse(await encGrosZonages()), territoire, zonage), ENC_TTL_VIDE)); // aucune géométrie (Grenoble) : marqueur d'un jour, pour ne pas analyser 1,6 Mo à chaque session
 
 // Contexte d'encadrement d'une commune : { hors: true } hors territoire encadré, sinon
 // { commune, arrete, etat, rows, zones, zoneAuto, zonageErr }. lon/lat facultatifs (point-dans-polygone).
-async function encContexte({ insee, lat, lon, date }) {
-  const commune = encCommune(await encCommunes(), insee);
+const encContexte = args => encContexteAvec({ communes: encCommunes, arretes: encArretes, loyers: encLoyers, zonage: encZonage }, args);
+// Même calcul avec des sources injectées (sans réseau ni DOM : réutilisé par l'extension, qui charge les fichiers par son service worker).
+// src : { communes(), arretes(), loyers(territoire, millesime), zonage(territoire, zonage) } → promesses des lignes / unités.
+async function encContexteAvec(src, { insee, lat, lon, date }) {
+  const commune = encCommune(await src.communes(), insee);
   if (!commune) return { hors: true };
-  const sel = encArrete(await encArretes(), commune.territoire, date || new Date());
+  const sel = encArrete(await src.arretes(), commune.territoire, date || new Date());
   if (!sel) return { hors: true, sansArrete: true, commune };
   const { arrete, etat } = sel;
-  const rows = await encLoyers(arrete.territoire, arrete.millesime);
-  const zones = encZonesAdmissibles(await encCommunes(), insee);
+  const rows = await src.loyers(arrete.territoire, arrete.millesime);
+  const zones = encZonesAdmissibles(await src.communes(), insee);
   // Commune encadrée seulement en partie (ex. Grenoble) : le point doit être dans une unité du zonage, sinon le bien est hors périmètre.
   const partielle = encPartielle(commune);
   let zoneAuto = null, zonageErr = "", horsZonage = false, zonageDispo = false;
   if ((zones.length > 1 || partielle) && Number.isFinite(lat) && Number.isFinite(lon) && arrete.zonage) {
     try {
-      const feats = await encZonage(arrete.territoire, arrete.zonage);
+      const feats = await src.zonage(arrete.territoire, arrete.zonage);
       zonageDispo = feats.length > 0;
       if (feats.length) {
         zoneAuto = encZoneAuto(feats, lon, lat, zones, rows);
@@ -648,5 +655,6 @@ if (typeof module !== "undefined") {
     ENC_STATUT, ENC_ATTRIBUTION, ENC_ABC_TEXTE, encIso, encParseCsv, encCommune, encArrete, encIntervalle, encConstructionDpe, encEpoquesPossibles,
     encPartielle, encUrlSure, encZonesAdmissibles, encZoneAuto, encTypeAvertissement, encParamsMaj, encPiecesCle, encPiecesSurface, encTypeCle, encDansAnneau, encPip, encZoneAuPoint, encLignes, encValeurs, encPlafond, encCalcul,
     encAbcLibelle, encAbcLigne, encAbcInsee, encListe,
+    ENC_COLS, encValiderCsv, encFiltrerLoyers, encFiltrerZonage, encContexteAvec,
   };
 }

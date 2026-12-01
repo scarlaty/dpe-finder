@@ -400,11 +400,13 @@ async function invFetchJson(url) {
     throw new Error(e && e.name === "AbortError" ? "délai dépassé" : (e && e.message) || "erreur réseau");
   } finally { clearTimeout(t); }
 }
+// URL (pure) de l'API tabulaire : lignes d'une ressource dont la colonne col vaut exactement val (réutilisée par l'extension).
+const invUrlLignes = (resId, col, val) => `${INV_TABULAR}/${resId}/data/?${encodeURIComponent(col + "__exact")}=${encodeURIComponent(val)}&page_size=5`;
 // Première ligne (ou null) d'une ressource tabulaire pour une valeur exacte ; mémorisée, retirée du cache en cas d'échec.
 function invFetchRow(resId, col, val) {
   const key = resId + "|" + val;
   if (!invCache.has(key)) {
-    const p = invFetchJson(`${INV_TABULAR}/${resId}/data/?${encodeURIComponent(col + "__exact")}=${encodeURIComponent(val)}&page_size=5`)
+    const p = invFetchJson(invUrlLignes(resId, col, val))
       .then(j => (j && Array.isArray(j.data) && j.data[0]) || null);
     invCache.set(key, p);
     p.catch(() => invCache.delete(key));
@@ -543,6 +545,7 @@ function routeInvestir(query) {
         <input id="invAdr" type="text" autocomplete="off" aria-describedby="invAdrMsg" value="${invEsc(S.adresse)}">
         <p class="hint" id="invAdrMsg" role="status"></p>
         <p id="invAbc" class="inv-abc"></p>
+        <div id="invTension"></div>
       </fieldset>
       <fieldset><legend>Bien</legend>
         <div class="row">
@@ -759,7 +762,11 @@ function routeInvestir(query) {
     const insee = S.insee;
     encSync();
     const okInsee = insee && !INV_PLM.includes(insee) ? insee : "";
-    if (okInsee !== abcInsee && typeof encRenderAbc === "function") { abcInsee = okInsee; encRenderAbc($i("invAbc"), okInsee); }
+    if (okInsee !== abcInsee) {
+      abcInsee = okInsee;
+      if (typeof encRenderAbc === "function") encRenderAbc($i("invAbc"), okInsee);
+      if (typeof tensionRender === "function") tensionRender($i("invTension"), { insee: okInsee, compact: true }); // zone tendue, recensement
+    }
     if (!okInsee) { loadState = "idle"; data = null; render(); return; }
     const res = invResource(S.type, S.pieces);
     loadState = "loading"; render();
@@ -948,5 +955,6 @@ if (typeof module !== "undefined") {
     INV_RES, INV_FRAIS_DEFAUT, invVueActive, INV_MENTIONS, invNum, invResource, invDepartement, invParseQuery, invBuildQuery, invHash,
     invNormLoyer, invLoyer, invFiabilite, invRendements, invRendementSurPrix, invPrixRepere, invCalcul, invAlerteLocation, invErreurs,
     invMentions, INV_FISCAL, INV_HCSF, INV_FIN_DEFAUT, INV_FIN_MENTIONS, invMensualite, invInteretsAn1, invFinancement, invLoyerHC, invCashFlow, invImpot, invRegimes, invHcsf,
+    invUrlLignes, INV_TABULAR, INV_PEU_ANNONCES,
   };
 }

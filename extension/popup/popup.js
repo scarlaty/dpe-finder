@@ -8,7 +8,8 @@
   if (enOnglet) document.body.classList.add("onglet");
   const firefox = api.runtime.getURL("").startsWith("moz-extension:");
   const ORIGINES = ["https://www.leboncoin.fr/*", "https://www.seloger.com/*", "https://www.pap.fr/*", "https://geo.api.gouv.fr/*",
-    "https://scarlaty.github.io/*", "https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*"];
+    "https://scarlaty.github.io/*", "https://tabular-api.data.gouv.fr/*", "https://loyerconforme.com/*", // section « Investir » du panneau
+    "https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*"]; // recherche de la vente DVF
   const msg = t => { $("#msg").textContent = t; };
   const el = (tag, attrs, ...enfants) => {
     const e = document.createElement(tag);

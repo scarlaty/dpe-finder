@@ -90,6 +90,7 @@ function papDepuisPage(textesLd, el, url) {
     ges: lettre(e.ges),
     lat: centre ? centre[0] : null, lng: centre ? centre[1] : null,
     precPos: centre ? (rue.length >= 3 ? "rue" : "commune") : null,
+    geoPrecis: !!centre && rue.length >= 3, // section « Investir » : point de la rue, assez précis pour une zone d'encadrement
     datePub: papDate(e.date),
   };
   return { valeurs, dom, idJson, perime: false, vente: true };

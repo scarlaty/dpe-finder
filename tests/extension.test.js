@@ -354,7 +354,8 @@ test("manifeste : permissions minimales, pas de code distant", () => {
   for (const p of ["tabs", "webNavigation", "scripting", "cookies", "webRequest", "history", "<all_urls>", "activeTab", "downloads"])
     assert.ok(!manifest.permissions.includes(p), p);
   assert.deepEqual([...manifest.host_permissions].sort(), ["https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*", "https://geo.api.gouv.fr/*",
-    "https://scarlaty.github.io/*", "https://www.leboncoin.fr/*", "https://www.pap.fr/*", "https://www.seloger.com/*"]);
+    "https://loyerconforme.com/*", "https://scarlaty.github.io/*", "https://tabular-api.data.gouv.fr/*", "https://www.leboncoin.fr/*",
+    "https://www.pap.fr/*", "https://www.seloger.com/*"]);
   assert.equal(manifest.optional_permissions, undefined);
   assert.equal(manifest.web_accessible_resources, undefined); // rien d'exposé aux pages
   for (const c of manifest.content_scripts) for (const m of c.matches) assert.ok(manifest.host_permissions.includes(m), m);

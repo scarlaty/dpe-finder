@@ -102,7 +102,8 @@
       return;
     }
     const a = lu.annonce;
-    const { description, lat, lng, inseeIndice, precPos, ...transmis } = a; // ni description ni coordonnées précises ne quittent le script de contenu
+    // Ni description ni coordonnées précises dans l'historique (coordonnées précises : seulement au service worker, section « Investir »)
+    const { description, lat, lng, inseeIndice, precPos, ...transmis } = a;
     const pos = extPosApprox(a); // position arrondie (≈ 100 m), seulement si le portail la donne à la rue près : écart annonce / vente DVF
     if (pos) transmis.pos = pos;
     vue.annonce = a; vue.lecture = lu;
@@ -118,6 +119,8 @@
       if (m.insee) a.insee = m.insee; // code INSEE validé par geo.api.gouv.fr (ou arrondissement déduit du code postal)
       vue.marche = { resultat: mkVerdict(a, m.data ? { ...m.data, nom: m.data.nom || m.nom } : null) };
     }
+    // Section « Investir » (content/investir.js) : prête une fois la commune identifiée (ou non).
+    if (typeof ExtInvestir !== "undefined") ExtInvestir.demarrer(vue, { valide, rendre: () => ExtPanneau.rendre(vue, actions) });
     ExtPanneau.rendre(vue, actions);
   }
 
