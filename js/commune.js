@@ -532,7 +532,7 @@ if (typeof document !== "undefined") {
 
     host.innerHTML = `
       <h2 id="comTitle" tabindex="-1">Marché de la commune</h2>
-      <p class="hint">Prix au m², évolution, rues, carte par section et valeur verte (écart de prix selon l'étiquette DPE), à partir des ventes DVF. Le lien de la page conserve la commune choisie.</p>
+      <p class="hint">Prix au m², évolution, rues, carte par section et valeur verte (écart de prix selon l'étiquette DPE), à partir des ventes DVF. Le lien de la page conserve la commune choisie. <a href="#/communes">Comparer plusieurs communes</a></p>
       <div class="comform">
         <label for="comCom">Commune ou code postal</label>
         <div class="comac">
@@ -589,7 +589,7 @@ if (typeof document !== "undefined") {
         h += comValeurVerteHtml(data, S.type);
       }
       const lk = comLiensHash(data.insee, S.type, null);
-      h += `<p class="comlinks"><a class="btnlink" href="${comEsc(lk.estimer)}">Estimer un bien dans cette commune</a> <a class="btnlink" href="${comEsc(lk.investir)}">Loyers et rendement</a> <a class="btnlink" id="comLkPro" href="${comEsc(lk.prospection)}">DPE récents</a></p>`;
+      h += `<p class="comlinks"><a class="btnlink" href="${comEsc(lk.estimer)}">Estimer un bien dans cette commune</a> <a class="btnlink" href="${comEsc(lk.investir)}">Loyers et rendement</a> <a class="btnlink" id="comLkPro" href="${comEsc(lk.prospection)}">DPE récents</a> <a class="btnlink" href="#/communes?insee=${encodeURIComponent(data.insee)}&amp;type=${S.type === "M" ? "M" : "A"}">Comparer avec d'autres communes</a></p>`;
       h += `<div id="comPassoires"></div>`;
       h += comMethodHtml(data, meta, S.type);
       out.innerHTML = h;
@@ -743,4 +743,5 @@ if (typeof document !== "undefined") {
     if (titre) titre.focus({ preventScroll: false });
   }
   window.routeCommune = routeCommune;
+  window.comFetchCommune = comFetchCommune; // cache des fichiers partagé avec le comparateur (js/comparateur-communes.js)
 }
