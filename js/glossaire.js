@@ -94,12 +94,15 @@ function modeDetailleLire(stockage) {
 let modeDetailleEtat = null;
 function modeDetaille() { if (modeDetailleEtat == null) modeDetailleEtat = modeDetailleLire(); return modeDetailleEtat; }
 // Attribut à placer sur un <details class="mdet"> au moment du rendu : " open" en mode détaillé.
-function mdetOpen() { return modeDetaille() ? " open" : ""; }
+// État choisi par le lecteur pour chaque clé de bloc (événement toggle) : conservé d'un rendu à l'autre, y compris pour les blocs
+// remplis de façon asynchrone (verdict, repères) ; remis à zéro à chaque bascule de mode.
+const mdetChoix = new Map();
+function mdetOpen(k) { const v = k != null && mdetChoix.has(k) ? mdetChoix.get(k) : modeDetaille(); return v ? " open" : ""; }
 // Bloc repliable « Détails… » (HTML). k : clé stable (état ouvert conservé d'un rendu à l'autre, mdetGarder) ; resume : libellé
 // (texte brut, échappé ici) ; contenu : HTML déjà échappé.
 function mdetHtml(k, resume, contenu) {
   const e = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  return `<details class="mdet" data-k="${e(k)}"${mdetOpen()}><summary>${e(resume)}</summary>${contenu}</details>`;
+  return `<details class="mdet" data-k="${e(k)}"${mdetOpen(k)}><summary>${e(resume)}</summary>${contenu}</details>`;
 }
 // Avant de remplacer le contenu de el : mémorise les blocs « Détails » ouverts ou fermés par le lecteur, et le focus ; la fonction
 // renvoyée les rétablit après le nouveau rendu (case « Déduire les dépendances », ajustement recalculé…).
@@ -123,6 +126,7 @@ function modeDetailleSet(on) {
   try { localStorage.setItem(MODE_DETAIL_CLE, on ? "1" : "0"); } catch { /* stockage bloqué : préférence de la session seulement */ }
   modeDetailleAppliquer();
   if (typeof document !== "undefined") for (const d of document.querySelectorAll("details.mdet")) d.open = !!on;
+  mdetChoix.clear();
 }
 
 // ---------------------------------------------------------------------------
@@ -206,7 +210,9 @@ function parcoursMaj() {
   const et = parcoursEtat({ vue, annonce: !!document.getElementById("annonce")?.value.trim(), recherche: !!st.listHash,
     nbRes: (st.rows || []).length, fiche: f && !document.getElementById("detail")?.hidden ? f.numero : "", onglet: f ? f.tab : "",
     ficheParcours: Parcours.fiche, masque: parcoursMasque() });
-  const href = et && et.action && et.action.type === "fiche" && typeof Router !== "undefined" ? Router.ficheHash(Parcours.fiche, "marche") : "";
+  const t = et && et.action && et.action.type;
+  const href = t === "fiche" && typeof Router !== "undefined" ? Router.ficheHash(Parcours.fiche, "marche")
+    : t === "investir" && f ? parcoursLienInvestir(document.querySelector('#dRendement a[href^="#/investir"]')?.getAttribute("href") || "", parcoursPrix(f)) : "";
   const html = parcoursHtml(et, { href });
   if (box.dataset.html === html) return; // rien de changé : boutons conservés (focus)
   const focus = box.contains(document.activeElement) ? document.activeElement.dataset.pc || "" : null;
@@ -247,6 +253,11 @@ if (typeof document !== "undefined" && document.addEventListener) {
     }
   });
   document.addEventListener("input", e => { if (e.target && e.target.id === "annonce") parcoursMaj(); });
+  // toggle ne remonte pas : écoute en capture. Seuls les changements contraires au mode sont retenus comme choix du lecteur.
+  document.addEventListener("toggle", e => {
+    const d = e.target;
+    if (d && d.matches && d.matches("details.mdet[data-k]")) { if (d.open === modeDetaille()) mdetChoix.delete(d.dataset.k); else mdetChoix.set(d.dataset.k, d.open); }
+  }, true);
   window.addEventListener("hashchange", () => {
     if (!/^#\/(bien|investir)/.test(location.hash)) Parcours.fiche = ""; // parcours quitté : la fiche d'origine est oubliée
     setTimeout(parcoursMaj, 0); // après route() (js/router.js), qui met la vue à jour

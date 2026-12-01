@@ -42,13 +42,14 @@ test("compléments d'adresse : noms propres seuls écartés (faux négatifs), in
   const c = (l, b, n) => R.complementParts({ complement_adresse_logement: l, complement_adresse_batiment: b, nom_residence: n, numero_etage_appartement: 0 });
   // Noms seuls (capitales initiales, aucun mot d'adresse) : écartés dans le logement et la résidence
   for (const v of ["DUPONT", "Jean Martin", "MARTIN Pierre", "Martin-Durand", "O'Neil", "DUPONT 080125", "Belvédère", "dupont",
-    "Chez Martin", "Famille Leroy", "Client Bernard", "Propriétaire : Durand", "Réf 1234", "Dossier 22", "Locataire Petit"]) {
+    "Chez Martin", "Famille Leroy", "D. Dupont", "L. Martin", "N. Petit", "J. Dupont", "Client Bernard", "Propriétaire : Durand", "Réf 1234", "Dossier 22", "Locataire Petit"]) {
     assert.deepEqual(c(v, null, null), [], `logement : ${v}`);
     assert.deepEqual(c(null, null, v), [], `résidence : ${v}`);
   }
   // Vraies indications : gardées
   for (const v of ["Droite", "Gauche", "RDC", "Rez-de-chaussée", "Fond de cour", "Porte 39", "Apt 12", "3/4", "321", "Etage : 2ème 822", "PG",
-    "Duplex", "Studio", "Côté jardin", "Sous-sol", "Lot B", "T3", "1er étage gauche", "Bâtiment B escalier 2"])
+    "Duplex", "Studio", "Côté jardin", "Sous-sol", "Lot B", "T3", "1er étage gauche", "Bâtiment B escalier 2", "Logt 3", "Lgt 12", "Type 2",
+    "Niv 2", "Pièce 2", "Second", "Mansarde", "Souplex", "Longère", "Chalet", "N° 12", "L'Orangerie"])
     assert.deepEqual(c(v, null, null), [{ k: "logement", v }], v);
   for (const v of ["Les Tilleuls", "Le Clos Fleuri", "Résidence Les Tilleuls", "Domaine des Pins", "Parc Monceau", "La Roseraie"])
     assert.deepEqual(c(null, null, v), [{ k: "residence", v }], v);

@@ -83,8 +83,10 @@ input[type=checkbox], input[type=radio] { width:18px !important; height:18px !im
 .promenu .hint { display:block; font-weight:400; }
 .promenu .pronote { padding:6px 10px 2px; margin:4px 0 0; border-top:1px solid var(--line); }
 @media (max-width:900px) { .tabpro > button { padding:12px 14px; } }
-@media (max-width:420px) {
-  .tabpro > button { padding:12px 9px; font-size:14px; }
+.kpis.kpis-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@media (max-width:900px) { .kpis.kpis-2 { grid-template-columns:1fr; } }
+@media (max-width:420px) { .tabpro > button { padding:12px 9px; font-size:14px; } }
+@media (max-width:640px) {
   .tabpro { position:static; } /* menu calé sur la largeur de l'en-tête plutôt que sur le bouton */
   header { position:relative; }
   .promenu { left:16px; right:16px; top:auto; min-width:0; max-width:none; } /* sous le bouton (position statique) */

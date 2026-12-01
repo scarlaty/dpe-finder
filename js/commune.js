@@ -236,7 +236,8 @@ const comZone = (data, type) => (data && data.indice && ((type === "M" && data.i
 const comAnneesPeriode = p => p && p.debut && p.fin ? `${String(p.debut).slice(0, 4)} à ${String(p.fin).slice(0, 4)}` : "";
 // Période exacte du fichier (« du 02/07/2021 au 31/12/2025 ») : mêmes dates que la méthode et le pied de page, lues dans les
 // données plutôt qu'écrites en dur (la période des agrégats diffère de celle de l'API DVF de l'onglet Marché d'une fiche).
-// Fonction unique periodeTexte (js/rules.js, chargé avant ce fichier ; lu par require sous Node).
+// Période : fonction unique periodeTexte (js/rules.js, chargé avant ce fichier ; lu par require sous Node). comFmtDate ne sert
+// plus qu'aux dates isolées (génération des données).
 const comPeriodeDates = typeof periodeTexte === "function" ? periodeTexte
   : typeof require === "function" ? require("./rules.js").periodeTexte : () => "";
 
@@ -721,7 +722,9 @@ if (typeof document !== "undefined") {
       h += `<div id="comTension"></div><details class="pro-outil" id="comPassoiresDet"${ouvrirPas ? " open" : ""}><summary>Outils pro : passoires F et G de la commune (prospection)</summary>`
         + `<p class="hint">Liste de logements classés F ou G, identifiables par leur adresse : réservée à un usage professionnel, dans le respect du RGPD (information des personnes, droit d'opposition).</p><div id="comPassoires"></div></details>`;
       h += comMethodHtml(data, meta, S.type);
+      const pasOuvert = !!out.querySelector("#comPassoiresDet")?.open; // changement de type : bloc laissé ouvert par le lecteur
       out.innerHTML = h;
+      if (pasOuvert) { const d = out.querySelector("#comPassoiresDet"); if (d) d.open = true; }
       drawCharts();
       if (typeof tensionRender === "function") tensionRender($c("comTension"), { insee: data.insee, data }); // zone tendue, recensement, rotation
       if (t) {
@@ -751,7 +754,10 @@ if (typeof document !== "undefined") {
         try { renderPassoires({ insee: data.insee, data, type: S.type, el: $c("comPassoires") }); } catch { /* module tiers : n'empêche pas la vue */ }
       }
       comKeep = { host, insee: data.insee, type: S.type };
-      if (ouvrirPas) { ouvrirPas = false; comVoirPassoires(host); }
+      if (ouvrirPas) { // passoires=1 consommé : retiré de l'URL (sinon l'onglet Commune rouvrirait le bloc, et le menu serait sans effet)
+        ouvrirPas = false; comVoirPassoires(host);
+        if (actif()) try { history.replaceState(null, "", comHash(S)); } catch { /* sans historique */ }
+      }
       if (comResize) window.removeEventListener("resize", comResize);
       comResize = (() => {
         let w = (document.getElementById("comEvo") || {}).clientWidth, tm = null;

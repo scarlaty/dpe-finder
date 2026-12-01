@@ -42,11 +42,31 @@ Branche `fix/suivi-ux` (depuis `main`). Traite A5 (mode simple, réduction des f
 - Essai réel (serveur http local, Chromium via playwright-core, 1366×900 et 390×844) : accueil et menu Outils pro (dans l'écran,
   Échap), parcours complet sur une annonce de Lyon 3e (DPE trouvé, fiche, Marché, Investir prérempli au prix de l'annonce, retour à la
   fiche), Marché en mode simple (5 blocs « Détails » repliés, une estimation visible) puis détaillé (5 ouverts, préférence conservée
-  au rechargement), blocs ouverts et focus conservés par « Déduire les dépendances », Prospection par le menu, Passoires depuis la
+  au rechargement), blocs ouverts et focus conservés par « Déduire les dépendances » (les mêmes essais rejoués après la revue), Prospection par le menu, Passoires depuis la
   commune affichée (bloc ouvert, focus sur son résumé), route `#/prospection` directe ; aucun débordement horizontal ; console sans
   erreur ni violation CSP.
 
+## Revue indépendante (agent distinct, lecture seule)
+
+Aucun BLOQUANT. Corrigé après revue :
+
+- MAJEUR — initiales « D. Dupont », « L. Martin », « N. Petit » non masquées (jetons d'une lettre pris pour des articles ou « n° ») :
+  jetons d'une lettre ignorés, seuls « l' » / « d' » élidés comptent comme articles ; testé.
+- Faux positifs (« Logt 3 », « Type 2 », « Niv 2 », « Pièce 2 », « Mansarde », « Souplex », « Longère », « Chalet »…) : mots ajoutés.
+- `passoires=1` resté dans l'URL après le premier rendu (menu sans effet au second clic, onglet Commune qui rouvrait le bloc) : retiré
+  par `replaceState`, navigation forcée depuis le menu ; bloc Passoires ouvert conservé au changement de type (vérifié en navigateur).
+- État des blocs « Détails » perdu pour les blocs remplis de façon asynchrone (repères, ajustement) : table des choix du lecteur
+  (`mdetChoix`, événement `toggle`), consultée à chaque rendu, remise à zéro à la bascule de mode.
+- Menu Outils pro : placement pleine largeur jusqu'à 640 px (vérifié à 520, 600, 640, 700 px, sans débordement) ; fermeture extérieure
+  sur `pointerdown` (iOS) ; « (section actuelle) » annoncé sur le bouton dans Prospection.
+- NIT : lien « Étape suivante : rentabilité » calculé dès l'affichage (clic milieu) ; carte d'estimation non recréée si inchangée ;
+  grille à 2 colonnes pour les prix au m² du secteur ; aide de la bascule raccourcie ; commentaire de `comFmtDate`.
+
 ## Non corrigé (signalé)
+
+- Noms à particule (« Le Gall », « De Souza ») et noms en minuscules de deux mots (« dupont jean ») passent : « le », « de » sont aussi
+  des articles de noms de résidence (« Le Belvédère »), indiscernables sans liste de noms.
+- Noms de résidence d'un seul mot (« Bellevue », « Saint-Exupéry ») masqués (en cas de doute, masquer).
 
 - `js/passoires.js` (hors périmètre de ce lot) affiche et exporte encore le complément **brut** (`pasComplement`) : à brancher sur
   `complementParts` (noms de clients possibles dans la liste des passoires).

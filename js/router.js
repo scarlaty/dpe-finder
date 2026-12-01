@@ -208,7 +208,7 @@ $("#tabs").addEventListener("click", e => {
   const p = e.target.closest("a[data-pro]");
   if (p) { // commune affichée, sinon la dernière consultée
     e.preventDefault(); proMenu(false);
-    Router.navigate(lienPassoires(vueOf(location.hash) === "commune" ? location.hash : Router.lastHash.commune));
+    Router.navigate(lienPassoires(vueOf(location.hash) === "commune" ? location.hash : Router.lastHash.commune), true); // même hash : relancé
     return;
   }
   const a = e.target.closest("a[data-tab]");
@@ -222,13 +222,20 @@ $("#tabs").addEventListener("click", e => {
 $("#tabs").addEventListener("keydown", e => {
   if (e.key === "Escape" && $("#proMenuBtn")?.getAttribute("aria-expanded") === "true") { e.preventDefault(); proMenu(false, true); }
 });
-document.addEventListener("click", e => { if (!e.target.closest || !e.target.closest(".tabpro")) proMenu(false); });
+// pointerdown plutôt que click : iOS Safari n'émet pas de click sur une zone non interactive.
+document.addEventListener("pointerdown", e => { if (!e.target.closest || !e.target.closest(".tabpro")) proMenu(false); });
 document.addEventListener("focusin", e => { if (!e.target.closest || !e.target.closest(".tabpro")) proMenu(false); });
 // Vue autonome d'un hash (estimer, investir, prospection) ou null.
 const vueOf = h => (/^#\/(estimer|investir|prospection|commune|communes)(?:\?|$)/.exec(h || "") || [])[1] || null;
 function markTab(id) {
   $$("#tabs a").forEach(a => a.dataset.tab === id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  $("#proMenuBtn")?.classList.toggle("actif", OUTILS_PRO.some(o => o.id === id)); // vue d'un outil pro : bouton du menu souligné
+  const b = $("#proMenuBtn"), actif = OUTILS_PRO.some(o => o.id === id); // vue d'un outil pro : bouton souligné et annoncé
+  if (b) {
+    b.classList.toggle("actif", actif);
+    const sr = b.querySelector(".sr");
+    if (actif && !sr) b.insertAdjacentHTML("beforeend", `<span class="sr"> (section actuelle)</span>`);
+    else if (!actif && sr) sr.remove();
+  }
 }
 
 window.addEventListener("hashchange", e => {

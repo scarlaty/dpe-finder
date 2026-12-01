@@ -404,7 +404,7 @@ function renderMarket({ token, r, ll, R, typeLabel, idx, index, idxErr, all, com
     // Mode simple (js/glossaire.js) : une seule estimation visible (celle du moteur, ajustée selon l'étiquette une fois le verdict
     // chargé) ; les deux médianes au m² du secteur et leurs fourchettes 25–75 % sont repliées dans « Détails ».
     html += `<div class="kpis kpis-1">${mkKpiEstimation(uc, surf, R)}</div>
-    ${mkDet("mk-secteur", "Détails : prix au m² du secteur (médianes et fourchettes 25–75 %)", `<div class="kpis">
+    ${mkDet("mk-secteur", "Détails : prix au m² du secteur (médianes et fourchettes 25–75 %)", `<div class="kpis kpis-2">
       <div class="kpi"><div class="k">Prix au m² constaté</div>
         <div class="v">${eur(quantile(m2, .5))}</div>
         <div class="s">Médiane des <b>prix réellement payés</b>, chacun à sa date de vente (${fmtDate(dates[0])} → ${fmtDate(dates[dates.length - 1])}).<br>Fourchette 25–75 % : ${eur(quantile(m2, .25))} – ${eur(quantile(m2, .75))}</div></div>
@@ -522,10 +522,9 @@ function mkMajEstimation(aj, etiq) {
   const el = typeof document !== "undefined" && document.getElementById("mkEstKpi");
   if (!el || !mkEst || mkEst.token !== marketToken) return;
   const html = mkKpiEstimation(mkEst.uc, mkEst.surf, mkEst.R, aj, etiq);
-  const ouvert = el.querySelector("details.mdet")?.open;
+  if (el.dataset.src === html) return; // inchangée (ex. frappe dans le prix de l'annonce)
   el.outerHTML = html;
-  const d = document.querySelector("#mkEstKpi details.mdet");
-  if (d && ouvert != null) d.open = ouvert;
+  const n = document.getElementById("mkEstKpi"); if (n) n.dataset.src = html;
 }
 // Bloc repliable « Détails… » (js/glossaire.js) ; module absent : contenu affiché tel quel.
 const mkDet = (k, resume, contenu) => typeof mdetHtml === "function" ? mdetHtml(k, resume, contenu) : contenu;
