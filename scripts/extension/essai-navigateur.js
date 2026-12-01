@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Essai réel de l'extension dans Chromium (Playwright), sans visiter les portails : les adresses www.leboncoin.fr et www.seloger.com
-// sont interceptées et servies par les fixtures réduites de tests/fixtures/extension/ (aucune requête ne part vers les portails).
-// geo.api.gouv.fr et scarlaty.github.io (données publiques) sont interrogés réellement par le service worker, ainsi que
-// tabular-api.data.gouv.fr et loyerconforme.com pour la section « Investir » (annonce synthétique à Lille, commune encadrée).
+// Essai réel de l'extension dans Chromium (Playwright), sans visiter les portails : les adresses www.leboncoin.fr, www.seloger.com et
+// www.pap.fr sont interceptées et servies par les fixtures réduites de tests/fixtures/extension/ (aucune requête ne part vers les
+// portails). geo.api.gouv.fr et scarlaty.github.io (données publiques) sont interrogés réellement par le service worker, ainsi que
+// tabular-api.data.gouv.fr et loyerconforme.com pour la section « Investir » (annonce synthétique à Lille, commune encadrée), et
+// apicarto.ign.fr et app.dvf.etalab.gouv.fr (recherche de la vente DVF d'une annonce suivie fictive : quelques requêtes).
 //   PLAYWRIGHT_CORE=<chemin du module playwright-core> [CHROMIUM=<chemin de chrome.exe>] node scripts/extension/essai-navigateur.js [--visible]
 // Vérifie : panneau affiché (Shadow DOM fermé lu par CDP), données lues, historique et baisse de prix, navigation interne (SPA),
 // contenu hostile inséré comme texte, bouton vers le site, menu (liste, suppression), absence d'erreur dans la console ; pages de
@@ -48,7 +49,13 @@ const PAGES = {
   // Pages de résultats de recherche (badges)
   "/recherche": () => page("lbc-recherche.html"),
   "/classified-search": () => page("sl-recherche.html"),
+  "/annonces/appartement-montreuil-93100-r400000001": () => page("pap-annonce.html"),
 };
+// Annonce suivie fictive à Gentilly (position arrondie, 1re publication il y a plus de 4 mois) : la recherche de sa vente interroge
+// réellement apicarto.ign.fr et app.dvf.etalab.gouv.fr (données publiques ; résultat selon les ventes publiées).
+const SUIVIE_DVF = { cle: "pap:400000077", site: "pap", id: "400000077", url: "https://www.pap.fr/annonces/appartement-gentilly-94250-r400000077",
+  prem: "2026-02-01", der: "2026-03-01", derTs: Date.parse("2026-03-01T10:00:00Z"), prix: [{ j: "2026-02-01", p: 139000 }], type: "appartement",
+  surface: 26, pieces: 1, cp: "94250", ville: "Gentilly", insee: "94037", datePub: "2026-02-01", pos: { lat: 48.814, lng: 2.342, prec: "rue" } };
 
 // Badges des pages de résultats (Shadow DOM fermé, lus par CDP) : pour chacun, premier lien et id de la carte qui le contient.
 async function badgesListe(cdp) {
@@ -125,7 +132,7 @@ async function cliquer(cdp, pageObj, backendNodeId) {
   });
   const erreurs = [], requetesPortails = [];
   try {
-    await ctx.route(/^https:\/\/www\.(leboncoin\.fr|seloger\.com)\//, route => {
+    await ctx.route(/^https:\/\/(www\.)?(leboncoin\.fr|seloger\.com|pap\.fr)\//, route => {
       const u = new URL(route.request().url());
       const f = PAGES[u.pathname];
       requetesPortails.push(u.pathname);
@@ -142,11 +149,13 @@ async function cliquer(cdp, pageObj, backendNodeId) {
     });
 
     // 1. Leboncoin : 1re visite (prix 249 900 €) après une visite simulée à 265 000 € (historique importé par le service worker)
-    await sw.evaluate(async () => {
+    //    (+ l'annonce suivie de Gentilly, pour la recherche DVF de l'étape 5)
+    await sw.evaluate(async suivie => {
       await chrome.storage.local.set({ historique: { v: 1, annonces: { "lbc:3000000001": { cle: "lbc:3000000001", site: "lbc", id: "3000000001",
         url: "https://www.leboncoin.fr/ad/ventes_immobilieres/3000000001", prem: "2026-10-01", der: "2026-10-01", derTs: Date.parse("2026-10-01T10:00:00Z"),
-        prix: [{ j: "2026-10-01", p: 265000 }], type: "appartement", surface: 58, dpe: "D", ges: "B", conso: 182, gesVal: 9, cp: "37210", insee: "37281" } } } });
-    });
+        prix: [{ j: "2026-10-01", p: 265000 }], type: "appartement", surface: 58, dpe: "D", ges: "B", conso: 182, gesVal: 9, cp: "37210", insee: "37281" },
+        [suivie.cle]: suivie } }, prefs: { dvf: false } }); // recherche DVF désactivée jusqu'à l'étape 4 ter (historique inchangé pendant les badges)
+    }, SUIVIE_DVF);
     const p1 = await ctx.newPage();
     const cdp1 = await ctx.newCDPSession(p1);
     await p1.goto("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000001");
@@ -261,20 +270,45 @@ async function cliquer(cdp, pageObj, backendNodeId) {
     if (process.env.CAPTURE_LISTE) await p5.screenshot({ path: process.env.CAPTURE_LISTE });
     await p5.close(); await p6.close();
 
-    // 5. Historique et menu de l'extension
-    const h = await sw.evaluate(async () => (await chrome.storage.local.get("historique")).historique);
-    const cles = Object.keys(h.annonces).sort();
-    verifier(cles.includes("lbc:3000000001") && cles.includes("lbc:3999999999") && cles.includes("seloger:26TESTNOUV02") && cles.includes("seloger:26TESTANCN01"), "4 annonces enregistrées", cles.join(", "));
-    const json = JSON.stringify(h);
-    verifier(!/description|fictif|lat"|lng"/.test(json), "ni description ni coordonnées stockées");
+    // 4 ter. PAP : JSON-LD, étiquettes affichées, plan (position à la rue près → recherche de la vente DVF annoncée)
+    await sw.evaluate(async () => { const r = await chrome.storage.local.get("prefs"); await chrome.storage.local.set({ prefs: { ...(r.prefs || {}), dvf: true } }); });
+    const pPap = await ctx.newPage();
+    const cdpPap = await ctx.newCDPSession(pPap);
+    await pPap.goto("https://www.pap.fr/annonces/appartement-montreuil-93100-r400000001");
+    pan = await attendrePanneau(cdpPap, p => /389 000 €/.test(p.texte) && /Prix au m² et ventes de la commune/.test(p.texte) && !/Chargement des ventes/.test(p.texte));
+    verifier(!!pan && /61 m²/.test(pan.texte) && /C \(132 kWh/.test(pan.texte) && /A \(4 kg/.test(pan.texte) && /Montreuil \(93100\)/.test(pan.texte), "PAP : annonce lue (prix, surface, DPE et GES)", pan && pan.texte.slice(0, 400));
+    verifier(!!pan && !/480 kWh|classe G/.test(pan.texte), "PAP : bloc « annonces similaires » ignoré");
+    verifier(!!pan && /Recherche de la vente dans DVF/.test(pan.texte) && /6 mois/.test(pan.texte), "PAP : recherche de la vente DVF annoncée, délai de publication expliqué", pan && pan.texte.match(/Historique[^]*$/)?.[0]);
+
+    // 5. Historique et menu de l'extension (recherche DVF déclenchée à l'ouverture du menu, pour l'annonce suivie de Gentilly)
+    const hDvf = await sw.evaluate(async () => (await chrome.storage.local.get("historique")).historique);
+    const clesHisto = Object.keys(hDvf.annonces).sort();
+    verifier(["lbc:3000000001", "lbc:3999999999", "seloger:26TESTNOUV02", "seloger:26TESTANCN01", "pap:400000001"].every(c => clesHisto.includes(c)), "annonces enregistrées (Leboncoin, SeLoger, PAP)", clesHisto.join(", "));
+    const posPap = hDvf.annonces["pap:400000001"] && hDvf.annonces["pap:400000001"].pos;
+    verifier(!!posPap && posPap.lat === 48.861 && posPap.lng === 2.443 && posPap.prec === "rue", "PAP : position arrondie (≈ 100 m) seule conservée", JSON.stringify(posPap));
+    const jsonHisto = JSON.stringify(Object.values(hDvf.annonces).map(({ pos, ...x }) => x));
+    verifier(!/description|fictif|lat"|lng"/.test(jsonHisto) && !/48\.8612|2\.4431/.test(JSON.stringify(hDvf)), "ni description ni coordonnées précises stockées");
     const pop = await ctx.newPage();
     await pop.goto(`chrome-extension://${extId}/popup/popup.html`);
     await pop.waitForSelector("#liste li");
     const n = await pop.locator("#liste li").count();
-    verifier(n === 4, "menu : 4 annonces listées", String(n));
+    verifier(n === 6, "menu : 6 annonces listées", String(n));
+    // Recherche DVF : un lot part à l'ouverture du menu ; on attend l'état enregistré (réseau réel vers l'IGN et DVF)
+    let dvfEtat = null;
+    // (état provisoire « erreur » écrit avant les requêtes du lot, remplacé par le résultat)
+    for (let i = 0; i < 150 && !(dvfEtat && dvfEtat.s !== "erreur"); i++) { await pause(500); dvfEtat = await sw.evaluate(async c => ((await chrome.storage.local.get("historique")).historique.annonces[c] || {}).dvf || null, SUIVIE_DVF.cle); }
+    verifier(!!dvfEtat && ["trouvee", "ambigu", "aucune"].includes(dvfEtat.s), "DVF : recherche faite à l'ouverture du menu (IGN + DVF)", JSON.stringify(dvfEtat));
+    const lot = await sw.evaluate(async () => (await chrome.storage.local.get("dvfLot")).dvfLot);
+    verifier(!!lot && Date.now() - lot.t < 120000, "DVF : lot horodaté (prochain lot au plus tôt dans 6 heures)");
+    if (dvfEtat && dvfEtat.s !== "aucune") {
+      await pop.reload(); await pop.waitForSelector("#liste li");
+      const t = await pop.locator("#liste").innerText();
+      verifier(dvfEtat.s === "trouvee" ? /Vendue probablement le \d\d\/\d\d\/\d{4} à .* €/.test(t) && /Correspondance probable/.test(t) : /Plusieurs ventes DVF compatibles/.test(t), "menu : vente DVF probable affichée", t.slice(0, 600));
+    }
+    await pop.reload(); await pop.waitForSelector("#liste li");
     verifier(await pop.locator("#liste").getByText("−15 100 €").count() === 1, "menu : baisse affichée");
     await pop.locator("#liste li button").first().click();
-    await pop.waitForFunction(() => document.querySelectorAll("#liste li").length === 3);
+    await pop.waitForFunction(() => document.querySelectorAll("#liste li").length === 5);
     verifier(true, "menu : suppression d'une annonce");
     verifier(await pop.locator("#autorisation").isHidden(), "autorisations d'hôte accordées");
 

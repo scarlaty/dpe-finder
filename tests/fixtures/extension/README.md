@@ -1,6 +1,7 @@
 # Fixtures de l'extension (lot 8)
 
-Pages d'annonces **réduites et anonymisées**, utilisées par `tests/extension.test.js` (adaptateurs Leboncoin et SeLoger) et par
+Pages d'annonces **réduites et anonymisées** (ou synthétiques), utilisées par `tests/extension.test.js` (adaptateurs Leboncoin et
+SeLoger), `tests/extension-portails-dvf.test.js` (PAP, vente DVF) et par
 l'essai de l'extension dans Chromium (`scripts/extension/essai-navigateur.js`, pages servies par interception, sans requête vers les
 portails).
 
@@ -30,6 +31,14 @@ parseurs open source récents, sans reprise de leurs fichiers :
   `keyfacts`, `address`) : [scrapfly-scrapers](https://github.com/scrapfly/scrapfly-scrapers) (`seloger-scraper/seloger.py`, licence non
   déclarée : structure seulement) et [appart-scrapper](https://github.com/dRAOUF1/appart-scrapper) (`scraper/seloger.py`, septembre
   2026, sans licence : structure seulement). Format moins sûr que celui de Leboncoin.
+
+| `pap-annonce.html` | **synthétique** (structure relevée sur une page publique PAP le 1er décembre 2026, aucune donnée reprise) | JSON-LD `Product` (sku `vente-400000001`, prix, surface, pièces, type, adresse avec rue fictive), étiquettes actives `.energy-indice` / `.ges-indice`, `.item-date`, plan `#carte_mappy[data-thunderforest]`, bloc fictif « annonces similaires » (autre DPE, ne doit jamais être lu) |
+
+`pap-annonce.html` est entièrement écrite pour les tests (id, prix, surface, rue, coordonnées, description et dates fictifs) : elle
+reproduit seulement la forme des éléments lus par `extension/content/adapters/pap.js`.
+
+Les ventes DVF des tests de l'écart annonce / vente (`tests/extension-portails-dvf.test.js`) sont des lignes synthétiques au format de
+l'API `app.dvf.etalab.gouv.fr/api/mutations3`.
 
 **Anonymisation** : identifiants d'annonce remplacés (Leboncoin 3000000001, 3000000002 ; SeLoger 270000001, 26TESTANCN01,
 26TESTNOUV02), clés UUID des certificats remplacées, descriptions, titres Leboncoin, référence

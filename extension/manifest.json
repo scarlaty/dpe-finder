@@ -9,20 +9,23 @@
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "background": {
     "service_worker": "bg.js",
-    "scripts": ["core/annonce.js", "core/marche.js", "store.js", "lib/investir.js", "lib/encadrement.js", "bg-investir.js", "bg.js"]
+    "scripts": ["core/annonce.js", "core/marche.js", "core/dvf.js", "lib/dvf.js", "store.js", "lib/investir.js", "lib/encadrement.js", "bg-investir.js", "bg.js"]
   },
   "permissions": ["storage"],
   "host_permissions": [
     "https://www.leboncoin.fr/*",
     "https://www.seloger.com/*",
+    "https://www.pap.fr/*",
     "https://geo.api.gouv.fr/*",
     "https://scarlaty.github.io/*",
+    "https://apicarto.ign.fr/*",
+    "https://app.dvf.etalab.gouv.fr/*",
     "https://tabular-api.data.gouv.fr/*",
     "https://loyerconforme.com/*"
   ],
   "content_scripts": [
     {
-      "matches": ["https://www.leboncoin.fr/*", "https://www.seloger.com/*"],
+      "matches": ["https://www.leboncoin.fr/*", "https://www.seloger.com/*", "https://www.pap.fr/*"],
       "js": [
         "lib/parse.js",
         "lib/site.js",
@@ -33,7 +36,9 @@
         "core/renta.js",
         "content/adapters/lbc.js",
         "content/adapters/seloger.js",
+        "content/adapters/pap.js",
         "content/adapters/generic.js",
+        "core/dvf.js",
         "content/lire.js",
         "content/panel.js",
         "content/liste.js",
@@ -51,7 +56,7 @@
     "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://geo.api.gouv.fr https://scarlaty.github.io https://tabular-api.data.gouv.fr https://loyerconforme.com"
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://geo.api.gouv.fr https://scarlaty.github.io https://apicarto.ign.fr https://app.dvf.etalab.gouv.fr https://tabular-api.data.gouv.fr https://loyerconforme.com"
   },
   "browser_specific_settings": {
     "gecko": {

@@ -45,6 +45,9 @@ function lbcDepuisNextData(texteJson, url) {
     inseeIndice: val("district_id"), // probablement le code INSEE, non garanti : seulement un indice pour geo.api.gouv.fr, jamais stocké
     lat: typeof loc.lat === "number" ? loc.lat : null,
     lng: typeof loc.lng === "number" ? loc.lng : null,
+    // Position à la rue près si l'annonceur a donné une adresse (location.source « address », type « street » / « address » /
+    // « housenumber ») ; sinon centre de la commune (recherche de la vente DVF : core/dvf.js).
+    precPos: loc.source === "address" && /^(street|address|housenumber)$/.test(String(loc.type || "")) ? "rue" : "commune",
     geoPrecis: loc.type === "street" || loc.type === "address", // sinon (« city »…) : centre de la commune, trop imprécis pour une zone d'encadrement
     datePub: ad.first_publication_date,
     dateMaj: ad.index_date,

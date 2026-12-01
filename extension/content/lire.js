@@ -1,12 +1,14 @@
 // ---------------------------------------------------------------------------
 // Lecture d'une annonce à partir d'un instantané de la page (pur : testable sous Node).
-// instantane : { url, scripts: [{ id, type, texte }], criteres: { data-qa-id: texte }, prixTexte, titre, texteVisible }
-// → { annonce (modèle de core/annonce.js, avec description), perime, raison } ou null si la page n'est pas une annonce prise en charge.
-// Dépend de : core/annonce.js, adapters/lbc.js, adapters/seloger.js, adapters/generic.js, lib/parse.js (globales ou require).
+// instantane : { url, scripts: [{ id, type, texte }], criteres: { data-qa-id: texte }, prixTexte, titre, texteVisible, pap (papInstantane) }
+// → { annonce (modèle de core/annonce.js, avec description), perime, raison } ou null si la page n'est pas une annonce prise en charge ;
+//   { annonce: null, horsVente: true } pour une location PAP (même forme d'URL que les ventes).
+// Dépend de : core/annonce.js, adapters/lbc.js, adapters/seloger.js, adapters/pap.js, adapters/generic.js, lib/parse.js (globales ou require).
 // ---------------------------------------------------------------------------
 
 const extDeps = typeof module !== "undefined" && typeof require === "function"
-  ? { ...require("../core/annonce.js"), ...require("./adapters/lbc.js"), ...require("./adapters/seloger.js"), ...require("./adapters/generic.js") }
+  ? { ...require("../core/annonce.js"), ...require("./adapters/lbc.js"), ...require("./adapters/seloger.js"), ...require("./adapters/generic.js"),
+    ...require("./adapters/pap.js") }
   : null;
 // Dans le navigateur, les fonctions des autres scripts de contenu sont des déclarations globales du même monde isolé (références
 // directes : selon le navigateur, elles ne sont pas toutes des propriétés de globalThis).
@@ -19,6 +21,8 @@ function extF(nom) {
     case "slIdDepuisUrl": return slIdDepuisUrl;
     case "slDepuisScripts": return slDepuisScripts;
     case "genDepuisJsonLd": return genDepuisJsonLd;
+    case "papIdDepuisUrl": return papIdDepuisUrl;
+    case "papDepuisPage": return papDepuisPage;
     case "extDepuisTexte": return extDepuisTexte;
     case "extFusionner": return extFusionner;
   }
@@ -31,6 +35,8 @@ function extIdentifier(url) {
   if (lbc) return { site: "lbc", id: lbc };
   const sl = extF("slIdDepuisUrl")(url);
   if (sl) return { site: "seloger", id: sl.id };
+  const pap = extF("papIdDepuisUrl")(url);
+  if (pap) return { site: "pap", id: pap };
   return null;
 }
 
@@ -49,6 +55,16 @@ function extLire(inst) {
       if (r.valeurs) { parts.push({ source: "json", valeurs: r.valeurs }); descr = r.valeurs.description || ""; }
     }
     if (!parts.length) parts.push({ source: "dom", valeurs: extF("lbcDepuisDom")(inst.criteres, inst.prixTexte) });
+  } else if (ident.site === "pap") {
+    // PAP : JSON-LD « Product » (prix, surface, pièces, type, commune) et éléments affichés de l'annonce (étiquettes, date, plan).
+    const r = extF("papDepuisPage")(scripts.filter(s => s && /ld\+json/i.test(s.type || "")).map(s => s.texte), inst.pap, inst.url);
+    if (!r.vente) return { annonce: null, horsVente: true, perime: false, raison: "" }; // location : hors du champ de l'extension
+    // Sans JSON-LD, la nature n'est pas connue (même forme d'URL pour les locations) : vente seulement si le titre le dit.
+    if (!r.valeurs && !r.perime && !/\bvente\b/i.test(`${inst.titre || ""} ${String((inst.pap && inst.pap.texte) || "").slice(0, 300)}`))
+      return { annonce: null, horsVente: true, perime: false, raison: "" };
+    perime = r.perime;
+    if (r.valeurs) { parts.push({ source: "jsonld", valeurs: r.valeurs }); descr = r.valeurs.description || ""; }
+    if (r.dom && !perime) parts.push({ source: "dom", valeurs: r.dom });
   } else {
     const r = extF("slDepuisScripts")(scripts.filter(s => s && !s.type).map(s => s.texte), inst.url);
     perime = r.perime;
@@ -58,12 +74,15 @@ function extLire(inst) {
     }
   }
   // JSON-LD : ignoré si les données intégrées sont périmées (il l'est aussi après une navigation interne).
-  const ld = perime ? null : extF("genDepuisJsonLd")(scripts.filter(s => s && /ld\+json/i.test(s.type || "")).map(s => s.texte));
+  const ld = perime || ident.site === "pap" ? null : extF("genDepuisJsonLd")(scripts.filter(s => s && /ld\+json/i.test(s.type || "")).map(s => s.texte));
   if (ld) parts.push({ source: "jsonld", valeurs: ld.valeurs });
   // Texte : description (JSON) pour les valeurs DPE absentes du JSON (kWh, kg CO2) ; sinon titre et blocs de l'annonce affichée
   // (jamais toute la page). Sans description JSON, consommation et émissions lues dans l'affichage ne sont pas retenues : elles
   // entreraient dans l'empreinte « forte » alors qu'elles peuvent venir d'un autre bloc (annonce précédente, annonces similaires).
-  const texte = descr || [inst.titre, inst.texteVisible, ld && ld.texte].filter(Boolean).join("\n");
+  // PAP : blocs de l'annonce lus par papInstantane (titre avec le prix, pièces, surface, description), jamais le reste de la page.
+  // JSON-LD d'une autre annonce que l'URL (page rendue côté serveur : ne devrait pas arriver) : rien n'est lu dans cette page.
+  const visible = ident.site === "pap" ? (inst.pap && !perime && inst.pap.texte) || "" : inst.texteVisible;
+  const texte = descr || (ident.site === "pap" && perime ? "" : [inst.titre, visible, ld && ld.texte].filter(Boolean).join("\n"));
   const tx = extF("extDepuisTexte")(texte);
   if (descr) { delete tx.prix; delete tx.surface; delete tx.cp; } // la description d'une annonce lue en JSON ne remplace pas le JSON
   else { delete tx.conso; delete tx.gesVal; }

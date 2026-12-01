@@ -89,6 +89,7 @@ function slDepuisScripts(textes, url) {
     cp: adr.zipCode || p.estate_postalcode,
     ville: adr.city,
     lat: ll ? ll[0] : null, lng: ll ? ll[1] : null, // centroïde du quartier : approximatif (geoPrecis absent), jamais stocké
+    precPos: ll ? "quartier" : null,
     annee: an && /^\s*\d{4}\s*$/.test(String(an.value)) ? String(an.value).trim() : p.year_of_construction,
     datePub: meta.creationDate,
     dateMaj: meta.updateDate,

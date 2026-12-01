@@ -105,8 +105,9 @@ const ExtPanneau = {
     }
     c.append(...this.blocLecture(a, vue.lecture), ...this.blocMarche(a, vue.marche),
       ...(typeof ExtInvestir !== "undefined" ? ExtInvestir.bloc(vue) : []), // section « Investir » (content/investir.js)
-      ...this.blocHisto(a, vue.histo), ...this.blocLiens(a, actions));
-    c.append(extH("p", { class: "h" }, "Lu sur la page affichée, analysé dans votre navigateur. Seuls le code postal et la commune sont envoyés à geo.api.gouv.fr et au site DPE Finder (données publiques), et à data.gouv.fr si vous ouvrez la section « Investir » (ou l'avez laissée ouverte)."));
+      ...this.blocHisto(a, vue.histo, actions), ...this.blocLiens(a, actions));
+    c.append(extH("p", { class: "h" }, "Lu sur la page affichée, analysé dans votre navigateur. Seuls le code postal et la commune sont envoyés à geo.api.gouv.fr et au site DPE Finder (données publiques), et à data.gouv.fr si vous ouvrez la section « Investir » (ou l'avez laissée ouverte)"
+      + (extPosApprox(a) && !(vue.histo && vue.histo.dvfActif === false) ? " ; pour rechercher la vente, la position arrondie de l'annonce (≈ 100 m) est envoyée au cadastre (IGN) et la commune et la section cadastrale à DVF (Etalab), une fois par semaine au plus." : ".")));
   },
   focus(sel) { const el = this.racine && this.racine.querySelector(sel); if (el) el.focus(); },
 
@@ -147,7 +148,7 @@ const ExtPanneau = {
     return out;
   },
 
-  blocHisto(a, h) {
+  blocHisto(a, h, actions) {
     const out = [extH("h3", null, "Historique (vu sur cet ordinateur)")];
     if (!h) { out.push(extH("p", { class: "h" }, "Historique indisponible.")); return out; }
     if (h.erreur) { out.push(extH("p", { class: "h" }, "Historique indisponible : " + h.erreur)); return out; }
@@ -172,6 +173,21 @@ const ExtPanneau = {
     if (!r.fortes.length && r.faibles.length) {
       const o = r.faibles[0];
       out.push(extH("p", { class: "note" }, `Bien similaire déjà vu le ${extDateFr(o.prem)} (annonce ${nomSite(o)} n° ${o.id}${o.prix ? `, ${extEur(o.prix)}` : ""}) : même étiquette, surface proche, même code postal. Ce peut être un autre bien.`));
+    }
+    out.push(...this.blocDvf(e, actions, h.dvfActif !== false));
+    return out;
+  },
+
+  // Vente DVF probable de l'annonce suivie (core/dvf.js : résultat de la dernière recherche du service worker).
+  blocDvf(e, actions, actif) {
+    const t = typeof dvfTexte === "function" ? dvfTexte(e, Date.now(), actif) : null;
+    if (!t) return [];
+    const out = [extH("p", { class: t.classe ? `note ${t.classe}` : "h" }, t.titre)];
+    if (t.details.length) out.push(extH("ul", { class: "h" }, t.details.map(x => extH("li", null, x))));
+    if (t.lien && actions && extLienAutorise(t.lien)) {
+      const b = extH("button", { type: "button", title: "Ouvre l'onglet Estimer de DPE Finder centré sur la vente (ventes DVF à 150 m)" }, "Voir la vente dans DPE Finder");
+      b.addEventListener("click", () => actions.ouvrir(t.lien));
+      out.push(extH("div", { class: "btns" }, b));
     }
     return out;
   },

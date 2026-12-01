@@ -257,7 +257,7 @@ test("badges : scripts de contenu, menu et garde-fous (textContent, pas de rése
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT, "manifest.json"), "utf8"));
   const js = manifest.content_scripts[0].js;
   assert.ok(js.indexOf("content/liste.js") > js.indexOf("content/panel.js") && js.indexOf("content/badges.js") < js.indexOf("content/detect.js"));
-  assert.deepEqual(manifest.content_scripts[0].matches, ["https://www.leboncoin.fr/*", "https://www.seloger.com/*"]);
+  assert.deepEqual(manifest.content_scripts[0].matches, ["https://www.leboncoin.fr/*", "https://www.seloger.com/*", "https://www.pap.fr/*"]); // PAP : pages d'annonce seulement
   const badges = fs.readFileSync(path.join(EXT, "content", "badges.js"), "utf8");
   assert.doesNotMatch(badges, /innerHTML|insertAdjacentHTML|outerHTML|\bfetch\(|XMLHttpRequest|eval\(/);
   assert.doesNotMatch(badges, /storage\.onChanged|storage\.local/); // l'historique ne transite jamais par la page

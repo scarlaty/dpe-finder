@@ -70,7 +70,7 @@ test("site : fonctions pures extraites (filtrats, contexte à sources injectées
 
 test("copies synchronisées : lib/investir.js et lib/encadrement.js identiques au site, sans DOM ni réseau", () => {
   assert.deepEqual(sync.copiesPerimees(), []);
-  assert.deepEqual(Object.keys(sync.COPIES).sort(), ["encadrement.js", "investir.js"]);
+  assert.deepEqual(Object.keys(sync.COPIES).sort(), ["dvf.js", "encadrement.js", "investir.js"]); // dvf.js : écart annonce / vente DVF
   for (const nom of Object.keys(sync.COPIES)) {
     const s = fs.readFileSync(path.join(EXT, "lib", nom), "utf8");
     assert.match(s, /^\/\/ FICHIER GÉNÉRÉ par scripts\/extension\/sync\.js/);
@@ -412,7 +412,7 @@ test("arrière-plan : quota de stockage dépassé → résultat rendu sans cache
 });
 
 test("manifeste : hôtes ajoutés réellement appelés, CSP connect-src à jour, scripts chargés, menu et déclaration Firefox cohérents", () => {
-  const portails = ["https://www.leboncoin.fr/*", "https://www.seloger.com/*"];
+  const portails = ["https://www.leboncoin.fr/*", "https://www.seloger.com/*", "https://www.pap.fr/*"];
   const api = manifest.host_permissions.filter(h => !portails.includes(h));
   const csp = manifest.content_security_policy.extension_pages;
   const connect = /connect-src ([^;]+)/.exec(csp)[1].trim().split(/\s+/);

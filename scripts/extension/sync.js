@@ -11,6 +11,7 @@
 //   autre chose que « } », « ) » ou « ] » (convention de style du dépôt : le corps est indenté).
 // - lib/investir.js, lib/encadrement.js : extraits de même nature depuis js/investir.js et js/encadrement.js (section « Investir »
 //   du panneau : loyer estimé, rendements, cash-flow, encadrement des loyers).
+// - lib/dvf.js   : même principe, extraits de js/market.js (sections cadastrales, ventes DVF), chargés par l'arrière-plan seulement.
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -41,6 +42,11 @@ const COPIES = {
       "encZoneAuPoint", "encZonesAdmissibles", "encZoneAuto", "encTypeAvertissement", "encLignes", "encValeurs", "encPlafond", "encCalcul",
       "encValiderCsv", "ENC_COLS", "encFiltrerLoyers", "encFiltrerZonage", "encContexteAvec"]]],
   },
+  // Arrière-plan seulement : écart annonce / vente DVF (core/dvf.js)
+  "dvf.js": {
+    description: "sections cadastrales autour d'un point, ventes DVF d'un seul logement",
+    extraits: [["js/market.js", ["bboxCadastre", "geomBbox", "distToBbox", "sectionsFromFeatures", "DVF_ABSENT", "dvfIndisponible", "dv", "dn", "toSales", "carrezOf"]]],
+  },
 };
 
 const ENTETE = src => `// FICHIER GÉNÉRÉ par scripts/extension/sync.js à partir de ${src} : ne pas modifier à la main.\n`;
@@ -57,7 +63,7 @@ function extraireDeclaration(source, nom, fichier = "") {
   return lignes.slice(debut, fin).join("\n");
 }
 
-// Contenu attendu de chaque copie : { "parse.js": texte, "site.js": texte, "investir.js": texte, "encadrement.js": texte }.
+// Contenu attendu de chaque copie : { "parse.js": texte, "site.js": texte, "investir.js": texte, "encadrement.js": texte, "dvf.js": texte }.
 function copiesAttendues() {
   const lire = f => fs.readFileSync(path.join(RACINE, f), "utf8").replace(/\r\n/g, "\n");
   const out = {};

@@ -7,7 +7,10 @@
 //    (encadrement des loyers).
 //  - Navigation interne des portails (SPA) : tabs.onUpdated (changeInfo.url) prévient le script de contenu de l'onglet.
 // ---------------------------------------------------------------------------
-if (typeof importScripts === "function" && typeof stEnregistrer === "undefined") importScripts("core/annonce.js", "core/marche.js", "store.js", "lib/investir.js", "lib/encadrement.js", "bg-investir.js");
+//  - Écart annonce / vente DVF (core/dvf.js) : apicarto.ign.fr (sections cadastrales autour de la position arrondie d'une annonce
+//    suivie) puis app.dvf.etalab.gouv.fr (ventes de ces sections), comme le site ; au plus une fois par semaine et par annonce, par lots
+//    de 3 annonces espacés d'au moins 6 heures, déclenchés à l'ouverture du menu ou au démarrage du navigateur.
+if (typeof importScripts === "function" && typeof stEnregistrer === "undefined") importScripts("core/annonce.js", "core/marche.js", "core/dvf.js", "lib/dvf.js", "store.js", "lib/investir.js", "lib/encadrement.js", "bg-investir.js");
 
 const api = globalThis.browser ?? globalThis.chrome;
 const BG_GEO = "https://geo.api.gouv.fr/communes";
@@ -16,7 +19,7 @@ const BG_CACHE_CLE = "communes";
 const BG_CACHE_MAX = 40;                  // communes gardées en cache (extraits de quelques Ko)
 const BG_CACHE_DUREE = 7 * 864e5;         // 7 jours (les agrégats changent au plus une fois par mois)
 const BG_TIMEOUT = 15000;
-const BG_PORTAILS = /^https:\/\/(?:www\.)?(?:leboncoin\.fr|seloger\.com)\//;
+const BG_PORTAILS = /^https:\/\/(?:www\.)?(?:leboncoin\.fr|seloger\.com|pap\.fr)\//;
 
 // ---- Historique (écritures sérialisées) ----
 let bgFile = Promise.resolve();
@@ -104,6 +107,96 @@ async function bgAutorise() {
   try { return await api.permissions.contains({ origins: BG_ORIGINES }); } catch { return true; }
 }
 
+// ---- Écart annonce / vente DVF (core/dvf.js) ----
+const BG_CADASTRE = "https://apicarto.ign.fr/api/cadastre/feuille";
+const BG_DVF = "https://app.dvf.etalab.gouv.fr/api/mutations3/";
+const BG_DVF_ORIGINES = ["https://geo.api.gouv.fr/*", "https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*"];
+const BG_DVF_LOT = "dvfLot";              // { t : début du dernier lot de vérifications }
+const BG_DVF_PAUSE = 1500;                // ms entre deux requêtes DVF (jamais en rafale)
+const bgPause = ms => new Promise(r => setTimeout(r, ms));
+let bgDvfEnCours = null;
+
+// Commune de l'annonce : code INSEE gardé (validé lors de l'affichage du panneau), sinon code postal (+ ville) → geo.api.gouv.fr.
+async function bgInseeDe(e) {
+  if (e.insee) return e.insee;
+  const cp = extCp(e.cp);
+  if (!cp) return null;
+  let choix = extChoisirCommune([], { cp, ville: e.ville });
+  if (!choix) choix = extChoisirCommune(await bgGeoListe(cp), { cp, ville: e.ville });
+  return choix ? choix.insee : null;
+}
+// Recherche pour une entrée : sections cadastrales de la commune à moins de 250 m de la position arrondie (apicarto, une requête),
+// puis ventes de ces sections (DVF, quatre requêtes au plus). → { insee, res : { s, n, v } }.
+async function bgDvfRecherche(e) {
+  // Alsace-Moselle, Mayotte : pas de DVF, aucune requête (préfixe du code postal, puis du code INSEE)
+  const cp = extCp(e.cp) || "";
+  if (dvfIndisponible(null, cp)) return { insee: null, res: { s: "indisponible", n: 0 } };
+  const insee = await bgInseeDe(e);
+  if (!insee || dvfIndisponible(null, insee)) return { insee, res: { s: "indisponible", n: 0 } };
+  const ll = [e.pos.lat, e.pos.lng];
+  const [s, w, n, est] = bboxCadastre(ll, DVF_RAYON);
+  const geom = JSON.stringify({ type: "Polygon", coordinates: [[[w, s], [est, s], [est, n], [w, n], [w, s]]] });
+  const j = await bgFetchJson(`${BG_CADASTRE}?geom=${encodeURIComponent(geom)}`);
+  const sections = sectionsFromFeatures((j && Array.isArray(j.features)) ? j.features : [], ll)
+    .filter(x => x.commune === insee && x.dist <= DVF_RAYON && /^[0-9A-Z]{5}$/.test(x.prefix)).slice(0, DVF_SECTIONS_MAX);
+  // Lignes de toutes les sections réunies avant toSales : une mutation à cheval sur deux sections est vue en entier (sinon une
+  // vente de plusieurs lots pourrait passer pour celle d'un seul logement, au prix global).
+  const lignes = [], vues = new Set();
+  for (const sec of sections) {
+    await bgPause(BG_DVF_PAUSE);
+    const d = await bgFetchJson(`${BG_DVF}${encodeURIComponent(sec.commune)}/${encodeURIComponent(sec.prefix)}`);
+    for (const x of d && Array.isArray(d.mutations) ? d.mutations : []) {
+      if (!x || typeof x !== "object") continue;
+      const k = JSON.stringify([x.id_mutation, x.id_parcelle, x.lot1_numero, x.type_local, x.surface_reelle_bati, x.numero_disposition]);
+      if (!vues.has(k)) { vues.add(k); lignes.push(x); } // même ligne renvoyée par deux sections : gardée une fois
+    }
+  }
+  const ventes = toSales(lignes).map(v => ({ ...v, commune: insee })); // sections de la commune seulement
+  return { insee, res: dvfApparier(e, ventes, insee) };
+}
+// Lot de vérifications (au plus DVF_PAR_LOT annonces dues, au moins 6 heures après le précédent). Un seul lot à la fois.
+function bgDvfLot() {
+  if (bgDvfEnCours) return bgDvfEnCours;
+  bgDvfEnCours = (async () => {
+    const r = await api.storage.local.get(["prefs", BG_DVF_LOT]);
+    if (r.prefs && r.prefs.dvf === false) return { fait: 0, raison: "desactive" };
+    let ok = true;
+    try { ok = await api.permissions.contains({ origins: BG_DVF_ORIGINES }); } catch { /* API absente */ }
+    if (!ok) return { fait: 0, raison: "autorisation" };
+    if (!dvfLotPermis(r[BG_DVF_LOT] && r[BG_DVF_LOT].t)) return { fait: 0, raison: "attente" };
+    const etat = await bgSerie(bgCharger);
+    const choix = dvfPlanifier(Object.values(etat.annonces)).map(e => JSON.parse(JSON.stringify(e)));
+    if (!choix.length) return { fait: 0 };
+    await api.storage.local.set({ [BG_DVF_LOT]: { t: Date.now() } });
+    // État provisoire « erreur » horodaté pour toutes les annonces du lot AVANT toute requête : si le service worker est arrêté en
+    // cours de lot, aucune n'est réinterrogée avant une semaine.
+    await bgSerie(async () => {
+      const et = await bgCharger();
+      let change = false;
+      for (const e of choix) change = stDvfEnregistrer(et, e.cle, { s: "erreur", n: 0 }) || change;
+      if (change) await bgSauver(et);
+    });
+    let fait = 0;
+    for (const e of choix) {
+      const p = await api.storage.local.get("prefs");
+      if (p.prefs && p.prefs.dvf === false) break; // option décochée pendant le lot
+      let x;
+      try { x = await bgDvfRecherche(e); } catch { x = { insee: null, res: { s: "erreur", n: 0 } }; } // nouvel essai la semaine suivante
+      await bgSerie(async () => {
+        const et = await bgCharger();
+        let change = stDvfEnregistrer(et, e.cle, x.res);
+        if (x.insee) change = stFixerInsee(et, e.cle, x.insee, e.cp) || change;
+        if (change) await bgSauver(et);
+      });
+      fait++;
+      await bgPause(BG_DVF_PAUSE);
+    }
+    return { fait };
+  })().finally(() => { bgDvfEnCours = null; });
+  return bgDvfEnCours;
+}
+if (api.runtime.onStartup) api.runtime.onStartup.addListener(() => { bgDvfLot().catch(() => {}); }); // démarrage du navigateur
+
 // ---- Messages ----
 function bgReponse(fn) {
   return (msg, sender, repondre) => {
@@ -120,18 +213,24 @@ api.runtime.onMessage.addListener(bgReponse(async (msg, sender) => {
     case "vu": {
       if (!bgContenu(sender)) return { erreur: "contexte" };
       const a = msg.annonce || {};
+      const pr = await api.storage.local.get("prefs");
+      const dvfActif = !(pr.prefs && pr.prefs.dvf === false); // recherche de la vente DVF activée (textes du panneau)
       return bgSerie(async () => {
         const etat = await bgCharger();
         const { entree } = stEnregistrer(etat, a);
         await bgSauver(etat);
-        return { entree, resume: stResume(entree), rapproche: stRapprocher(etat, entree) };
+        return { entree, resume: stResume(entree), rapproche: stRapprocher(etat, entree), dvfActif };
       });
     }
     case "marche": {
       if (!bgContenu(sender)) return { erreur: "contexte" };
       if (!(await bgAutorise())) return { erreur: "autorisation", message: "Accès à geo.api.gouv.fr et scarlaty.github.io non autorisé : ouvrez le menu de l'extension pour l'accorder." };
-      try { return await bgCommune(msg.annonce || {}); }
+      let r;
+      try { r = await bgCommune(msg.annonce || {}); }
       catch (e) { return { erreur: "reseau", message: "Données de la commune indisponibles (réseau)." }; }
+      // Code INSEE validé gardé dans l'entrée vue (commune de la recherche de la vente DVF)
+      if (r && r.insee && typeof msg.cle === "string") await bgSerie(async () => { const etat = await bgCharger(); if (stFixerInsee(etat, msg.cle, r.insee, extCp((msg.annonce || {}).cp))) await bgSauver(etat); }).catch(() => {});
+      return r;
     }
     case "histoListe": { // badges d'une page de résultats : annonces déjà vues (lecture seule, rien n'est enregistré)
       if (!bgContenu(sender)) return { erreur: "contexte" };
@@ -160,6 +259,19 @@ api.runtime.onMessage.addListener(bgReponse(async (msg, sender) => {
       return bgInvestir(msg);
     }
     // Popup seulement
+    case "dvf": {
+      if (!bgPopup(sender)) return { erreur: "contexte" };
+      return bgDvfLot();
+    }
+    case "dvfPref": {
+      if (!bgPopup(sender)) return { erreur: "contexte" };
+      return bgSerieCache(async () => { // sérialisé avec « prefs » (panneau replié, badges)
+        const r = await api.storage.local.get("prefs");
+        const p = r.prefs && typeof r.prefs === "object" ? r.prefs : {};
+        if (typeof msg.actif === "boolean") { p.dvf = msg.actif; await api.storage.local.set({ prefs: p }); }
+        return { actif: p.dvf !== false };
+      });
+    }
     case "liste": case "suppr": case "effacer": case "exporter": case "importer": {
       if (!bgPopup(sender)) return { erreur: "contexte" };
       return bgSerie(async () => {

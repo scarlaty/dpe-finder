@@ -1,6 +1,6 @@
 # Extension navigateur DPE Finder (Chrome, Firefox)
 
-Sur une annonce de vente **Leboncoin** ou **SeLoger** que vous consultez, un panneau (en bas à droite, repliable) affiche :
+Sur une annonce de vente **Leboncoin**, **SeLoger** ou **PAP** que vous consultez, un panneau (en bas à droite, repliable) affiche :
 
 - **l'annonce lue** (prix, surface, pièces, type, DPE et GES avec leurs valeurs, commune) et la source de chaque donnée
   (données de la page, données structurées, affichage, texte de l'annonce) ;
@@ -15,6 +15,12 @@ Sur une annonce de vente **Leboncoin** ou **SeLoger** que vous consultez, un pan
   consommation, émissions, surface arrondie, code postal) → « probablement le même bien, déjà vu le … sous l'annonce … à … € » (avec
   la réserve des lots identiques d'un immeuble neuf) ; empreinte faible (étiquette, type, surface à ±1 m², code postal, sans valeurs)
   → « bien similaire… ce peut être un autre bien » ;
+- la **vente probable** du bien (annonce suivie placée à la rue près par le portail) : « vendue probablement le JJ/MM/AAAA à X €
+  (−Y % par rapport au dernier prix affiché) », correspondance probable avec un niveau de confiance, ou « plusieurs ventes
+  compatibles » (lots semblables), avec un lien vers l'onglet Estimer du site centré sur la vente. Recherche dans DVF (même source que
+  le site) au plus une fois par semaine et par annonce, à partir de 4 mois après la publication (DVF est publié avec environ 6 mois
+  de retard, par mises à jour semestrielles), refaite au bout de 30 jours si rien n'est trouvé, jusqu'à 18 mois après la dernière
+  visite ; voir `core/dvf.js` ;
 - une section repliable **« Investir »** (données demandées seulement à son ouverture) : loyer d'annonce estimé charges comprises
   (Carte des loyers de l'ANIL, API tabulaire de data.gouv.fr), plafond de l'encadrement des loyers hors charges si la commune est
   encadrée (fichiers Loyer Conforme, ODbL : zone trouvée par la position de l'annonce si elle est précise, sinon fourchette des zones ;
@@ -46,13 +52,16 @@ d'exporter ou d'importer l'historique (fichier JSON local).
   d'autres pages de résultats, aucun export massif : l'extension lit ce que votre navigateur a déjà affiché (page d'annonce, ou
   annonces visibles d'une page de résultats pour les badges, sans rien en conserver).
 - **Tout en local.** Historique dans `storage.local` (2 000 annonces au plus, les moins récemment vues purgées ; 40 changements de
-  prix par annonce) ; ni description, ni photo, ni titre, ni coordonnées conservés. Aucun serveur propre, aucune base partagée.
+  prix par annonce) ; ni description, ni photo, ni titre conservés ; position seulement si le portail la donne à la rue près,
+  arrondie à ≈ 100 m. Aucun serveur propre, aucune base partagée.
 - **Deux requêtes vers des données publiques**, depuis le service worker : `geo.api.gouv.fr` (code postal → code INSEE, sauf
   arrondissements de Paris, Lyon et Marseille déduits du code postal) et `scarlaty.github.io/dpe-finder/data/communes/<dep>/<insee>.json`
   (agrégats de la commune, gardés 7 jours en cache). Section « Investir », seulement si elle est ouverte (ou laissée ouverte) :
   `tabular-api.data.gouv.fr` (code INSEE → loyer d'annonce de la Carte des loyers) et `loyerconforme.com` (fichiers publics de l'encadrement ; les gros fichiers
   seulement pour une commune encadrée, filtrés au territoire, jamais stockés bruts) ; la position de l'annonce reste dans le
-  navigateur. Voir [PRIVACY.md](PRIVACY.md), publiée sur
+  navigateur. Recherche de la vente (case du menu, décochable) : `apicarto.ign.fr` (rectangle de ≈ 500 m autour de la position
+  arrondie → sections cadastrales) et `app.dvf.etalab.gouv.fr` (commune + section, 4 sections au plus), par lots de 3 annonces au
+  plus espacés de 6 heures au moins, 1,5 s entre deux requêtes. Voir [PRIVACY.md](PRIVACY.md), publiée sur
   https://scarlaty.github.io/dpe-finder/confidentialite.html.
 
 ## Installation (mode développeur)
@@ -78,15 +87,18 @@ git ; un manifeste adapté à chaque navigateur ; le paquet Chrome sert aussi à
 
 | Autorisation | Pourquoi |
 |---|---|
-| `storage` | historique local, préférences (panneau replié, badges des résultats), cache des communes |
-| `https://www.leboncoin.fr/*`, `https://www.seloger.com/*` | lire la page d'annonce affichée ; suivre la navigation interne (l'URL change sans rechargement) |
+| `storage` | historique local, préférences (panneau replié, badges des résultats, recherche de la vente DVF), cache des communes |
+| `https://www.leboncoin.fr/*`, `https://www.seloger.com/*`, `https://www.pap.fr/*` | lire la page d'annonce affichée ; suivre la navigation interne (l'URL change sans rechargement) |
 | `https://geo.api.gouv.fr/*` | code postal → code INSEE de la commune |
 | `https://scarlaty.github.io/*` | agrégats DVF de la commune publiés par le site DPE Finder |
 | `https://tabular-api.data.gouv.fr/*` | section « Investir » : loyer d'annonce de la commune (Carte des loyers ; code INSEE envoyé) |
 | `https://loyerconforme.com/*` | section « Investir » : fichiers publics de l'encadrement des loyers (aucune donnée de l'annonce envoyée) |
+| `https://apicarto.ign.fr/*` | sections cadastrales autour de la position arrondie d'une annonce suivie (recherche de la vente) |
+| `https://app.dvf.etalab.gouv.fr/*` | ventes DVF de ces sections (même API que le site) |
 
 Pas de `tabs`, `webNavigation`, `scripting`, `<all_urls>`, ni ressource exposée aux pages (`web_accessible_resources`). Firefox :
-`data_collection_permissions` déclare `websiteContent` (code postal et code INSEE envoyés à des API publiques).
+`data_collection_permissions` déclare `websiteContent` (code postal, code INSEE, section cadastrale et position arrondie envoyés à
+des API publiques).
 
 ## Fonctionnement
 
@@ -102,6 +114,9 @@ Pas de `tabs`, `webNavigation`, `scripting`, `<all_urls>`, ni ressource exposée
 | `content/investir.js` | section « Investir » du panneau (`<details>`, hypothèses éditables, textContent uniquement) |
 | `content/adapters/lbc.js` | Leboncoin : `__NEXT_DATA__` (`props.pageProps.ad`), repli sur les critères `data-qa-id` |
 | `content/adapters/seloger.js` | SeLoger (ancienne et nouvelle URL) : texte du script `__UFRN_LIFECYCLE_SERVERREQUEST__` lu sans être exécuté (double `JSON.parse`) |
+| `content/adapters/pap.js` | PAP (`/annonces/…-r<id>`, pages rendues côté serveur) : JSON-LD `Product` (sku `vente-<id>` comparé à l'id de l'URL ; locations ignorées), étiquettes `.energy-indice` / `.ges-indice li.active`, date `.item-date`, plan `#carte_mappy[data-thunderforest]` (position de la rue) |
+| `core/dvf.js` | écart annonce / vente DVF : éligibilité, planification hebdomadaire, appariement, textes du menu et du panneau |
+| `lib/dvf.js` | **copie générée** (`sync.js`) de fonctions de `js/market.js` : sections cadastrales autour d'un point, ventes d'un seul logement (`toSales`) ; arrière-plan seulement |
 | `content/adapters/generic.js` | JSON-LD schema.org (dernier repli structuré) |
 | `content/lire.js` | instantané de la page → annonce ; données intégrées périmées détectées (id de l'URL ≠ id du JSON) |
 | `content/panel.js` | panneau en Shadow DOM **fermé**, contenu inséré par `textContent` uniquement (les pages ne sont pas fiables) |
@@ -122,7 +137,8 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
 
 - `node --test tests/*.test.js` : adaptateurs sur fixtures réduites (`tests/fixtures/extension/`), page périmée, empreintes,
   historique (baisses, purge, import hostile), verdict, liens relus par le site, manifeste (permissions), copies de `lib/`, noms globaux ;
-  `tests/extension-liste.test.js` : pages de résultats (extraction, rattachement carte ↔ annonce, données périmées, badges, option).
+  `tests/extension-liste.test.js` : pages de résultats (extraction, rattachement carte ↔ annonce, données périmées, badges, option) ;
+  `tests/extension-portails-dvf.test.js` : PAP, précision des positions, vente DVF (appariement, planification, service worker simulé).
 - Essai dans Chromium (Playwright, portails interceptés et servis par les fixtures, aucune requête vers eux) :
   `PLAYWRIGHT_CORE=<chemin de playwright-core> [CHROMIUM=<chrome.exe>] node scripts/extension/essai-navigateur.js [--visible]`.
 
@@ -146,5 +162,10 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
   sans ajustement, et « vue sous une autre annonce » en pratique impossible (consommation et émissions absentes des listes).
   SeLoger après navigation interne : une carte au lien ancien format (n° legacy) et à l'id nouveau format, absente des données
   intégrées, n'est pas annotée (identifiants non vérifiables). Badges insérés dans les cartes des portails (après le chargement de
-  la page) : non vérifié sur les vraies pages (hydratation React, mise en page) — essai manuel à faire avant publication.
+  la page) : non vérifié sur les vraies pages (hydratation React, mise en page) — essai manuel à faire avant publication. Pas de
+  badges sur les pages de résultats de PAP (non prises en charge).
+- Vente DVF : seulement pour les annonces placées à la rue près (Leboncoin avec adresse, PAP ; pas SeLoger, placé au quartier) ;
+  « correspondance probable » seulement (un bien voisin de même type et de surface proche peut être pris pour celui de l'annonce ;
+  plusieurs ventes compatibles → aucune n'est retenue) ; prix DVF hors honoraires d'agence en général ; Alsace-Moselle et Mayotte
+  sans DVF. Bien'ici, Logic-Immo et Figaro Immobilier ne sont pas pris en charge : voir `docs/lots/ext-portails-dvf.md`.
 - Non testé automatiquement sous Firefox (essai manuel à faire avant publication) ; non publiée sur les magasins d'extensions.

@@ -5,14 +5,18 @@
 //
 // Modèle : { site, id, url, prix, surface, pieces, type ("appartement" | "maison" | null), dpe, ges (lettres A–G), conso (kWh/m²/an),
 //   gesVal (kg CO2/m²/an), cp, ville, insee, lat, lng, geoPrecis (true : coordonnées de la rue ou de l'adresse, pas du centre de la
-//   commune ou du quartier), annee (année de construction), datePub, dateMaj ("AAAA-MM-JJ"), oldPrice, description (jamais stockée),
+//   commune ou du quartier), precPos ("rue" | "quartier" | "commune" : précision de la position, recherche de la vente DVF),
+//   annee (année de construction), datePub, dateMaj ("AAAA-MM-JJ"), oldPrice, description (jamais stockée),
 //   source ("json" | "jsonld" | "dom" | "texte" : source du prix), sources ({ champ: source }), confiance ("haute" | "moyenne" | "faible") }
 // ---------------------------------------------------------------------------
 
 const EXT_CHAMPS = ["prix", "surface", "pieces", "type", "dpe", "ges", "conso", "gesVal", "cp", "ville", "insee", "lat", "lng", "datePub",
-  "dateMaj", "oldPrice", "inseeIndice", "description", "geoPrecis", "annee"];
+  "dateMaj", "oldPrice", "inseeIndice", "description", "geoPrecis", "annee", "precPos"];
 const EXT_RANG_SOURCE = { json: 0, jsonld: 1, dom: 2, texte: 3 };
-const EXT_SITES = { lbc: "Leboncoin", seloger: "SeLoger" };
+const EXT_SITES = { lbc: "Leboncoin", seloger: "SeLoger", pap: "PAP" };
+// Précision de la position donnée par le portail : « rue » (point de la rue ou de l'adresse), « quartier » (centre d'un quartier),
+// « commune » (centre de la commune). Seule une position « rue » sert à rapprocher l'annonce d'une vente DVF (core/dvf.js).
+const EXT_PRECISIONS = ["rue", "quartier", "commune"];
 
 // Nombre fini > 0 dans [min ; max], sinon null. Accepte « 1 230,5 ».
 function extNombre(v, min = 0, max = Infinity) {
@@ -90,6 +94,7 @@ function extNettoyer(a) {
   const coord = (v, lim) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim ? v : null;
   const lat = coord(a.lat, 90), lng = coord(a.lng, 180);
   if (lat != null && lng != null) { o.lat = lat; o.lng = lng; if (a.geoPrecis === true) o.geoPrecis = true; }
+  if (EXT_PRECISIONS.includes(a.precPos)) o.precPos = a.precPos;
   const an = extNombre(a.annee, 1000, 2100);
   if (an != null && Number.isInteger(an)) o.annee = an;
   put("datePub", extDate(a.datePub));
@@ -124,6 +129,8 @@ function extFusionner(base, parts) {
   // lat / lng vont ensemble (nettoyés ensemble) ; la précision n'est retenue que si elle vient de la même source que les coordonnées
   if ((out.lat == null) !== (out.lng == null)) { delete out.lat; delete out.lng; }
   if (out.geoPrecis && (out.lat == null || out.sources.geoPrecis !== out.sources.lat)) { delete out.geoPrecis; delete out.sources.geoPrecis; }
+  // Précision : seulement celle de la source qui a fourni la position retenue.
+  if (out.lat == null || out.sources.precPos !== out.sources.lat) { delete out.precPos; delete out.sources.precPos; }
   out.source = out.sources.prix || out.sources.surface || (tri[0] && tri[0].source) || "texte";
   const r = EXT_RANG_SOURCE[out.source] ?? 3;
   out.confiance = r <= 1 && out.prix && out.surface ? "haute" : r <= 2 && out.prix ? "moyenne" : "faible";
@@ -177,6 +184,15 @@ function extEmpreinteFaible(a) {
   return c ? `f|${a.dpe}|${a.type || "?"}|${c}` : null;
 }
 
+// Position approximative transmise au service worker et conservée (écart annonce / vente DVF) : seulement si le portail la donne à
+// la rue près ; arrondie à 3 décimales (≈ 110 m en latitude, ≈ 75 m en longitude). → { lat, lng, prec } ou null.
+function extPosApprox(a) {
+  if (!a || a.precPos !== "rue" || typeof a.lat !== "number" || typeof a.lng !== "number") return null;
+  if (!Number.isFinite(a.lat) || !Number.isFinite(a.lng) || Math.abs(a.lat) > 90 || Math.abs(a.lng) > 180 || (!a.lat && !a.lng)) return null;
+  const r = v => Math.round(v * 1000) / 1000;
+  return { lat: r(a.lat), lng: r(a.lng), prec: "rue" };
+}
+
 // Libellé court d'une annonce (sans titre ni description) : « Appartement 3 p. 58 m² · Vouvray (37210) ».
 function extLibelle(a) {
   const t = a.type === "maison" ? "Maison" : a.type === "appartement" ? "Appartement" : "Bien";
@@ -222,4 +238,4 @@ const extLienAutorise = u => typeof u === "string" && u.length < 2000 && u.start
 
 if (typeof module !== "undefined") module.exports = { EXT_CHAMPS, EXT_SITES, EXT_SITE_URL, extNombre, extLettre, extCp, extInsee, extType, extDate,
   extJourParis, extJours, extDateFr, extNettoyer, extDepuisTexte, extFusionner, extArrondissement, extChoisirCommune, extNorm,
-  extEmpreinteForte, extEmpreinteFaible, extLibelle, extEur, extLienRecherche, extLienEstimer, extLienAutorise };
+  extEmpreinteForte, extEmpreinteFaible, extPosApprox, EXT_PRECISIONS, extLibelle, extEur, extLienRecherche, extLienEstimer, extLienAutorise };
