@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { estParseQuery, estBuildHash, estPoids, estQuantilePondere, estCalcul, estLienInvestir, estEnTeteHtml, estDepartement,
   estLirePrix, estMoteur, estGroupeEtiq, estGroupesCommune, estGroupesRayon, estAjustementDpe, estChoisirAjustement, estAppliquerAjustement,
-  estPlafonnerPoids, estBornesAtypiques, EST_POIDS_MAX, EST_ATYP_MIN, EST_VV_MIN } = require("../js/estimer.js");
+  estPlafonnerPoids, estPartMax, estBornesAtypiques, EST_POIDS_MAX, EST_ATYP_MIN, EST_VV_MIN } = require("../js/estimer.js");
 
 const NOW = "2026-11-30";
 const cible = { surf: 60, pieces: 3, R: 300 };
@@ -76,8 +76,9 @@ test("estCalcul : médiane pondérée, fourchette, surface, nombre effectif", ()
   assert.deepEqual(c.avertissements, []);
 });
 test("estCalcul : nombre effectif < n quand les poids sont inégaux", () => {
-  const c = estCalcul([{ poids: 10, m2Now: 3000 }, { poids: 1, m2Now: 3200 }, { poids: 1, m2Now: 3100 }, { poids: 1, m2Now: 2900 }], 40);
-  assert.equal(c.n, 4); assert.equal(c.plafonnes, 0); // moins de 5 comparables : pas de plafond possible
+  const c = estCalcul([{ poids: 10, m2Now: 3000 }, { poids: 1, m2Now: 3200 }, { poids: 1, m2Now: 3100 }], 40);
+  assert.equal(c.n, 3); assert.equal(c.plafonnes, 1); // 3 comparables : poids plafonné à 2 / 3 du total (10 → 4), nombre effectif 2
+  assert.ok(c.avertissements.some(a => /plafonné à 67 %/.test(a)));
   assert.ok(c.nEff < 3);
   assert.ok(c.avertissements.some(a => /effectif/.test(a)));
 });
@@ -330,25 +331,32 @@ test("estAppliquerAjustement : centre × ratio, fourchette élargie de l'incerti
 });
 
 // ---- Comparables atypiques et plafond de poids (recommandation A3) ----
-test("estPlafonnerPoids : aucune vente au-delà de 20 % du total, autres poids inchangés", () => {
+test("estPlafonnerPoids : aucune vente au-delà de max(20 %, 2 / n) du total, autres poids inchangés", () => {
+  assert.equal(estPartMax(10), 0.2); assert.equal(estPartMax(20), 0.2); assert.equal(estPartMax(8), 0.25); assert.equal(estPartMax(4), 0.5);
   const w = estPlafonnerPoids([10, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
   const S = w.reduce((s, v) => s + v, 0);
   near(Math.max(...w) / S, EST_POIDS_MAX, 1e-12); assert.deepEqual(w.slice(1), Array(9).fill(1));
   // Deux poids lourds : tous deux écrêtés au même niveau.
   const w2 = estPlafonnerPoids([10, 8, 1, 1, 1, 1, 1, 1]), S2 = w2.reduce((s, v) => s + v, 0);
-  near(w2[0], w2[1]); assert.ok(w2.every(v => v / S2 <= EST_POIDS_MAX + 1e-12));
+  near(w2[0], w2[1]); near(Math.max(...w2) / S2, 0.25, 1e-12); // 8 poids : 25 %
   assert.deepEqual(estPlafonnerPoids([1, 1, 1, 1, 1, 1]), [1, 1, 1, 1, 1, 1]); // rien à écrêter
-  assert.deepEqual(estPlafonnerPoids([10, 1, 1, 1]), [10, 1, 1, 1]); // moins de 5 poids : plafond impossible
-  // 5 poids : seule solution = égaliser (distance, surface, ancienneté ignorées) → pas de plafond (pas de saut entre 4 et 5 ventes).
-  assert.deepEqual(estPlafonnerPoids([5, 1, 1, 1, 1]), [5, 1, 1, 1, 1]);
-  assert.deepEqual(estPlafonnerPoids([0.9, 0.3, 0.05, 0.01, 0.002]), [0.9, 0.3, 0.05, 0.01, 0.002]);
+  near(Math.max(...estPlafonnerPoids([10, 1, 1, 1])) / 6, 0.5, 1e-12); // 4 poids : 50 % (10 → 3)
+  assert.deepEqual(estPlafonnerPoids([1]), [1]); assert.deepEqual(estPlafonnerPoids([3, 1]), [3, 1]); // n × part ≤ 1 : sans effet
   assert.deepEqual(estPlafonnerPoids([]), []);
+  assert.deepEqual(estPlafonnerPoids([10, 1, 1, 1, 1], 0.2), [10, 1, 1, 1, 1]); // part explicite, n × part = 1 : sans effet
+  // Pas de saut : en ajoutant des ventes de poids faible, la part maximale décroît progressivement, l'ordre des poids est conservé.
+  const base = [0.9, 0.3, 0.05, 0.01, 0.002];
+  for (let n = 5; n <= 12; n++) {
+    const w = [...base, ...Array(n - 5).fill(0.001)], c = estPlafonnerPoids(w);
+    for (let j = 1; j < c.length; j++) assert.ok(c[j - 1] >= c[j] - 1e-15, `n = ${n}`);
+    near(Math.max(...c) / c.reduce((t, v) => t + v, 0), estPartMax(n), 1e-9);
+  }
   // Poids réalistes très inégaux (6 à 12 ventes, 0,002 à 1) : le plafond est toujours respecté (pas d'échec d'arrondi).
   let g = 5; const u = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
   for (let i = 0; i < 5000; i++) {
     const n = 6 + Math.floor(u() * 7), w = Array.from({ length: n }, () => (u() < 0.3 ? 0.002 + u() * 0.05 : 0.05 + u() * 0.95));
     const c = estPlafonnerPoids(w), S = c.reduce((t, v) => t + v, 0);
-    assert.ok(Math.max(...c) / S <= EST_POIDS_MAX + 1e-9, JSON.stringify(w));
+    assert.ok(Math.max(...c) / S <= estPartMax(n) + 1e-9, JSON.stringify(w));
     assert.ok(c.every((v, j) => v <= w[j] + 1e-15 && (v === w[j] || Math.abs(v - Math.max(...c)) < 1e-12)));
   }
 });
@@ -370,7 +378,7 @@ test("estBornesAtypiques : barrières de Tukey sur le log du prix au m², au moi
 });
 test("estCalcul : parts du poids retenu (après plafond), somme 1", () => {
   const c = estCalcul([{ id: "a", poids: 10, m2Now: 3000 }, ...[1, 2, 3, 4, 5, 6].map(i => ({ id: "v" + i, poids: 1, m2Now: 3000 + i }))], 50);
-  near(c.parts.reduce((t, x) => t + x.part, 0), 1, 1e-12); near(c.parts[0].part, 0.2, 1e-12); assert.equal(c.parts[0].id, "a");
+  near(c.parts.reduce((t, x) => t + x.part, 0), 1, 1e-12); near(c.parts[0].part, estPartMax(7), 1e-12); assert.equal(c.parts[0].id, "a");
 });
 test("estAjustementDpe : au moins 10 adresses distinctes dans le groupe du bien et dans D–E ; groupe non identifié = 0", () => {
   const peu = estAjustementDpe("F", { ...G, modele: MOD({ nAdrFG: 3, nAdrDE: 400 }) });

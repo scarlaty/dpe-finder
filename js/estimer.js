@@ -125,8 +125,10 @@ function estQuantilePondere(valeurs, poids, q) {
 //  - atypique : prix au m² (actualisé, à défaut à la date) hors des barrières de Tukey [Q1 − 1,5 × IQR ; Q3 + 1,5 × IQR] du logarithme
 //    des prix des ventes pondérées du jeu (quartiles non pondérés, à partir de EST_ATYP_MIN ventes, au moins ±15 % autour de la médiane). La vente est signalée et écartée du calcul ; l'utilisateur
 //    peut la recocher (vue Estimer : paramètre « incl » du hash).
-//  - plafond : aucune vente ne porte plus de EST_POIDS_MAX du poids total (poids écrêtés, les autres inchangés), dès 5 comparables.
+//  - plafond : aucune vente ne porte plus de max(EST_POIDS_MAX, 2 / n) du poids total (poids écrêtés, les autres inchangés) : 20 % dès
+//    10 comparables, 25 % à 8, 33 % à 6, 50 % à 4. La part maximale décroît avec n, sans seuil d'activation (donc sans saut).
 const EST_POIDS_MAX = 0.2;
+const estPartMax = n => Math.max(EST_POIDS_MAX, n > 0 ? 2 / n : 1);
 const EST_IQR_K = 1.5;
 const EST_ATYP_MIN = 8;
 // Quantile non pondéré (interpolation linéaire, comme quantile de js/market.js) d'un tableau trié.
@@ -142,10 +144,10 @@ function estBornesAtypiques(valeurs) {
   return { bas: Math.min(Math.exp(q1 - EST_IQR_K * iqr), med * (1 - EST_ATYP_MARGE)), haut: Math.max(Math.exp(q3 + EST_IQR_K * iqr), med * (1 + EST_ATYP_MARGE)),
     q1: Math.exp(q1), q3: Math.exp(q3) };
 }
-// Poids écrêtés pour qu'aucun ne dépasse la part « part » du total : w'_i = min(w_i, T), T tel que T = part × Σ w' (solution exacte,
-// les plus gros poids étant écrêtés un à un). Appliqué seulement avec strictement plus de 1 / part poids (6 et plus pour 20 %) : à
-// 1 / part poids, la seule solution égaliserait tous les poids (distance, surface, ancienneté ignorées). → nouveau tableau.
-function estPlafonnerPoids(w, part = EST_POIDS_MAX) {
+// Poids écrêtés pour qu'aucun ne dépasse la part « part » du total (par défaut estPartMax(n)) : w'_i = min(w_i, T), T tel que
+// T = part × Σ w' (solution exacte, les plus gros poids étant écrêtés un à un). Sans effet si n × part ≤ 1 (seule solution : poids
+// égaux). → nouveau tableau.
+function estPlafonnerPoids(w, part = estPartMax(w.length)) {
   const n = w.length;
   if (!n || n * part <= 1 + 1e-9) return [...w];
   const ord = [...w].sort((a, b) => b - a);
@@ -179,7 +181,7 @@ function estCalcul(comparables, surf) {
   if (!n) avertissements.push("Aucun comparable retenu : estimation impossible. Élargissez le rayon ou recochez des ventes.");
   else {
     if (n < 5) avertissements.push(`Seulement ${n} comparable${n > 1 ? "s" : ""} retenu${n > 1 ? "s" : ""} (moins de 5) : estimation peu fiable. Élargissez le rayon.`);
-    if (plafonnes) avertissements.push(`Poids ${plafonnes === 1 ? "d'une vente plafonné" : `de ${plafonnes} ventes plafonnés`} à ${EST_POIDS_MAX * 100} % du total : une seule vente ne peut pas déterminer l'estimation.`);
+    if (plafonnes) avertissements.push(`Poids ${plafonnes === 1 ? "d'une vente plafonné" : `de ${plafonnes} ventes plafonnés`} à ${Math.round(estPartMax(n) * 100)} % du total : une seule vente ne peut pas déterminer l'estimation.`);
     if (nEff < 3) avertissements.push(`Nombre effectif de comparables faible (${nEff.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}) : quelques ventes dominent le résultat.`);
     if (nSansIndice) avertissements.push(nSansIndice === n
       ? "Indice INSEE indisponible : prix au m² non actualisés (valeurs à la date de chaque vente)."
@@ -477,7 +479,7 @@ function estSkeleton() {
         <p><b>Pondération</b> : chaque vente reçoit un poids égal au produit de quatre facteurs entre 0 et 1 : la distance (0,5 à la moitié du rayon, 0,2 au bord), l'écart de surface (nul au-delà de ±50 %), l'ancienneté (demi-vie de 2 ans) et l'écart de nombre de pièces (neutre si inconnu).</p>
         <p><b>Actualisation</b> : le prix au m² de chaque vente est ramené au dernier trimestre publié avec l'indice INSEE-Notaires de la zone (agglomération, département ou région selon la disponibilité).</p>
         <p><b>Estimation</b> : médiane pondérée des prix au m² actualisés × surface ; fourchette = quantiles pondérés 25 % et 75 %. Le nombre effectif est (Σ poids)² / Σ poids² : il mesure sur combien de ventes l'estimation repose réellement.</p>
-        <p><b>Ventes atypiques</b> : une vente dont le prix au m² sort de 1,5 écart interquartile au-delà des quartiles des comparables est signalée (⚠) et écartée du calcul ; cochez-la pour la reprendre. Aucune vente ne peut peser plus de ${EST_POIDS_MAX * 100} % du poids total.</p>
+        <p><b>Ventes atypiques</b> : une vente dont le prix au m² sort de 1,5 écart interquartile au-delà des quartiles des comparables est signalée (⚠) et écartée du calcul ; cochez-la pour la reprendre. Aucune vente ne peut peser plus de ${EST_POIDS_MAX * 100} % du poids total (davantage avec moins de 10 comparables : 2 / nombre de comparables).</p>
         <p><b>Étiquette DPE</b> : l'estimation de base mélange toutes les étiquettes. Si l'étiquette du bien est connue, un ajustement est proposé séparément : écart de prix au m² entre les ventes de son groupe (A–C, D–E ou F–G) et l'ensemble des ventes rattachées à un DPE, <b>à surface comparable</b> (et à quartier IRIS égal pour les agrégats de la commune), estimé par un modèle sur le logarithme du prix au m² (ventes atypiques exclues, erreurs types regroupées par adresse). Les médianes brutes des groupes ne sont plus comparées directement : les passoires sont plus souvent de petites surfaces, plus chères au m², ou dans d'autres quartiers. L'écart est mesuré sur les ventes du rayon quand il y est significatif, sinon sur les agrégats de la commune. Il n'est appliqué que si le groupe du bien et le groupe D–E comptent chacun au moins ${EST_VV_MIN} ventes, si l'écart avec les ventes D–E est statistiquement significatif (95 %) et de signe cohérent (décote pour F–G, prime pour A–C), et si les prix sont actualisés ; aucun coefficient forfaitaire n'est utilisé. Il faut aussi au moins ${EST_ADR_MIN} adresses distinctes par groupe (les logements d'un même immeuble ne sont pas indépendants). La fourchette ajustée combine celle de l'estimation et l'incertitude de cet écart (1,96 erreur type, en quadrature). L'écart est rapporté à la composition des étiquettes de la source (rayon ou commune) : si les comparables ont une autre composition (quartier plus ou moins riche en passoires), l'ajustement est approché. ${EST_RESERVE_CAUSALE} ${EST_NOTE_ETIQ}</p>
         <p><b>Limites</b> : l'indice reflète une tendance de zone, pas le quartier. L'état du bien, l'étage, l'exposition, l'extérieur, les travaux et les dépendances ne sont pas pris en compte. Ce n'est <u>pas une expertise</u>.</p>
       </details>
@@ -919,5 +921,5 @@ function routeEstimer(query) {
 
 if (typeof module !== "undefined") module.exports = { estParseQuery, estBuildHash, estPoids, estQuantilePondere, estCalcul, estLienInvestir,
   estArrondiMille, estEnTeteHtml, estDepartement, estLirePrix, estMoteur, estGroupeEtiq, estGroupesCommune, estGroupesRayon, estAjustementDpe,
-  estChoisirAjustement, estAppliquerAjustement, estModeleDe, estContraste, estErreurs, estPlafonnerPoids, estBornesAtypiques, EST_POIDS_MAX, EST_ATYP_MIN, EST_RAYONS, EST_MAX_COMPARABLES, EST_VV_MIN, EST_NOTE_ETIQ,
+  estChoisirAjustement, estAppliquerAjustement, estModeleDe, estContraste, estErreurs, estPlafonnerPoids, estPartMax, estBornesAtypiques, EST_POIDS_MAX, EST_ATYP_MIN, EST_RAYONS, EST_MAX_COMPARABLES, EST_VV_MIN, EST_NOTE_ETIQ,
   EST_RESERVE_CAUSALE };

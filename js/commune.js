@@ -278,6 +278,11 @@ function comRuesTable(rues, key = "n", dir = "desc") {
   const body = sorted.map(r => `<tr><td data-label="Rue">${comEsc(r.voie)}</td><td data-label="Ventes">${comEsc(comNf(r.n))}</td><td data-label="Prix médian">${comEsc(comEurM2(r.med))}</td></tr>`).join("");
   return `<table class="comtbl" id="comRuesTbl"><caption class="sr">Classement des rues, triable par prix médian ou par nombre de ventes</caption><thead><tr><th scope="col">Rue</th>${th("n", "Ventes")}${th("med", "Prix médian au m²")}</tr></thead><tbody>${body}</tbody></table>`;
 }
+const comVvDeps = typeof module !== "undefined" && typeof require === "function" ? require("./valeurverte.js") : null;
+const comEcartEnsemble = (m, g) => (comVvDeps ? comVvDeps.vvEcartEnsemble : vvEcartEnsemble)(
+  { bAC: Number.isFinite(Number(m.bAC)) && m.bAC != null ? Number(m.bAC) : null, bFG: Number.isFinite(Number(m.bFG)) && m.bFG != null ? Number(m.bFG) : null,
+    pAC: Number(m.pAC) || 0, pFG: Number(m.pFG) || 0 }, g) ?? 0;
+
 // ---------- Pure : écart selon l'étiquette à typologie comparable (format v4, valeurVerte.<type>.modele) ----------
 // Les médianes brutes par groupe mêlent l'effet de l'étiquette à celui de la surface et du quartier (recommandation I5) : le modèle
 // publié (vvModele, js/valeurverte.js) compare à surface et quartier IRIS égaux. Écart affiché à partir de COM_MIN_ECART ventes dans le
@@ -290,10 +295,9 @@ function comVvModeleHtml(m) {
     if (!(n >= COM_MIN_ECART) || !(Number(m.nDE) >= COM_MIN_ECART) || !Number.isFinite(b) || !(v > 0))
       return `${nom} : non calculé (moins de ${COM_MIN_ECART} ventes)`;
     const pct = (Math.exp(b) - 1) * 100, sig = Math.abs(b) / Math.sqrt(v) >= 1.96;
-    // Écart appliqué aux estimations : vs la composition moyenne des ventes (un groupe non identifié compte pour 0).
-    const bA = Number.isFinite(Number(m.bAC)) ? Number(m.bAC) : null, bF = Number.isFinite(Number(m.bFG)) ? Number(m.bFG) : null;
-    const cA = bA == null ? 0 : (g === "AC" ? 1 : 0) - (Number(m.pAC) || 0), cF = bF == null ? 0 : (g === "FG" ? 1 : 0) - (Number(m.pFG) || 0);
-    const ens = (Math.exp(cA * (bA || 0) + cF * (bF || 0)) - 1) * 100;
+    // Écart appliqué aux estimations : vs la composition moyenne des ventes (vvEcartEnsemble de js/valeurverte.js, même règle que
+    // estContraste de js/estimer.js ; un groupe non identifié compte pour 0).
+    const ens = comEcartEnsemble(m, g);
     return `${nom} : <b>${comEsc(comPctSigne(pct))}</b> vs D–E${sig ? "" : " (non significatif)"}, soit ${comEsc(comPctSigne(ens))} vs l'ensemble`;
   };
   return `<p>Écart ${z} (modèle sur ${comEsc(comNf(m.n))} ventes${m.nExclus ? `, ${comEsc(comNf(m.nExclus))} atypiques exclues` : ""}) : ${part("AC", "A–C")} ; ${part("FG", "F–G")}. Les estimations sont ajustées de l'écart <b>vs l'ensemble</b> des ventes (l'estimation de base mélange les étiquettes), et non de celui des médianes brutes. Corrélation observée, pas un effet causal.</p>`;

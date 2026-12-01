@@ -193,8 +193,8 @@ Médianes brutes A–C / D–E / F–G / tous : 5726 / 5910 / 6163 / 5900 €/m�
   dans les tableaux d'Estimer et de l'onglet Marché, mention dans la carte « Estimation du bien ». Dans Estimer, la case de la vente
   est décochée et peut être recochée (paramètre `incl` du hash, conservé dans le lien) ; « Tout recocher » remet l'état par défaut.
 - **Plafond de poids** (`estPlafonnerPoids`, `estCalcul`) : aucune vente ne porte plus de 20 % du poids total (écrêtage exact des
-  plus gros poids, sommes recalculées sans dérive d'arrondi), à partir de 6 comparables (à 5, la seule solution égaliserait tous les
-  poids) ; avertissement si un poids est écrêté. La colonne « Part du poids » d'Estimer et le CSV montrent la part réellement
+  plus gros poids, sommes recalculées sans dérive d'arrondi) ; plafond max(20 %, 2 / n) : 20 % dès 10 comparables, 25 % à 8,
+  33 % à 6, 50 % à 4, sans seuil d'activation (donc sans saut quand on ajoute une vente) ; avertissement si un poids est écrêté. La colonne « Part du poids » d'Estimer et le CSV montrent la part réellement
   retenue (après plafond ; « écartée » sinon). Bouton « Rétablir la sélection par défaut » (ex-« Tout recocher »).
 - Essai réel : fiche Lille (Rue Pierre Mauroy, 300 m) 4 ventes écartées (hors 2 353 – 7 006 €/m²) sur 265 ; fiche Lyon 3e : 3
   (hors 2 037 – 10 156 €/m²) ; Estimer Lille 500 m : 24 sur 543 ; Lyon 3e 150 m : en recochant la vente atypique affichée,
@@ -255,9 +255,13 @@ Agent distinct, lecture seule : algèbre de `vvMco` identique à une régression
 sandwich regroupé) à 1e-13 ; contraste et variance c′Vc corrects ; bas ≤ centre ≤ haut sur 5 000 tirages ; ordre lat/lon du WFS
 correct ; échappement correct. Verdict initial : non fusionnable. Corrigé :
 
-- MAJEUR M1 : plafond de poids non appliqué à 5 comparables (arrondi, 38 % des cas) et saut entre 4 et 5 ventes → plafond à partir
-  de 6, sommes suffixes, test sur 5 000 jeux de poids.
-- MAJEUR M2 : seuil de 20 ventes sans contrôle du nombre d'immeubles → ≥ 10 adresses distinctes par groupe (`nAdrAC/DE/FG`, publiés).
+- MAJEUR M1 : plafond de poids non appliqué à 5 comparables (arrondi, 38 % des cas) et saut entre 4 et 5 ventes → sommes suffixes,
+  plafond max(20 %, 2 / n) (la contre-vérification a relevé un saut résiduel entre 5 et 6 avec un seuil fixe), test sur 5 000 jeux.
+- MAJEUR M2 : seuil de 20 ventes sans contrôle du nombre d'immeubles → ≥ 10 adresses distinctes par groupe (`nAdrAC/DE/FG`, publiés,
+  transmis à l'extension par `mkExtrait` après contre-vérification ; test d'extension : refus avec 5 immeubles F–G). Contre-vérification :
+  faux positifs à écart nul 23,8 % → 0 % (3 immeubles), 13,9 % → 0 % (5), ≈ 8 % à 10 immeubles et plus (biais usuel de l'erreur
+  type regroupée).
+- Contre-vérification : calcul de l'écart vs l'ensemble de la vue Commune factorisé (`vvEcartEnsemble`).
 - m1 (comptes non informatifs ; groupe non identifié bloquant les autres), m2 (chiffre affiché ≠ chiffre appliqué ; ventes du bloc
   rayon), m4 (limite de composition), m5 (Tukey en log + marge 15 %), m6 (part de poids affichée), m8 (repli sur la 1re
   estimation), n1 (ventes hors IRIS), n3 (libellé du bouton).

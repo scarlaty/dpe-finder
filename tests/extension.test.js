@@ -292,6 +292,11 @@ test("verdict commune : référence « tous », ajustement DPE du site, position
   assert.match(r.adj.message, /surface et quartier IRIS comparables/);
   assert.ok(r.mentions.some(m => /Corrélation observée, pas un effet causal/.test(m))); // réserve affichée avec l'ajustement
   assert.equal(c.valeurVerte.A.modele.zone, "iris"); assert.equal(c.valeurVerte.A.modele.nExclus, undefined); // extrait réduit
+  // Seuil d'adresses distinctes transmis à l'extension : même refus que le site (F–G dans 5 immeubles).
+  const brut = commune(); brut.valeurVerte.A.modele = { ...brut.valeurVerte.A.modele, nAdrFG: 5, nAdrDE: 400, nAdrAC: 200 };
+  const concentre = mkVerdict({ ...base, dpe: "G", prix: 200000 }, mkExtrait(brut));
+  assert.equal(mkExtrait(brut).valeurVerte.A.modele.nAdrFG, 5);
+  assert.equal(concentre.adj.statut, "absent"); assert.match(concentre.adj.message, /trop peu d'immeubles/); assert.equal(concentre.ajuste, null);
   // Fichier v2 / v3 (sans modèle) : pas d'ajustement depuis la commune, message de régénération.
   const ancien = mkVerdict({ ...base, dpe: "G", prix: 200000 }, mkExtrait(commune({ modele: false })));
   assert.equal(ancien.adj.statut, "absent"); assert.match(ancien.adj.message, /régénérer/); assert.equal(ancien.ajuste, null);
