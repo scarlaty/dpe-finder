@@ -99,7 +99,7 @@
       return;
     }
     const a = lu.annonce;
-    const { description, lat, lng, inseeIndice, ...transmis } = a; // ni description ni coordonnées ne quittent le script de contenu
+    const { description, lat, lng, inseeIndice, ...transmis } = a; // ni description ni coordonnées dans l'historique (coordonnées précises : seulement au service worker, section « Investir »)
     vue.annonce = a; vue.lecture = lu;
     const histo = await envoyer({ t: "vu", annonce: transmis });
     if (!valide()) return;
@@ -113,6 +113,8 @@
       if (m.insee) a.insee = m.insee; // code INSEE validé par geo.api.gouv.fr (ou arrondissement déduit du code postal)
       vue.marche = { resultat: mkVerdict(a, m.data ? { ...m.data, nom: m.data.nom || m.nom } : null) };
     }
+    // Section « Investir » (content/investir.js) : prête une fois la commune identifiée (ou non).
+    if (typeof ExtInvestir !== "undefined") ExtInvestir.demarrer(vue, { valide, rendre: () => ExtPanneau.rendre(vue, actions) });
     ExtPanneau.rendre(vue, actions);
   }
 

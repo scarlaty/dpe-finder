@@ -10,6 +10,7 @@ portails).
 | `lbc-annonce-neuf.html` | idem | même annonce sans étiquettes DPE (programme neuf, comme la page capturée) |
 | `sl-annonce-ancien.html` | SeLoger, juin 2026 (URL `/annonces/achat/…/<id>.htm`) | état `__UFRN_LIFECYCLE_SERVERREQUEST__` réduit, JSON-LD `RealEstateListing` |
 | `sl-annonce-nouveau.html` | SeLoger, octobre 2026 (URL `/annonce/achat/…/<REF>`) | état `__UFRN_LIFECYCLE_SERVERREQUEST__` réduit, étiquettes DPE et GES avec valeurs |
+| `lbc-annonce-lille.html` | **synthétique** (structure de `lbc-annonce.html`) | annonce fictive à Lille (commune encadrée), position précise (`location.type` « street ») au centre de Lille (zone 1 de l'arrêté) : section « Investir » |
 
 **Anonymisation** : identifiants d'annonce remplacés (Leboncoin 3000000001, 3000000002 ; SeLoger 270000001, 26TESTANCN01,
 26TESTNOUV02), clés UUID des certificats remplacées, descriptions, titres Leboncoin, référence

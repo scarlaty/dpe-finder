@@ -3,10 +3,11 @@
 //  - Seul à écrire l'historique (storage.local) : écritures sérialisées, pas de perte entre deux onglets.
 //  - Seul à appeler le réseau : geo.api.gouv.fr (code postal → code INSEE) et les agrégats par commune publiés avec le site
 //    (scarlaty.github.io). Les scripts de contenu de Chrome subissent le CORS de la page : ils passent par ici. Aucune requête vers
-//    les portails.
+//    les portails. Section « Investir » (bg-investir.js) : tabular-api.data.gouv.fr (Carte des loyers) et loyerconforme.com
+//    (encadrement des loyers).
 //  - Navigation interne des portails (SPA) : tabs.onUpdated (changeInfo.url) prévient le script de contenu de l'onglet.
 // ---------------------------------------------------------------------------
-if (typeof importScripts === "function" && typeof stEnregistrer === "undefined") importScripts("core/annonce.js", "core/marche.js", "store.js");
+if (typeof importScripts === "function" && typeof stEnregistrer === "undefined") importScripts("core/annonce.js", "core/marche.js", "store.js", "lib/investir.js", "lib/encadrement.js", "bg-investir.js");
 
 const api = globalThis.browser ?? globalThis.chrome;
 const BG_GEO = "https://geo.api.gouv.fr/communes";
@@ -123,7 +124,13 @@ api.runtime.onMessage.addListener(bgReponse(async (msg, sender) => {
       const r = await api.storage.local.get("prefs");
       const p = r.prefs && typeof r.prefs === "object" ? r.prefs : {};
       if (msg.set && typeof msg.set === "object" && typeof msg.set.replie === "boolean") { p.replie = msg.set.replie; await api.storage.local.set({ prefs: p }); }
-      return { replie: !!p.replie };
+      if (msg.set && typeof msg.set === "object" && typeof msg.set.investir === "boolean") { p.investir = msg.set.investir; await api.storage.local.set({ prefs: p }); } // section « Investir » ouverte
+      return { replie: !!p.replie, investir: !!p.investir };
+    }
+    // Section « Investir » du panneau (bg-investir.js) : loyer d'annonce estimé, encadrement des loyers
+    case "loyer": case "encadrement": {
+      if (!bgContenu(sender)) return { erreur: "contexte" };
+      return bgInvestir(msg);
     }
     // Popup seulement
     case "liste": case "suppr": case "effacer": case "exporter": case "importer": {
@@ -135,7 +142,7 @@ api.runtime.onMessage.addListener(bgReponse(async (msg, sender) => {
             .map(e => ({ ...e, resume: stResume(e), libelle: extLibelle(e) })), max: ST_MAX };
         }
         if (msg.t === "suppr") { delete etat.annonces[String(msg.cle)]; await bgSauver(etat); return { ok: true }; }
-        if (msg.t === "effacer") { await bgSauver(stEtatVide()); await api.storage.local.remove(BG_CACHE_CLE); return { ok: true }; }
+        if (msg.t === "effacer") { await bgSauver(stEtatVide()); await api.storage.local.remove(BG_CACHE_CLE); await bgiEffacer(); return { ok: true }; }
         if (msg.t === "exporter") return { donnees: stExporter(etat) };
         const r = stImporter(etat, msg.donnees);
         await bgSauver(r.etat);

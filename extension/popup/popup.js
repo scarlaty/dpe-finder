@@ -7,7 +7,8 @@
   const enOnglet = new URLSearchParams(location.search).has("onglet");
   if (enOnglet) document.body.classList.add("onglet");
   const firefox = api.runtime.getURL("").startsWith("moz-extension:");
-  const ORIGINES = ["https://www.leboncoin.fr/*", "https://www.seloger.com/*", "https://geo.api.gouv.fr/*", "https://scarlaty.github.io/*"];
+  const ORIGINES = ["https://www.leboncoin.fr/*", "https://www.seloger.com/*", "https://geo.api.gouv.fr/*", "https://scarlaty.github.io/*",
+    "https://tabular-api.data.gouv.fr/*", "https://loyerconforme.com/*"]; // deux dernières : section « Investir » du panneau
   const msg = t => { $("#msg").textContent = t; };
   const el = (tag, attrs, ...enfants) => {
     const e = document.createElement(tag);
