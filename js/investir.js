@@ -545,6 +545,7 @@ function routeInvestir(query) {
         <input id="invAdr" type="text" autocomplete="off" aria-describedby="invAdrMsg" value="${invEsc(S.adresse)}">
         <p class="hint" id="invAdrMsg" role="status"></p>
         <p id="invAbc" class="inv-abc"></p>
+        <div id="invTension"></div>
       </fieldset>
       <fieldset><legend>Bien</legend>
         <div class="row">
@@ -761,7 +762,11 @@ function routeInvestir(query) {
     const insee = S.insee;
     encSync();
     const okInsee = insee && !INV_PLM.includes(insee) ? insee : "";
-    if (okInsee !== abcInsee && typeof encRenderAbc === "function") { abcInsee = okInsee; encRenderAbc($i("invAbc"), okInsee); }
+    if (okInsee !== abcInsee) {
+      abcInsee = okInsee;
+      if (typeof encRenderAbc === "function") encRenderAbc($i("invAbc"), okInsee);
+      if (typeof tensionRender === "function") tensionRender($i("invTension"), { insee: okInsee, compact: true }); // zone tendue, recensement
+    }
     if (!okInsee) { loadState = "idle"; data = null; render(); return; }
     const res = invResource(S.type, S.pieces);
     loadState = "loading"; render();
