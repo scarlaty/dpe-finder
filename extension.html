@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Extension navigateur — DPE Finder</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="description" content="Télécharger et installer l'extension DPE Finder pour Chrome, Edge et Firefox : prix au m² face aux ventes DVF, historique des prix, republications, rendement et vente DVF probable sur Leboncoin, SeLoger et PAP.">
 <style>
   :root { color-scheme: light dark; --fond: #fff; --texte: #1f2933; --doux: #52606d; --acc: #0b69a3; --bord: #d9e2ec; --carte: #f5f7fa; --note: #fff8e1; --noteBord: #e0b100; }
@@ -32,13 +32,13 @@
 <main>
 <p><a href="./">← DPE Finder</a></p>
 <h1>Extension navigateur DPE Finder</h1>
-<p class="doux">Chrome, Edge, Firefox · version <span data-version-extension>0.9.0</span> · paquets générés le
+<p class="doux">Chrome, Edge, Firefox · version <span data-version-extension>0.10.0</span> · paquets générés le
   <time data-date-paquets>(date inscrite à la publication du site)</time> · page mise à jour le 1er décembre 2026.</p>
 
 <nav aria-label="Sur cette page">
   <ul class="sommaire">
     <li><a href="#a-quoi-sert">À quoi sert-elle ?</a></li>
-    <li><a href="#nouveautes">Nouveautés de la 0.9.0</a></li>
+    <li><a href="#nouveautes">Nouveautés de la 0.10.0</a></li>
     <li><a href="#telecharger">Télécharger</a></li>
     <li><a href="#chrome">Chrome</a></li>
     <li><a href="#edge">Edge</a></li>
@@ -50,44 +50,58 @@
 </nav>
 
 <h2 id="a-quoi-sert">À quoi sert-elle ?</h2>
-<p>Sur une annonce de vente <b>Leboncoin</b>, <b>SeLoger</b> ou <b>PAP</b> que vous consultez, un panneau repliable (en bas à droite) affiche :</p>
+<p><b>Objectif unique : aider à analyser l'annonce immobilière que vous consultez.</b> Sur une annonce de vente <b>Leboncoin</b>,
+<b>SeLoger</b> ou <b>PAP</b> ouverte dans votre navigateur, un panneau repliable (en bas à droite) affiche :</p>
 <ul>
-  <li>le <b>prix au m² comparé aux ventes DVF de la commune</b> (médiane et moitié centrale des ventes), ajusté selon l'étiquette DPE
-    comme sur ce site, avec un verdict prudent « sous / dans / au-dessus de la fourchette habituelle » (ce n'est pas une expertise) ;</li>
+  <li>l'<b>écart du prix au m² à la médiane des ventes DVF</b>, toujours nommé : « −12 % vs médiane commune » (toute la commune,
+    quartiers chers et moins chers mêlés) et, si l'annonce est placée à la rue près et la fonction activée, « vs médiane quartier »
+    (quartier IRIS de l'INSEE) ; avec la moitié centrale des ventes (25 % à 75 %), ajusté selon l'étiquette DPE comme sur ce site
+    (ce n'est pas une expertise) ;</li>
   <li>l'<b>historique local du prix</b> : les prix que vous avez vus à chaque visite, la baisse cumulée en euros et en pourcentage ;</li>
   <li>l'<b>ancienneté</b> de l'annonce (« en ligne depuis N jours ») et les annonces <b>remontées</b> ;</li>
   <li>les <b>republications probables</b> : une annonce déjà vue avec la même empreinte DPE (étiquettes, consommation, surface, code postal) ;</li>
-  <li>une section repliable <b>« Investir »</b> : loyer d'annonce estimé, plafond de l'encadrement des loyers dans les communes
-    encadrées, rendements brut et net, cash-flow simulé (pas un conseil) ;</li>
-  <li>pour une annonce suivie placée à la rue près, la <b>vente probable</b> du bien une fois publiée dans les données DVF
+  <li>une section repliable <b>« Investir »</b> (facultative) : loyer d'annonce estimé, plafond de l'encadrement des loyers dans les
+    communes encadrées, rendements brut et net, cash-flow simulé (pas un conseil) ;</li>
+  <li>si vous l'activez, la <b>vente probable</b> d'une annonce suivie placée à la rue près, une fois publiée dans les données DVF
     (correspondance prudente, avec un niveau de confiance) ;</li>
   <li>des liens vers <a href="./">DPE Finder</a> pour retrouver le DPE du logement, estimer le bien ou ouvrir l'onglet Investir.</li>
 </ul>
-<p>Sur une page de <b>résultats de recherche</b> Leboncoin ou SeLoger, des badges sous chaque annonce indiquent sa position face au
-marché de la commune et rappellent votre historique (désactivables dans le menu de l'extension).</p>
+<p>Sur une page de <b>résultats de recherche</b> Leboncoin ou SeLoger, des badges sous chaque annonce indiquent l'écart à la médiane
+de la commune (« −12 % vs médiane commune ») et rappellent votre historique (désactivables dans le menu de l'extension).</p>
+<p class="doux">Leboncoin, SeLoger et PAP sont cités pour désigner les sites pris en charge ; ce sont des marques de leurs
+propriétaires respectifs. DPE Finder n'est ni affilié à ces portails, ni approuvé par eux, et n'utilise pas leurs logos.</p>
 
 <h3 id="vie-privee">Vie privée</h3>
-<p>L'extension lit seulement la page d'annonce affichée, <b>n'interroge jamais les portails</b> et garde son historique dans votre
-navigateur. Pour obtenir les statistiques publiques, elle envoie le code postal (à <code>geo.api.gouv.fr</code>) et le code INSEE de
-la commune (à ce site) ; la section « Investir » envoie le code INSEE à <code>tabular-api.data.gouv.fr</code> et télécharge les
-fichiers publics de <code>loyerconforme.com</code> ; la recherche de la vente envoie une zone d'environ 500 m autour de la position
-arrondie de l'annonce à l'IGN, puis la commune et la section cadastrale à l'API DVF d'Etalab. Aucun prix, aucun identifiant
-d'annonce, aucun compte, aucune mesure d'audience. Détails :
+<p><b>L'extension lit la page que vous consultez ; aucune donnée n'est envoyée au portail ni à un tiers autre que les API publiques
+listées ci-dessous.</b> Elle n'interroge jamais les portails et garde son historique dans votre navigateur. Toujours : le code postal
+(à <code>geo.api.gouv.fr</code>) et le code INSEE de la commune (à ce site). Seulement si vous activez la fonction dans le menu de
+l'extension : la position arrondie (≈ 100 m) d'une annonce placée à la rue près à la Géoplateforme de l'IGN (<code>data.geopf.fr</code>,
+quartier IRIS) ; le code INSEE à <code>tabular-api.data.gouv.fr</code> et le téléchargement des fichiers publics de
+<code>loyerconforme.com</code> (section « Investir ») ; une zone d'environ 500 m autour de la position arrondie à l'IGN
+(<code>apicarto.ign.fr</code>), puis la commune et la section cadastrale à l'API DVF d'Etalab (recherche de la vente). Aucun prix,
+aucun identifiant d'annonce, aucun compte, aucune mesure d'audience. Détails :
 <a href="confidentialite.html">politique de confidentialité de l'extension</a>.</p>
 
-<h2 id="nouveautes">Nouveautés de la 0.9.0</h2>
+<h2 id="nouveautes">Nouveautés de la 0.10.0</h2>
 <ul>
-  <li>Badges « position face au marché » dans les pages de résultats Leboncoin et SeLoger.</li>
-  <li>Section « Investir » du panneau : loyer, encadrement des loyers, rendements, cash-flow, lien vers l'onglet Investir.</li>
-  <li>Annonces <b>PAP</b> prises en charge.</li>
-  <li>Recherche de la vente DVF probable des annonces suivies (case du menu, désactivable).</li>
+  <li><b>Autorisations désormais facultatives</b> : la section « Investir » (<code>tabular-api.data.gouv.fr</code>,
+    <code>loyerconforme.com</code>), la comparaison au quartier (<code>data.geopf.fr</code>) et la recherche de la vente
+    (<code>apicarto.ign.fr</code>, <code>app.dvf.etalab.gouv.fr</code>) ne demandent l'accès à ces services qu'au moment où vous les
+    activez dans le menu de l'extension ; décocher retire l'accès. À l'installation, l'extension ne demande plus que les trois portails,
+    <code>geo.api.gouv.fr</code> et les données de ce site (<code>scarlaty.github.io/dpe-finder</code>, et non plus tout
+    <code>scarlaty.github.io</code>).</li>
+  <li><b>Recherche de la vente DVF volontaire</b> : désactivée par défaut, y compris pour ceux qui l'avaient avec la 0.9.0 ; cochez la
+    case du menu pour l'activer (ce qui est envoyé est expliqué à côté).</li>
+  <li><b>Écart toujours nommé</b> : « −12 % vs médiane commune » dans le panneau, les badges et leurs infobulles, avec la moitié
+    centrale des ventes ; comparaison au <b>quartier IRIS</b> quand l'annonce est placée à la rue près (fonction facultative).</li>
+  <li><b>Lecture partielle signalée</b> : si un portail change de format, le panneau l'indique discrètement et le menu tient un
+    compteur local (rien n'est envoyé).</li>
 </ul>
 <div class="note">
-  <p><b>Nouvelles autorisations.</b> La 0.9.0 accède à cinq sites de plus : <code>www.pap.fr</code> (lecture des annonces affichées),
-  <code>tabular-api.data.gouv.fr</code> et <code>loyerconforme.com</code> (section « Investir »), <code>apicarto.ign.fr</code> et
-  <code>app.dvf.etalab.gouv.fr</code> (recherche de la vente). La mise à jour peut donc vous demander d'accepter ces autorisations.
-  Si le panneau ou la section « Investir » ne fonctionne pas après la mise à jour, ouvrez le menu de l'extension et utilisez le bouton
-  « Accorder l'accès » (indispensable sous Firefox). Ce qui est envoyé à chacun : <a href="confidentialite.html">politique de confidentialité</a>.</p>
+  <p><b>Après la mise à jour.</b> La section « Investir » et la recherche de la vente doivent être réactivées une fois dans le menu de
+  l'extension (rubrique « Fonctions facultatives ») : le navigateur vous demande alors de confirmer l'accès au service concerné.
+  Ce qui est envoyé à chacun : <a href="confidentialite.html">politique de confidentialité</a>.</p>
+  <p>Version précédente (0.9.0) : badges dans les pages de résultats, section « Investir », annonces PAP, recherche de la vente DVF.</p>
 </div>
 
 <h2 id="telecharger">Télécharger</h2>
@@ -100,19 +114,19 @@ d'annonce, aucun compte, aucune mesure d'audience. Détails :
   <section class="carte" aria-labelledby="t-chrome">
     <h3 id="t-chrome">Google Chrome</h3>
     <p>Chrome, Brave et autres navigateurs Chromium récents.</p>
-    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.9.0.zip" download>Télécharger pour Chrome (v0.9.0, zip)</a>
+    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.0.zip" download>Télécharger pour Chrome (v0.10.0, zip)</a>
     <p><a href="#chrome">Guide d'installation Chrome</a></p>
   </section>
   <section class="carte" aria-labelledby="t-edge">
     <h3 id="t-edge">Microsoft Edge</h3>
     <p>Même paquet que Chrome (Edge repose sur le même moteur).</p>
-    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.9.0.zip" download>Télécharger pour Edge (v0.9.0, zip)</a>
+    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.0.zip" download>Télécharger pour Edge (v0.10.0, zip)</a>
     <p><a href="#edge">Guide d'installation Edge</a></p>
   </section>
   <section class="carte" aria-labelledby="t-firefox">
     <h3 id="t-firefox">Mozilla Firefox</h3>
     <p>Firefox 140 ou plus récent ; installation temporaire seulement (voir le guide).</p>
-    <a class="bouton" href="telechargements/dpe-finder-extension-firefox-0.9.0.zip" download>Télécharger pour Firefox (v0.9.0, zip)</a>
+    <a class="bouton" href="telechargements/dpe-finder-extension-firefox-0.10.0.zip" download>Télécharger pour Firefox (v0.10.0, zip)</a>
     <p><a href="#firefox">Guide d'installation Firefox</a></p>
   </section>
 </div>
@@ -168,7 +182,8 @@ choisissez de la désactiver, réactivez-la dans <code>chrome://extensions</code
   <li>Cliquez sur <b>« Charger un module complémentaire temporaire… »</b>.</li>
   <li>Choisissez le fichier zip téléchargé (ou, si vous l'avez décompressé, le fichier <code>manifest.json</code> du dossier).</li>
   <li>Ouvrez une annonce. Si le panneau n'apparaît pas, ouvrez le menu de l'extension (bouton Extensions de la barre d'outils) :
-    un bouton « Accorder l'accès » permet d'autoriser les portails (Leboncoin, SeLoger, PAP) et les services de données publiques.</li>
+    un bouton « Accorder l'accès » permet d'autoriser les portails (Leboncoin, SeLoger, PAP), <code>geo.api.gouv.fr</code> et les
+    données de ce site. Les fonctions facultatives s'activent ensuite une à une dans le même menu.</li>
 </ol>
 <p>Ne modifiez pas les réglages de sécurité de Firefox (comme la vérification des signatures) pour contourner cette limite : ce n'est
 pas possible sur la version standard de Firefox, et ce serait risqué.</p>
@@ -183,8 +198,9 @@ l'extension dans <code>chrome://extensions</code>, <code>edge://extensions</code
     extensions. Au même emplacement, l'historique est conservé. Si vous chargez la nouvelle version depuis un autre dossier, le
     navigateur la considère comme une autre extension : réimportez votre historique depuis son menu.</li>
   <li><b>Firefox</b> : chargez le nouveau paquet comme indiqué plus haut (nécessaire de toute façon à chaque démarrage), puis réimportez votre historique si besoin.</li>
-  <li>Si la nouvelle version demande de nouvelles autorisations (c'est le cas de la <a href="#nouveautes">0.9.0</a>), acceptez-les
-    ou utilisez « Accorder l'accès » dans le menu de l'extension.</li>
+  <li>Si la nouvelle version demande de nouvelles autorisations, acceptez-les ou utilisez « Accorder l'accès » dans le menu de
+    l'extension. Depuis la <a href="#nouveautes">0.10.0</a>, les fonctions facultatives (section « Investir », quartier, recherche
+    de la vente) se réactivent dans la rubrique « Fonctions facultatives » du menu.</li>
 </ul>
 
 <h2 id="desinstaller">Désinstaller</h2>

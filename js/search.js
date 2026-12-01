@@ -154,6 +154,7 @@ function fillForm(values) {
   for (const [k, v] of Object.entries(values)) if (form.elements[k] && v != null) form.elements[k].value = v;
   syncMode();
   srchSyncGeo();
+  srchVerifGes();
 }
 // Bloc « autour d'une adresse » : ouvert dès qu'une adresse est saisie ou retenue.
 function srchSyncGeo() {
@@ -202,6 +203,7 @@ function fillFromAnnonce() {
   if (keepLoc) form.elements.loc.value = oldLoc;
   keys.forEach(k => { form.elements[k].value = values[k]; highlight(form.elements[k]); });
   syncMode();
+  srchVerifGes();
   const s = keys.length > 1 ? "s" : "";
   msg.textContent = keys.length
     ? `${keys.length} champ${s} détecté${s} : ${keys.map(k => FIELD_LABELS[k] || k).join(", ")} — vérifiez.${keepLoc ? ` Localisation conservée (${oldLoc}) : l'annonce n'en indique pas.` : ""}`
@@ -285,7 +287,7 @@ function loadResults(j, d, listHash, note = "", dScore = d) {
   if (typeof favSearchViewed === "function") favSearchViewed(listHash); // recherche enregistrée consultée : compteur remis à zéro
 }
 
-const widenNote = step => `Résultats trouvés en élargissant : ${step.desc}. `;
+const widenNote = step => wideningNote(step); // js/rules.js
 
 // opts : { dScore, note } — critères d'origine pour le score et message d'élargissement (rechargement d'une recherche élargie).
 async function runSearch(d, listHash, opts = {}) {
@@ -346,8 +348,8 @@ const rowLL = r => {
   const [lon, lat] = proj4("EPSG:2154", "EPSG:4326", [r.coordonnee_cartographique_x_ban, r.coordonnee_cartographique_y_ban]);
   return [lat, lon];
 };
-const complOf = r => [r.complement_adresse_logement, r.complement_adresse_batiment, r.nom_residence,
-  r.numero_etage_appartement ? `étage ${r.numero_etage_appartement}` : ""].filter(Boolean).join(" · ");
+// Complément d'adresse nettoyé (références de dossier et saisies vides écartées : complementParts, js/rules.js).
+const complOf = r => complementParts(r).map(x => x.v).join(" · ");
 
 const LOC_SHORT = { interdit:"Interdit", bientot:"Bientôt", ok:"Autorisé", inconnu:"?" };
 const LOC_COLOR = { interdit:"red", bientot:"orange", ok:"green", inconnu:"grey" };
@@ -386,7 +388,8 @@ const COLS = [
     cell:r => `${esc(r.adresse_ban)}${r.numero_dpe === S.best ? ` <span class="bdg best">Meilleure correspondance</span>` : ""}<br><span class="hint">${esc([r.type_batiment, r.numero_dpe, complOf(r),
       Number.isFinite(r._geo_distance) ? `à ${Math.round(r._geo_distance)} m` : ""].filter(Boolean).join(" · "))}</span>` },
   { k:"surf", h:"Surface", get:r => r.surface_habitable_logement, cell:r => `${r.surface_habitable_logement ?? ""} m²` },
-  { k:"dpe", h:"DPE", get:r => r.etiquette_dpe || null, cell:r => `${lbl(r.etiquette_dpe)} ${lbl(r.etiquette_ges)}` },
+  { k:"dpe", h:"DPE / GES", get:r => r.etiquette_dpe || null,
+    cell:r => `<span class="sr">Étiquette énergie </span>${lbl(r.etiquette_dpe) || "–"}<span class="sr">,</span> <span class="sr">étiquette GES </span>${lbl(r.etiquette_ges) || "–"}` },
   { k:"conso", h:"Conso", get:r => r.conso_5_usages_par_m2_ep, cell:r => `${r.conso_5_usages_par_m2_ep ?? ""}${r._avant ? `<br><span class="hint">${esc(avantNote(r))}</span>` : ""}` },
   { k:"ges", h:"GES", get:r => r.emission_ges_5_usages_par_m2, cell:r => r.emission_ges_5_usages_par_m2 ?? "" },
   { k:"loc", h:"Location", get:r => LOC_RANK[r._loc.level], cell:r => locBadge(r, false) + (r._small ? " " + smallBadge(r, false) : "") },
@@ -508,7 +511,7 @@ function resetResults() {
   ++S.token; busy(false);
   formEffacerErreurs(form);
   closeDetail(false); renderTable(); renderMap(false);
-  setStatus("Renseignez au moins une localisation ou un numéro de DPE.");
+  setStatus(""); // pas de message d'erreur avant validation du formulaire (srchErreurs l'affiche alors sous le champ)
 }
 
 // ---------------------------------------------------------------------------
@@ -543,6 +546,14 @@ $("#example").addEventListener("click", () => {
   Router.navigate(Router.hashFor(EXAMPLE), true);
 });
 form.addEventListener("input", () => { if (document.body.dataset.mode === "simple") $("#advNote").hidden = !advancedActive(); });
+// Alerte non bloquante : classe GES saisie incompatible avec la valeur en kg (gesClasseIncoherente, js/rules.js).
+function srchVerifGes() {
+  const el = $("#f-gesWarn"); if (!el) return;
+  const e = form.elements, inc = gesClasseIncoherente(e.ges.value, e.etiqGes.value, e.surf.value), txt = inc ? inc.message : "";
+  if (el.textContent !== txt) el.textContent = txt;
+  el.hidden = !txt;
+}
+for (const k of ["ges", "etiqGes", "surf"]) for (const ev of ["input", "change"]) form.elements[k].addEventListener(ev, srchVerifGes);
 
 // ---------------------------------------------------------------------------
 // Suggestions accessibles (combobox ARIA, liste déroulante) : commune (#f-loc) et adresse (#f-adr)
@@ -563,8 +574,10 @@ function srchGeocode(q, limit) {
   const delai = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("le géocodeur IGN n'a pas répondu en 8 s")), 8000); });
   return Promise.race([estGeocode(q, limit), delai]).finally(() => clearTimeout(timer));
 }
-// o : { input, list, query() → texte à chercher ("" : rien), fetch(q) → Promise<items>, label(item), pick(item), onInput?() }
+// o : { input, list, query() → texte à chercher ("" : rien), fetch(q) → Promise<items>, label(item), pick(item), onInput?(),
+//       status? (zone d'annonce aux lecteurs d'écran ; #f-sugStatus par défaut) }. Réutilisée par la Prospection.
 function srchCombo(o) {
+  const srchStatus = t => { const s = o.status || $("#f-sugStatus"); if (s) s.textContent = t; };
   let items = [], active = -1, timer = null, tk = 0;
   const close = () => {
     ++tk; clearTimeout(timer); // une réponse encore en vol ne rouvre pas la liste

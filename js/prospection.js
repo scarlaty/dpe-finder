@@ -76,7 +76,7 @@ function proValidateLoc(loc) {
   if (!t.length) return "Indiquez un code postal ou un département.";
   if (t.every(x => /^\d{5}$/.test(x))) return "";
   if (t.length === 1 && /^(\d{2,3}|2[AB])$/i.test(t[0])) return "";
-  return "Localisation : codes postaux à 5 chiffres ou un numéro de département.";
+  return "Localisation : choisissez une commune dans la liste, ou saisissez des codes postaux à 5 chiffres ou un numéro de département.";
 }
 
 // Filtres communs (localisation, type, étiquettes) ; lève une Error si la localisation est invalide.
@@ -155,8 +155,41 @@ function proCountByLabel(rows) {
   return c;
 }
 
-const proComplement = r => [r.complement_adresse_logement, r.complement_adresse_batiment, r.nom_residence,
-  r.numero_etage_appartement ? `étage ${r.numero_etage_appartement}` : ""].filter(Boolean).join(" · ");
+// Complément nettoyé (complementParts de js/rules.js : références de dossier et noms de client écartés) ; repli brut hors navigateur.
+const proComplement = r => typeof complementParts === "function" ? complementParts(r).map(x => x.v).join(" · ")
+  : [r.complement_adresse_logement, r.complement_adresse_batiment, r.nom_residence,
+    r.numero_etage_appartement ? `étage ${r.numero_etage_appartement}` : ""].filter(Boolean).join(" · ");
+
+// Localisation saisie avec des noms de commune (« Roubaix », « 59100 Roubaix, Tourcoing ») : chaque élément (séparé par une
+// virgule ou un point-virgule) contenant au moins deux lettres est cherché par chercher(nom) → [{ nom, codesPostaux }] (la commune
+// la plus peuplée d'abord, geo.api.gouv.fr) et remplacé par ses codes postaux ; les codes déjà présents dans l'élément sont gardés.
+// Renvoie { loc, communes:[noms retenus] } ; lève une Error lisible si une commune est introuvable.
+const proVeutCommune = t => /\p{L}.*\p{L}/u.test(String(t ?? ""));
+async function proResoudreLoc(raw, chercher) {
+  const out = [], communes = [], homonymes = [];
+  const ajoute = x => { const u = String(x).toUpperCase(); if (u && !out.includes(u)) out.push(u); };
+  for (const el of String(raw ?? "").slice(0, 200).split(/[,;]+/).map(x => x.trim()).filter(Boolean)) {
+    if (!proVeutCommune(el)) { el.split(/\s+/).filter(Boolean).forEach(ajoute); continue; }
+    const codes = el.match(/(?:^|\s)\d{5}(?=\s|$)/g) || [];
+    const nom = el.replace(/(?:^|\s)\d{5}(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
+    codes.forEach(c => ajoute(c.trim()));
+    const liste = await chercher(nom), c = liste && liste[0];
+    if (!c || !Array.isArray(c.codesPostaux) || !c.codesPostaux.length)
+      throw new Error(`Commune « ${nom} » introuvable : vérifiez l'orthographe ou saisissez son code postal.`);
+    if (!codes.length) c.codesPostaux.forEach(ajoute); // « 59100 Roubaix » : le code saisi suffit
+    communes.push(c.nom);
+    const meme = liste.filter(x => x && typeof x.nom === "string" && x.nom.toLowerCase() === c.nom.toLowerCase()).length - 1;
+    if (meme > 0) homonymes.push(c.nom);
+  }
+  return { loc: out.join(","), communes, homonymes };
+}
+// Message après résolution : codes retenus, homonymes (la plus peuplée est prise) et codes postaux partagés entre communes.
+function proMessageResolution(r, champ) {
+  if (!r || !r.communes.length) return "";
+  let m = `Codes postaux retenus pour ${r.communes.join(", ")} : ${champ}.`;
+  if (r.homonymes && r.homonymes.length) m += ` Plusieurs communes s'appellent ${r.homonymes.join(", ")} : la plus peuplée a été retenue ; choisissez dans la liste des suggestions pour en préciser une autre.`;
+  return m + " Un code postal peut couvrir plusieurs communes : leurs DPE sont inclus.";
+}
 
 // Colonnes du CSV. rental(etiquette, département) → { label } (rentalStatus de rules.js), injecté pour rester testable.
 function proCsvColumns(rental) {
@@ -258,7 +291,8 @@ function proCreateStore(storage) {
 
 if (typeof module !== "undefined") module.exports = { PRO_JOURS, PRO_CAP, PRO_PAGE, PRO_RECUL, PRO_KEY, PRO_SAVED_MAX, PRO_SELECT, proIso, proAddDays, proFrDate,
   proNormLoc, proNormEtiq, proNormState, proParseQuery, proBuildHash, proValidateLoc, proFilterParams, proBuildParams, proCountParams,
-  proNewCount, proFetchPages, proSortRows, proCountByLabel, proComplement, proCsvColumns, proDefaultName, proCleanSaved, proCreateStore };
+  proNewCount, proFetchPages, proSortRows, proCountByLabel, proComplement, proCsvColumns, proDefaultName, proCleanSaved, proCreateStore,
+  proVeutCommune, proResoudreLoc, proMessageResolution };
 
 // ---------------------------------------------------------------------------
 // Interface (navigateur uniquement)
@@ -301,8 +335,10 @@ if (typeof document !== "undefined") {
       <h2 id="proTitle" tabindex="-1">Prospection : DPE récents d'un secteur</h2>
       <form id="proForm" class="proform" novalidate>
         <div class="prorow">
-          <div class="prof prof-loc"><label for="proLoc">Secteur : codes postaux (séparés par des virgules) ou n° de département</label>
-            <input id="proLoc" name="loc" placeholder="69003, 69006  —  ou  69" autocomplete="off"></div>
+          <div class="prof prof-loc"><div class="srcombo"><label for="proLoc">Secteur : commune, codes postaux (séparés par des virgules) ou n° de département</label>
+            <input id="proLoc" name="loc" placeholder="Roubaix  —  69003, 69006  —  69" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="proLocList">
+            <ul id="proLocList" class="srlist" role="listbox" aria-label="Communes suggérées" hidden></ul></div>
+            <div id="proSugStatus" class="sr" role="status"></div></div>
           <div class="prof"><label for="proJours">Période</label>
             <select id="proJours" name="jours">${PRO_JOURS.map(j => `<option value="${j}">${j} derniers jours</option>`).join("")}</select></div>
           <div class="prof"><label for="proType">Type de bien</label>
@@ -338,11 +374,25 @@ if (typeof document !== "undefined") {
         <ul id="proSavedList" class="prolist"></ul>
       </section>
       <div class="pronotes">
-        <p><b>Rappel RGPD.</b> Vous pouvez distribuer des courriers dans les boîtes aux lettres ; le démarchage nominatif à partir de ces données est interdit. Les DPE ne contiennent aucun nom de propriétaire.</p>
+        <div class="prorgpd" role="note"><p><b>Données personnelles (RGPD).</b> Les DPE publiés par l'ADEME n'ont pas de champ nominatif, mais leurs zones de saisie libre (complément d'adresse) contiennent parfois le nom du client ou une référence de dossier, que DPE Finder n'écarte qu'en partie ; et une adresse associée à un DPE permet d'identifier indirectement un propriétaire ou un occupant : ce sont des données personnelles. Si vous utilisez ces adresses pour une prospection (courrier déposé ou envoyé), vous en êtes responsable :</p>
+          <ul>
+            <li>informez les destinataires dans le courrier lui-même : votre identité, l'objet du courrier, l'origine des données (base publique des DPE de l'ADEME) et leur <b>droit de s'opposer</b> à toute nouvelle sollicitation, avec un moyen simple et gratuit de l'exercer ;</li>
+            <li>tenez compte des oppositions reçues (liste des adresses à ne plus solliciter) et, hors de cette liste d'opposition, ne conservez pas les adresses au-delà de la campagne ;</li>
+            <li>ne rapprochez pas ces adresses d'autres fichiers (ventes DVF, annonces, annuaires) pour retrouver des personnes : la réidentification à partir de DVF est interdite.</li>
+          </ul>
+          <p>Ce rappel ne vaut pas avis juridique : vérifiez les règles applicables, notamment la <a href="https://www.cnil.fr/fr/la-prospection-commerciale-par-courrier-postal" target="_blank" rel="noopener">fiche de la CNIL sur la prospection par courrier postal</a> (exemples de mentions d'information), avant toute campagne.</p></div>
         <p>Les étiquettes affichées sont celles d'après le recalcul ADEME de 2026 : pour les logements chauffés à l'électricité, l'étiquette est parfois améliorée.</p>
         <p>L'ADEME publie les DPE avec un délai de quelques jours : les plus récents peuvent ne pas encore apparaître.</p>
       </div>`;
     proEl("proForm").addEventListener("submit", e => { e.preventDefault(); proSubmit(); });
+    // Suggestions de communes (combobox de js/search.js) : la commune choisie est remplacée par ses codes postaux.
+    if (typeof srchCombo === "function" && typeof srchFetchCommunes === "function") {
+      const loc = proEl("proLoc");
+      srchCombo({ input: loc, list: proEl("proLocList"), status: proEl("proSugStatus"),
+        query: () => { const t = srchLocSplit(loc.value).token; return srchWantsCommune(t) ? t : ""; },
+        fetch: srchFetchCommunes, label: srchCommuneLabel,
+        pick: c => { loc.value = srchApplyCommune(loc.value, c); formErreurChamp(loc, null); proEl("proSugStatus").textContent = `${c.nom} : ${c.codesPostaux.join(", ")} retenu${c.codesPostaux.length > 1 ? "s" : ""}.`; } });
+    }
     proEl("proPass").addEventListener("click", () => proSetEtiq(["F", "G"]));
     proEl("proAll").addEventListener("click", () => proSetEtiq([]));
     proEl("proSave").addEventListener("click", proSaveCurrent);
@@ -374,9 +424,30 @@ if (typeof document !== "undefined") {
       etiq: [...document.querySelectorAll("#proForm input[name=etiq]:checked")].map(c => c.value) });
   }
 
-  function proSubmit() {
-    const st = proFormState(), err = proValidateLoc(st.loc), form = proEl("proForm");
+  // Noms de commune saisis sans passer par la liste : remplacés par leurs codes postaux avant la recherche (proResoudreLoc).
+  async function proSubmit() {
+    const form = proEl("proForm"), champ = proEl("proLoc");
     formEffacerErreurs(form);
+    if (proVeutCommune(champ.value)) {
+      if (typeof srchFetchCommunes !== "function") { formErreurs(form, [{ champ: "proLoc", message: "Recherche de commune indisponible : saisissez des codes postaux." }], { resume: "proLocErr" }); return; }
+      const token = ++PRO.token;
+      proSetBusy(true); proStatus("Recherche de la commune…");
+      try {
+        const r = await proResoudreLoc(champ.value, srchFetchCommunes);
+        if (token !== PRO.token) return;
+        champ.value = r.loc.split(",").join(", ");
+        // Note reprise avec les résultats de ce secteur (proStatus est réécrit pendant la recherche).
+        PRO.noteLoc = { loc: proNormLoc(r.loc), msg: proMessageResolution(r, champ.value) };
+        proStatus(PRO.noteLoc.msg);
+      } catch (e) {
+        if (token !== PRO.token) return;
+        proStatus("");
+        const cause = e && e.name === "AbortError" ? "le service des communes n'a pas répondu à temps" : (e && e.message) || "erreur réseau";
+        formErreurs(form, [{ champ: "proLoc", message: e && e.message && /introuvable/.test(e.message) ? e.message : `Recherche de la commune impossible (${cause}) : réessayez ou saisissez son code postal.` }], { resume: "proLocErr" });
+        return;
+      } finally { if (token === PRO.token) proSetBusy(false); }
+    }
+    const st = proFormState(), err = proValidateLoc(st.loc);
     if (err) { formErreurs(form, [{ champ: "proLoc", message: err }], { resume: "proLocErr" }); return; }
     const hash = proBuildHash(st);
     if (location.hash === hash) proRun(st, hash); // même lien : le routeur ne se déclenche pas, on relance la recherche
@@ -407,7 +478,8 @@ if (typeof document !== "undefined") {
     proEl("proSaveMsg").textContent = "";
     const zone = c.state.loc.split(",").join(", ");
     const plural = c.total > 1 ? "s" : "";
-    proStatus(c.total ? `${proNf(c.total)} DPE trouvé${plural}.` : "Aucun DPE trouvé.");
+    const note = PRO.noteLoc && PRO.noteLoc.loc === c.state.loc && PRO.noteLoc.msg ? " " + PRO.noteLoc.msg : "";
+    proStatus((c.total ? `${proNf(c.total)} DPE trouvé${plural}.` : "Aucun DPE trouvé.") + note);
     const counts = proCountByLabel(rows);
     const chips = [...PRO_LETTRES].filter(l => counts[l]).map(l => `<li>${lbl(l)} <b>${proNf(counts[l])}</b></li>`);
     if (counts["?"]) chips.push(`<li><span class="lbl nul">?</span> <b>${proNf(counts["?"])}</b> <span class="hint">sans étiquette</span></li>`);

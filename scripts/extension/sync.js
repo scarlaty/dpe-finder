@@ -30,14 +30,14 @@ const EXTRAITS = [
 const COPIES = {
   "investir.js": {
     description: "loyer d'annonce estimé de la Carte des loyers, rendements, crédit, cash-flow, lien vers l'onglet Investir",
-    extraits: [["js/investir.js", ["INV_TABULAR", "INV_RES", "INV_FRAIS_DEFAUT", "INV_PEU_ANNONCES", "INV_FIN_DEFAUT", "invNum", "invPos",
+    extraits: [["js/investir.js", ["INV_TABULAR", "INV_RES", "INV_FRAIS_DEFAUT", "INV_PEU_ANNONCES", "INV_FIN_DEFAUT", "INV_PART_RECUP", "invNum", "invPos",
       "invResource", "invBuildQuery", "invHash", "invUrlLignes", "invNormLoyer", "invLoyer", "invFiabilite", "invRendements", "invMensualite",
-      "invInteretsAn1", "invFinancement", "invLoyerHC", "invCashFlow"]]],
+      "invInteretsAn1", "invFinancement", "invLoyerHC", "invCashFlow", "invPrixRepere", "invPlafondRef", "invCalcul"]]],
   },
   "encadrement.js": {
     description: "encadrement des loyers : arrêté applicable, zone au point, plafond, filtrats des fichiers Loyer Conforme sous licence ODbL",
     extraits: [["js/encadrement.js", ["ENC_BASE", "ENC_SOURCE_PAGE", "ENC_ATTRIBUTION", "ENC_TTL", "ENC_TIMEOUT", "ENC_TIMEOUT_CORPS", "ENC_TTL_VIDE",
-      "ENC_STATUT", "encIso", "encParseCsv", "encNum", "encListe", "encCommune", "encPartielle", "encUrlSure", "encArrete", "encIntervalle",
+      "ENC_STATUT", "ENC_STATUT_MAX_JOURS", "encStatutAge", "encIso", "encParseCsv", "encNum", "encListe", "encCommune", "encPartielle", "encUrlSure", "encArrete", "encIntervalle",
       "encEpoquesPossibles", "encPiecesCle", "encPiecesSurface", "encTypeCle", "encDansAnneau", "encDansPolygone", "encPip", "encBbox",
       "encZoneAuPoint", "encZonesAdmissibles", "encZoneAuto", "encTypeAvertissement", "encLignes", "encValeurs", "encPlafond", "encCalcul",
       "encValiderCsv", "ENC_COLS", "encFiltrerLoyers", "encFiltrerZonage", "encContexteAvec"]]],

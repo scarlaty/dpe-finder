@@ -27,10 +27,21 @@ const INV_CP_RE = /(^|[^0-9])[0-9]{5}([^0-9]|$)/; // code postal présent dans u
 const INV_FISCAL = {
   millesime: 2026,                 // année des revenus
   verifie_le: "2026-12-01",
+  // Sources primaires revérifiées le 01/12/2026 (date de mise à jour de chaque page entre parenthèses).
   source: [
-    "https://www.service-public.gouv.fr/particuliers/vosdroits/F1991",   // micro-foncier, déficit foncier, prélèvements sociaux 17,2 % (vérifié le 15/04/2026)
-    "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744",  // micro-BIC location meublée : 77 700 € (revenus 2025), 83 600 € (revenus 2026)
-    "https://www.impots.gouv.fr/particulier/questions/je-donne-un-bien-en-location-dois-je-payer-des-prelevements-sociaux", // 17,2 % nu, 18,6 % meublé
+    // micro-foncier 15 000 € / 30 % (art. 32 CGI), déficit foncier
+    { url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F1991", lib: "service-public.gouv.fr (revenus fonciers)" },
+    // micro-BIC location meublée de longue durée : 77 700 € (revenus 2025), 83 600 € (revenus 2026), abattement 50 % ; LMNP réel, déficit
+    // reportable 10 ans sur les seuls revenus de location meublée non professionnelle (page vérifiée le 15/04/2026)
+    { url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744", lib: "service-public.gouv.fr (location meublée)" },
+    // prélèvements sociaux 17,2 % location nue, 18,6 % location meublée (LFSS 2026, loi n° 2025-1403 du 30/12/2025, art. 12 ; page du 17/07/2026)
+    { url: "https://www.impots.gouv.fr/particulier/questions/je-donne-un-bien-en-location-dois-je-payer-des-prelevements-sociaux", lib: "impots.gouv.fr (prélèvements sociaux)" },
+    // déficit foncier 10 700 €, 21 400 € pour la rénovation énergétique (E, F ou G → A à D) jusqu'aux dépenses payées le 31/12/2027
+    // (art. 156 I 3° CGI, prolongé par la loi n° 2026-103 du 19/02/2026 de finances pour 2026, art. 47)
+    { url: "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006307920", lib: "Légifrance (art. 156 du CGI)" },
+    // réintégration des amortissements LMNP dans la plus-value (loi n° 2025-127 du 14/02/2025, art. 84 ; cessions depuis le 15/02/2025 :
+    // réponse ministérielle n° 10097, JO AN du 24/03/2026)
+    { url: "https://www.assemblee-nationale.fr/dyn/17/questions/QANR5L17QE10097", lib: "Assemblée nationale (réponse ministérielle n° 10097)" },
   ],
   microFoncier: { plafond: 15000, abattement: 0.30 },
   deficitFoncier: { plafond: 10700, plafondRenovation: 21400, renovationJusquAu: "2027-12-31" },
@@ -42,6 +53,18 @@ const INV_FISCAL = {
 const INV_HCSF = { effortMax: 35, dureeMax: 25 };
 // Valeurs par défaut du financement. Taux : Observatoire Crédit Logement/CSA, octobre 2026 (3,54 % sur 20 ans), arrondi.
 const INV_FIN_DEFAUT = { taux: 3.5, duree: 20, assur: 0.30, vac: 1, gest: 0, tmi: 30, tauxSource: "taux moyen Crédit Logement/CSA d'octobre 2026 (20 ans)" };
+// Charges de copropriété récupérables auprès du locataire (liste limitative du décret n° 87-713 du 26 août 1987) : part des charges
+// totales retenue PAR DÉFAUT quand les charges non récupérables ne sont pas saisies. Hypothèse éditable et signalée, pas une donnée
+// officielle : ordre de grandeur courant (la part réelle figure dans le décompte annuel du syndic, à saisir de préférence).
+const INV_PART_RECUP = {
+  defaut: 70,
+  source: "https://www.service-public.gouv.fr/particuliers/vosdroits/F947", // charges récupérables, décret n° 87-713 (fiche vérifiée le 15/04/2025)
+  // Aucune source institutionnelle ne publie une part globale (recherche du 01/12/2026) ; repère partiel : étude OLAP/DRIHL 2011,
+  // 75 % des salaires de gardien et 73 % des contrats d'ascenseur récupérables.
+};
+// LMNP au régime réel : hypothèses par défaut (éditables pour la part du terrain et le mobilier), pas des barèmes légaux.
+// Terrain non amortissable ; durées d'usage couramment admises : bâti 25 à 40 ans, mobilier 5 à 10 ans.
+const INV_LMNP = { dureeBati: 30, dureeMobilier: 7, terrain: { A: 15, M: 20 } };
 
 // ---------- Pures ----------
 
@@ -93,9 +116,16 @@ function invParseQuery(query) {
   s.epoque = (p.get("epoque") || "").trim().slice(0, 30);
   s.meuble = p.get("meuble") === "1";
   s.zone = (p.get("zone") || "").trim().slice(0, 12);
-  s.encl = p.get("encl") === "1";
-  // Financement et fiscalité
+  // Encadrement : le plafond s'applique par défaut (loyer retenu = min(loyer estimé hors charges, plafond)) ; ignenc=1 l'ignore.
+  // Compatibilité : l'ancien paramètre encl=1 (« utiliser le plafond comme loyer ») est accepté et sans effet propre : le plafond
+  // s'applique désormais toujours, sauf ignenc=1.
+  s.ignenc = p.get("ignenc") === "1";
   const borne = (k, min, max, def) => { const n = invNum(p.get(k)); return n != null && n >= min && n <= max ? n : def; };
+  s.precup = borne("precup", 0, 100, INV_PART_RECUP.defaut); // part récupérable des charges de copropriété (%)
+  // LMNP au réel : part du terrain (% du prix, null : défaut selon le type), mobilier (€)
+  s.terrain = borne("terrain", 0, 90, null);
+  s.mobilier = invPos(p.get("mobilier"));
+  // Financement et fiscalité
   s.apport = invPos(p.get("apport"));
   s.taux = borne("taux", 0, 20, INV_FIN_DEFAUT.taux);
   s.duree = borne("duree", 1, 40, INV_FIN_DEFAUT.duree);
@@ -129,7 +159,9 @@ function invBuildQuery(s) {
   put("epoque", s.epoque);
   if (s.meuble) put("meuble", 1);
   put("zone", s.zone);
-  if (s.encl) put("encl", 1);
+  if (s.ignenc) put("ignenc", 1);
+  if (s.precup != null && s.precup !== INV_PART_RECUP.defaut) put("precup", s.precup);
+  put("terrain", s.terrain); put("mobilier", s.mobilier);
   const horsDefaut = (k, v) => { if (v != null && v !== INV_FIN_DEFAUT[k]) put(k, v); };
   put("apport", s.apport);
   horsDefaut("taux", s.taux); horsDefaut("duree", s.duree); horsDefaut("assur", s.assur); horsDefaut("vac", s.vac); horsDefaut("gest", s.gest);
@@ -187,25 +219,83 @@ function invRendementSurPrix(loyerMensuel, prix) {
   return l == null || p == null || p <= 0 ? null : l * 12 / p * 100;
 }
 
-// Prix repère = prix au m² communal (jeu « Rendement locatif », appartements) × surface.
-function invPrixRepere(surf, repereRow, type) {
-  if (String(type).toUpperCase() === "M") return null;
-  const s = invNum(surf), m2 = repereRow ? invNum(repereRow.prix_m2_appartement) : null;
-  return s != null && s > 0 && m2 != null && m2 > 0 ? s * m2 : null;
+// Repère de prix au m² de la commune pour le type de bien, tiré des agrégats DVF du site (data/communes/<dep>/<insee>.json, mêmes
+// chiffres que l'onglet Commune et le comparateur) : médiane actualisée des 24 derniers mois (indice INSEE-Notaires), sinon médiane
+// des 24 derniers mois, sinon médiane actualisée puis médiane de toute la période (moins de 5 ventes : non publiée).
+// → { m2, nature: "actualise" | "recent" | "actualise-periode" | "periode", med, n, p25, p75, trimestre, zone, periode } | null.
+function invRepereDvf(data, type) {
+  const ty = String(type).toUpperCase() === "M" ? "M" : "A";
+  const t = data && data.types && data.types[ty];
+  if (!t) return null;
+  const ok = v => Number.isFinite(v) && v > 0;
+  const r = t.recent || {}, a = t.tout || {};
+  const choix = ok(r.medNow) ? [r, "actualise", r.medNow] : ok(r.med) ? [r, "recent", r.med]
+    : ok(a.medNow) ? [a, "actualise-periode", a.medNow] : ok(a.med) ? [a, "periode", a.med] : null;
+  if (!choix) return null;
+  const [g, nature, m2] = choix;
+  return { m2, nature, med: ok(g.med) ? g.med : null, n: Number.isFinite(g.n) ? g.n : null, p25: ok(g.p25) ? g.p25 : null, p75: ok(g.p75) ? g.p75 : null,
+    trimestre: (data.indice && data.indice[ty]) || "", zone: (data.indice && (ty === "M" && data.indice.zoneM ? data.indice.zoneM : data.indice.zone)) || "",
+    periode: data.periode || null, type: ty };
 }
 
-// Calcul complet de l'onglet : loyer, prix utilisé (saisi ou repère), rendements central / bas / haut.
-// plafondHC (facultatif) : plafond de l'encadrement utilisé comme loyer (hors charges) ; le rendement net retire alors les seules
-// charges non récupérables (le locataire rembourse les autres en plus du loyer hors charges).
-function invCalcul(state, loyerRow, repereRow, plafondHC) {
-  const s = invNum(state.surf), pl = invNum(plafondHC);
-  const hc = pl != null && pl > 0 && s != null && s > 0;
-  const loyer = hc ? { m2: pl / s, mensuel: pl, bas: null, haut: null, hc: true } : invLoyer(state.surf, loyerRow);
+// Prix repère = prix au m² du repère communal × surface. repere : { m2 } (invRepereDvf) ; repli : ligne du jeu data.gouv
+// « Rendement locatif » (prix_m2_appartement, appartements seulement).
+function invPrixRepere(surf, repere, type) {
+  const s = invNum(surf);
+  if (s == null || s <= 0 || !repere) return null;
+  let m2 = invNum(repere.m2);
+  if (m2 == null && repere.prix_m2_appartement != null) m2 = String(type).toUpperCase() === "M" ? null : invNum(repere.prix_m2_appartement);
+  return m2 != null && m2 > 0 ? s * m2 : null;
+}
+
+// Plafond de référence de l'encadrement : plafond unique ; sinon (zone ou époque inconnue) le BAS de la fourchette. Choix prudent :
+// le loyer retenu reste alors légal quelle que soit la zone ou l'époque réelle, et l'incertitude ne surestime jamais le rendement.
+// enc : nombre (plafond unique) ou { plafond, plafondBas, plafondHaut } ; null si aucun plafond utilisable.
+function invPlafondRef(enc) {
+  if (enc == null) return null;
+  const p = typeof enc === "number" ? enc : invNum(enc.plafond);
+  if (p != null && p > 0) return p;
+  const b = typeof enc === "object" ? invNum(enc.plafondBas) : null;
+  return b != null && b > 0 ? b : null;
+}
+
+// Calcul complet de l'onglet (et du panneau de l'extension) : loyer d'annonce estimé (charges comprises) → loyer hors charges
+// (invLoyerHC : charges récupérables saisies ou estimées) → plafonné par l'encadrement en territoire encadré (sauf state.ignenc),
+// prix utilisé (saisi ou repère), rendements central / bas / haut sur ce loyer retenu, net des seules charges non récupérables.
+// enc (facultatif) : plafond de l'encadrement, nombre ou { plafond, plafondBas, plafondHaut } (hors charges, mensuel).
+// → { loyerCC (invLoyer, charges comprises) | null,
+//     loyer: { mensuel, m2, bas, haut, source: "estime" | "plafond" | "plafond-seul", base: "saisies" | "part" | "cc", approx,
+//              estimeHC (loyer estimé hors charges avant plafond), chargesNR (€ par an), recupAn, hc } | null,
+//     enc: { plafondRef, plafondBas, plafondHaut, fourchette, depassement (€ par mois), ignore } | null, prix, source, rend, rendBas, rendHaut }.
+function invCalcul(state, loyerRow, repere, enc) {
+  const s = invNum(state.surf);
+  const l = loyerRow && loyerRow.m2 != null ? loyerRow : invNormLoyer(loyerRow);
+  const cc = invLoyer(state.surf, l);
+  const conv = m => invLoyerHC(m, state.charges, state.chnr, state.precup);
+  const pRef = invPlafondRef(enc), ignore = !!state.ignenc && pRef != null;
+  const plafonner = m => pRef != null && !ignore ? Math.min(m, pRef) : m;
+  let loyer = null;
+  if (cc) {
+    const hc = conv(cc.mensuel), plafonne = pRef != null && !ignore && hc.mensuel > pRef, mensuel = plafonner(hc.mensuel);
+    loyer = { mensuel, m2: mensuel / s, bas: cc.bas != null ? plafonner(conv(cc.bas).mensuel) : null, haut: cc.haut != null ? plafonner(conv(cc.haut).mensuel) : null,
+      source: plafonne ? "plafond" : "estime", base: hc.base, approx: !plafonne && hc.approx, estimeHC: hc.mensuel, chargesNR: hc.chargesNR, recupAn: hc.recupAn };
+  } else if (pRef != null && !ignore && s != null && s > 0) {
+    // Pas de loyer d'annonce pour la commune : le plafond (loyer maximal légal) est le seul loyer disponible, signalé comme tel.
+    const nr = conv(0);
+    loyer = { mensuel: pRef, m2: pRef / s, bas: null, haut: null, source: "plafond-seul", base: nr.base, approx: false, estimeHC: null, chargesNR: nr.chargesNR, recupAn: nr.recupAn };
+  }
+  if (loyer) loyer.hc = loyer.source !== "estime" || loyer.base !== "cc"; // false : loyer charges comprises faute de charges connues
+  const E = enc != null && typeof enc === "object" ? enc : {};
+  const encOut = pRef == null ? null : {
+    plafondRef: pRef, plafondBas: invNum(E.plafondBas), plafondHaut: invNum(E.plafondHaut),
+    fourchette: typeof enc === "object" && invNum(E.plafond) == null && invNum(E.plafondBas) != null && invNum(E.plafondHaut) !== invNum(E.plafondBas),
+    depassement: loyer && loyer.estimeHC != null ? Math.max(0, loyer.estimeHC - pRef) : 0, ignore,
+  };
   let prix = state.prix, source = prix != null ? "saisi" : null;
-  if (prix == null) { prix = invPrixRepere(state.surf, repereRow, state.type); if (prix != null) source = "repere"; }
-  const out = { loyer, prix, source, rend: null, rendBas: null, rendHaut: null };
+  if (prix == null) { prix = invPrixRepere(state.surf, repere, state.type); if (prix != null) source = "repere"; }
+  const out = { loyerCC: cc, loyer, enc: encOut, prix, source, rend: null, rendBas: null, rendHaut: null };
   if (!loyer || prix == null) return out;
-  const base = { prix, frais: state.frais, travaux: state.travaux, charges: hc ? state.chnr : state.charges, taxe: state.taxe };
+  const base = { prix, frais: state.frais, travaux: state.travaux, charges: loyer.chargesNR, taxe: state.taxe };
   out.rend = invRendements({ ...base, loyer: loyer.mensuel });
   if (loyer.bas != null) out.rendBas = invRendements({ ...base, loyer: loyer.bas });
   if (loyer.haut != null) out.rendHaut = invRendements({ ...base, loyer: loyer.haut });
@@ -258,29 +348,49 @@ function invFinancement({ cout, apport, taux, duree, assur }) {
     assurance1: assurance * Math.min(12, n), coutInterets: capital > 0 ? mensualite * n - capital : 0 };
 }
 
-// Loyer hors charges à partir du loyer charges comprises de la Carte des loyers : on retire les charges récupérables
-// (charges de copropriété totales − non récupérables) si elles sont connues ; sinon le loyer est gardé tel quel (approximation signalée).
-// → { mensuel, approx, chargesNR } : chargesNR = charges annuelles à déduire du loyer retenu (cash-flow, régime réel).
-// Charges non récupérables inconnues mais charges totales connues : on garde le loyer charges comprises et on déduit les charges
-// totales (loyer CC − charges totales ≡ loyer HC − charges non récupérables) ; approximation signalée.
-function invLoyerHC(loyerCC, chargesTotalesAn, chargesNRAn) {
+// Loyer hors charges à partir du loyer charges comprises de la Carte des loyers : on retire les charges récupérables auprès du
+// locataire, réparties sur 12 mois. → { mensuel, approx, chargesNR, recupAn, base } ; chargesNR = charges annuelles restant à la
+// charge du propriétaire (cash-flow, rendement net, régimes réels) ; base :
+// - "saisies" : charges totales et non récupérables saisies → récupérables = totales − non récupérables (exact) ;
+// - "part"    : charges totales saisies seules → récupérables = part (partRecupPct, INV_PART_RECUP par défaut) des totales,
+//               hypothèse signalée (approx) ; le cash-flow est inchangé (loyer HC − non récupérables ≡ loyer CC − totales) mais
+//               l'assiette fiscale est bien hors charges ;
+// - "cc"      : charges totales inconnues (ou incohérentes : totales < non récupérables) → loyer CHARGES COMPRISES gardé tel quel,
+//               approximation signalée (« charges comprises ») ; seules les non récupérables saisies sont déduites.
+function invLoyerHC(loyerCC, chargesTotalesAn, chargesNRAn, partRecupPct = INV_PART_RECUP.defaut) {
   const l = invNum(loyerCC), ct = invNum(chargesTotalesAn), nr = invNum(chargesNRAn);
   if (l == null) return null;
-  if (ct == null) return { mensuel: l, approx: true, chargesNR: nr };
-  if (nr == null) return { mensuel: l, approx: true, chargesNR: ct };
-  if (ct < nr) return { mensuel: l, approx: true, chargesNR: nr };
-  return { mensuel: Math.max(0, l - (ct - nr) / 12), approx: false, chargesNR: nr };
+  if (ct == null || (nr != null && ct < nr)) return { mensuel: l, approx: true, chargesNR: nr, recupAn: null, base: "cc" };
+  if (nr == null) {
+    const p = Math.min(100, Math.max(0, invNum(partRecupPct) ?? INV_PART_RECUP.defaut)) / 100, recup = ct * p;
+    return { mensuel: Math.max(0, l - recup / 12), approx: true, chargesNR: ct - recup, recupAn: recup, base: "part" };
+  }
+  return { mensuel: Math.max(0, l - (ct - nr) / 12), approx: false, chargesNR: nr, recupAn: ct - nr, base: "saisies" };
+}
+
+// Amortissements annuels du LMNP au régime réel : bâti hors terrain ((prix + frais d'acquisition) diminués de la part du terrain,
+// non amortissable, plus les travaux, qui portent sur le bâti) sur INV_LMNP.dureeBati ans ; mobilier sur INV_LMNP.dureeMobilier ans. Frais d'acquisition incorporés
+// au prix de revient (option : ils peuvent aussi être déduits la première année). terrainPct null : défaut selon le type.
+// → { bati, mobilier, total, terrainPct, baseBati }.
+function invAmortissements({ prix, fraisEur, travaux, terrainPct, mobilier, type }, L = INV_LMNP) {
+  const t = invNum(terrainPct) ?? L.terrain[String(type).toUpperCase() === "M" ? "M" : "A"];
+  const tp = Math.min(90, Math.max(0, t));
+  const baseBati = Math.max(0, ((invNum(prix) || 0) + (invNum(fraisEur) || 0)) * (1 - tp / 100) + Math.max(0, invNum(travaux) || 0));
+  const bati = baseBati / L.dureeBati, mob = Math.max(0, invNum(mobilier) || 0) / L.dureeMobilier;
+  return { bati, mobilier: mob, total: bati + mob, terrainPct: tp, baseBati };
 }
 
 // Cash-flow mensuel moyen = loyer × (1 − vacance) − gestion − assurance PNO − charges non récupérables − taxe foncière / 12
 // − crédit (mensualité + assurance) − impôt / 12. Effort d'épargne = −cash-flow s'il est négatif.
-function invCashFlow({ loyer, vacance, gestion, pno, chargesNR, taxe, credit, impot }) {
+// recup (facultatif) : charges récupérables annuelles comprises dans un loyer hors charges ; pendant la vacance, personne ne les
+// rembourse : recup × vacance / 12 reste à la charge du propriétaire (ajouté aux charges, déductibles au réel).
+function invCashFlow({ loyer, vacance, gestion, pno, chargesNR, taxe, credit, impot, recup }) {
   const l = invNum(loyer);
   if (l == null) return null;
   const vac = Math.min(12, Math.max(0, invNum(vacance) ?? INV_FIN_DEFAUT.vac));
   const encaisse = l * (12 - vac) / 12;
   const gest = encaisse * (invNum(gestion) || 0) / 100;
-  const chargesAn = (invNum(pno) || 0) + (invNum(chargesNR) || 0) + (invNum(taxe) || 0);
+  const chargesAn = (invNum(pno) || 0) + (invNum(chargesNR) || 0) + (invNum(taxe) || 0) + Math.max(0, invNum(recup) || 0) * vac / 12;
   const avantImpot = encaisse - gest - chargesAn / 12 - (invNum(credit) || 0);
   const cashflow = avantImpot - (invNum(impot) || 0) / 12;
   return { encaisse, encaisseAn: encaisse * 12, gestion: gest, gestionAn: gest * 12, chargesAn, avantImpot, cashflow, effort: cashflow < 0 ? -cashflow : 0 };
@@ -311,28 +421,43 @@ function invImpot(regime, d, F = INV_FISCAL) {
     const eco = impute * tmi > 0 ? -impute * tmi : 0;
     return { applicable: true, raison: "", base: 0, ir: eco, ps: 0, impot: eco, deficitImpute: impute, deficitReporte: deficit - impute };
   }
+  if (regime === "lmnp-reel") {
+    // Location meublée non professionnelle au réel simplifié : recettes − charges − intérêts − amortissements. L'amortissement ne peut
+    // ni créer ni augmenter un déficit (art. 39 C du CGI) : la part non utilisée est reportée sans limite de durée. Un déficit dû aux
+    // charges et intérêts ne s'impute que sur les revenus de location meublée non professionnelle (10 ans), jamais sur le revenu global.
+    const am = Math.max(0, invNum(d.amortissement) || 0), avant = L - ch - it;
+    if (avant <= 0) return { applicable: true, raison: "", base: 0, ir: 0, ps: 0, impot: 0, deficitImpute: 0, deficitReporte: avant < 0 ? -avant : 0,
+      amortUtilise: 0, amortReporte: am };
+    const amortUtilise = Math.min(am, avant);
+    return { ...res(avant - amortUtilise, F.ps.meuble), amortUtilise, amortReporte: am - amortUtilise };
+  }
   return { applicable: false, raison: "régime inconnu" };
 }
 
 const INV_REGIMES = [
   { cle: "micro-foncier", lib: "Location nue, micro-foncier", note: "abattement forfaitaire de 30 %" },
   { cle: "reel", lib: "Location nue, régime réel", note: "charges, intérêts et assurance emprunteur déduits" },
-  { cle: "micro-bic", lib: "Location meublée, micro-BIC", note: "abattement forfaitaire de 50 %" },
+  { cle: "micro-bic", lib: "Location meublée, micro-BIC", note: "abattement forfaitaire de 50 %", meuble: true },
+  { cle: "lmnp-reel", lib: "Location meublée, réel (LMNP)", note: "charges, intérêts et amortissements déduits ; l'amortissement ne crée pas de déficit", meuble: true },
 ];
 
-// Tableau des trois régimes. d : { loyerHC (mensuel), cout, vacance, gestion, pno, chargesNR, taxe, fin (invFinancement), tmi }.
-// → [{ cle, lib, note, impot (objet invImpot), cf (invCashFlow), netNet (%) }].
+// Tableau des régimes. d : { loyerHC (mensuel), cout, vacance, gestion, pno, chargesNR, taxe, fin (invFinancement), tmi, recup (invCashFlow),
+// amort (invAmortissements, facultatif : LMNP au réel), mobilier (€, ajouté au coût des locations meublées) }.
+// Même loyer hors charges pour tous les régimes (le loyer d'un meublé est en pratique plus élevé : non modélisé).
+// → [{ cle, lib, note, meuble, impot (objet invImpot), cf (invCashFlow), netNet (%) }].
 function invRegimes(d) {
-  const sansImpot = invCashFlow({ loyer: d.loyerHC, vacance: d.vacance, gestion: d.gestion, pno: d.pno, chargesNR: d.chargesNR, taxe: d.taxe, credit: d.fin ? d.fin.total : 0 });
+  const sansImpot = invCashFlow({ loyer: d.loyerHC, vacance: d.vacance, gestion: d.gestion, pno: d.pno, chargesNR: d.chargesNR, taxe: d.taxe, credit: d.fin ? d.fin.total : 0, recup: d.recup });
   if (!sansImpot) return [];
   const interets = d.fin ? d.fin.interets1 + d.fin.assurance1 : 0;
-  const cout = invNum(d.cout);
+  const cout = invNum(d.cout), mob = Math.max(0, invNum(d.mobilier) || 0);
   return INV_REGIMES.map(R => {
-    const impot = invImpot(R.cle, { loyers: sansImpot.encaisseAn, charges: sansImpot.gestionAn + sansImpot.chargesAn, interets, tmi: d.tmi });
+    const impot = invImpot(R.cle, { loyers: sansImpot.encaisseAn, charges: sansImpot.gestionAn + sansImpot.chargesAn, interets, tmi: d.tmi,
+      amortissement: d.amort ? d.amort.total : 0 });
     if (!impot.applicable) return { ...R, impot, cf: null, netNet: null };
     const cf = invCashFlow({ loyer: d.loyerHC, vacance: d.vacance, gestion: d.gestion, pno: d.pno, chargesNR: d.chargesNR, taxe: d.taxe,
-      credit: d.fin ? d.fin.total : 0, impot: impot.impot });
-    const netNet = cout > 0 ? (sansImpot.encaisseAn - sansImpot.gestionAn - sansImpot.chargesAn - impot.impot) / cout * 100 : null;
+      credit: d.fin ? d.fin.total : 0, impot: impot.impot, recup: d.recup });
+    const c = cout > 0 ? cout + (R.meuble ? mob : 0) : 0;
+    const netNet = c > 0 ? (sansImpot.encaisseAn - sansImpot.gestionAn - sansImpot.chargesAn - impot.impot) / c * 100 : null;
     return { ...R, impot, cf, netNet };
   });
 }
@@ -344,24 +469,36 @@ function invHcsf({ credit, revenus, duree }) {
   return { effort, effortOk: effort == null ? null : effort <= INV_HCSF.effortMax, dureeOk: d == null ? null : d <= INV_HCSF.dureeMax };
 }
 
-// Mentions de l'onglet ; hc : le loyer retenu est le plafond de l'encadrement (hors charges).
+// Mentions de l'onglet ; hc : le loyer retenu est hors charges (charges récupérables saisies ou estimées, ou plafond de l'encadrement) ;
+// false : loyer charges comprises faute de connaître les charges (approximation).
 function invMentions(hc) {
   return [
     "Loyers d'annonce (charges comprises) estimés par modèle statistique, pas des loyers signés ; ils ne tiennent pas compte de l'état réel du bien.",
-    "Encadrement des loyers : dans les communes concernées (Paris, Lyon, Villeurbanne, Lille, Montpellier, Bordeaux, Grenoble…), le bloc dédié donne le loyer de référence majoré, hors charges ; seul l'arrêté préfectoral fait foi.",
-    hc ? "Rendement brut calculé sur le plafond de l'encadrement, hors charges : un loyer maximal, pas un loyer constaté."
-      : "Rendement brut calculé sur le loyer charges comprises : il est un peu surestimé, car les provisions de charges récupérables sont reversées au syndic.",
-    hc ? "Rendement net : plafond hors charges moins les charges de copropriété non récupérables et la taxe foncière, avant impôt, vacance locative et gestion."
-      : "Rendement net : loyer charges comprises moins les charges de copropriété totales (récupérables et non récupérables) et la taxe foncière, avant impôt, vacance locative et gestion.",
+    "Encadrement des loyers : dans les communes concernées (Paris, Lyon, Villeurbanne, Lille, Montpellier, Bordeaux, Grenoble…), le loyer retenu est plafonné au loyer de référence majoré, hors charges, sauf si vous choisissez d'ignorer l'encadrement ; seul l'arrêté préfectoral fait foi.",
+    hc ? "Rendement brut calculé sur le loyer retenu hors charges : loyer d'annonce estimé, diminué des charges récupérables auprès du locataire (saisies ou estimées), ou plafond de l'encadrement s'il est plus bas."
+      : "Rendement brut calculé sur le loyer charges comprises (approximation) : il est surestimé, car les provisions de charges récupérables sont reversées au syndic ; renseignez les charges de copropriété.",
+    hc ? "Rendement net : loyer retenu hors charges moins les charges de copropriété non récupérables et la taxe foncière, avant impôt, vacance locative et gestion."
+      : "Rendement net : loyer charges comprises moins la taxe foncière (et les charges non récupérables saisies), avant impôt, vacance locative et gestion.",
     "Information indicative : ce n'est pas un conseil en investissement.",
   ];
 }
 const INV_MENTIONS = invMentions(false);
+// Rappel des barèmes utilisés (texte, sans HTML).
+function invBaremesTexte(F = INV_FISCAL) {
+  const pc = x => String(Math.round(x * 1000) / 10).replace(".", ",") + " %";
+  const fr = d => d.split("-").reverse().join("/");
+  return `Barèmes des revenus ${F.millesime} vérifiés le ${fr(F.verifie_le)} : micro-foncier ${F.microFoncier.plafond.toLocaleString("fr-FR")} € et ${pc(F.microFoncier.abattement)}, `
+    + `micro-BIC ${F.microBic.plafond.toLocaleString("fr-FR")} € et ${pc(F.microBic.abattement)}, déficit foncier imputable ${F.deficitFoncier.plafond.toLocaleString("fr-FR")} € par an `
+    + `(${F.deficitFoncier.plafondRenovation.toLocaleString("fr-FR")} € pour une rénovation énergétique sortant un logement des classes E, F ou G, dépenses payées jusqu'au ${fr(F.deficitFoncier.renovationJusquAu)}), `
+    + `prélèvements sociaux ${pc(F.ps.foncier)} (location nue) et ${pc(F.ps.meuble)} (location meublée, loi de financement de la sécurité sociale pour 2026).`;
+}
 const INV_FIN_MENTIONS = [
   "Simulation simplifiée, hors situation personnelle : ce n'est pas un conseil fiscal. L'impôt est estimé au taux marginal d'imposition saisi, sans calcul du foyer (quotient familial, autres revenus, décote) ni déduction de la CSG.",
-  "Première année d'exploitation : intérêts et assurance emprunteur de la première année ; travaux, frais d'acquisition et frais de garantie non déduits. La taxe foncière saisie est déduite en entier (la taxe d'enlèvement des ordures ménagères, refacturable au locataire, n'est pas isolée).",
+  "Première année d'exploitation : intérêts et assurance emprunteur de la première année ; travaux, frais d'acquisition et frais de garantie non déduits (sauf LMNP au réel, où le bâti, les frais d'acquisition et les travaux sont amortis). La taxe foncière saisie est déduite en entier (la taxe d'enlèvement des ordures ménagères, refacturable au locataire, n'est pas isolée).",
   "Régime réel : le déficit foncier hors intérêts s'impute sur le revenu global dans la limite de 10 700 € par an (21 400 € pour certains travaux de rénovation énergétique, non simulé) ; le reste est reportable sur les revenus fonciers des 10 années suivantes, sous condition de louer jusqu'au 31 décembre de la 3e année suivant l'imputation.",
-  "Location meublée : même loyer que la location nue dans ce tableau ; le régime réel de location meublée (amortissements) n'est pas simulé. Au-delà de 23 000 € de recettes annuelles, des cotisations sociales peuvent s'appliquer.",
+  "Location meublée : même loyer hors charges que la location nue dans ce tableau (un meublé se loue en pratique plus cher, et son plafond d'encadrement diffère). Au-delà de 23 000 € de recettes annuelles et si elles dépassent les autres revenus d'activité du foyer, le loueur devient professionnel (LMP) : cotisations sociales et règles différentes, non simulées.",
+  "LMNP au réel : amortissement du bâti hors terrain (prix et frais d'acquisition, moins la part du terrain, non amortissable, plus les travaux) sur 30 ans et du mobilier sur 7 ans, durées d'usage courantes retenues par hypothèse. L'amortissement ne peut pas créer ni augmenter un déficit (article 39 C du code général des impôts) : l'excédent est reporté sans limite de durée ; un déficit dû aux charges et intérêts ne s'impute que sur les revenus de location meublée non professionnelle des 10 années suivantes. Tenue d'une comptabilité (frais d'expert-comptable non simulés).",
+  "Revente d'un bien loué en LMNP : depuis la loi de finances pour 2025 (cessions à compter du 15 février 2025), les amortissements déduits sont réintégrés dans la plus-value imposable (ils minorent le prix d'acquisition), sauf exceptions (résidences services pour étudiants, personnes âgées ou handicapées).",
   "Repères HCSF : taux d'effort de 35 % au plus (assurance comprise) et durée de 25 ans au plus ; des dérogations existent et les banques appliquent leurs propres règles.",
 ];
 
@@ -381,12 +518,16 @@ function invErreurs(r) {
   montant("invPrix", r.prix);
   if (t(r.frais)) { const n = formMontantOk(r.frais); if (n == null || n > 30) out.push({ champ: "invFrais", message: `Frais de notaire : saisissez un pourcentage de 0 à 30 (${String(INV_FRAIS_DEFAUT).replace(".", ",")} % utilisé à défaut).` }); }
   montant("invTrav", r.travaux); montant("invChg", r.charges); montant("invTaxe", r.taxe);
-  montant("invApport", r.apport); montant("invPno", r.pno); montant("invChnr", r.chnr); montant("invRev", r.rev);
+  montant("invApport", r.apport); montant("invPno", r.pno); montant("invChnr", r.chnr); montant("invRev", r.rev); montant("invMobilier", r.mobilier);
   const borne = (champ, v, min, max, msg) => { if (t(v)) { const n = formMontantOk(v); if (n == null || n < min || n > max) out.push({ champ, message: msg }); } };
   borne("invTaux", r.taux, 0, 20, "Taux du crédit : saisissez un pourcentage de 0 à 20 (ex. 3,5).");
   borne("invDuree", r.duree, 1, 40, "Durée du crédit : saisissez un nombre d'années de 1 à 40.");
   borne("invAssur", r.assur, 0, 3, "Assurance emprunteur : saisissez un pourcentage annuel du capital de 0 à 3 (ex. 0,3).");
   borne("invVac", r.vac, 0, 12, "Vacance locative : saisissez un nombre de mois par an de 0 à 12.");
+  borne("invRecup", r.precup, 0, 100, `Part récupérable des charges : saisissez un pourcentage de 0 à 100 (${INV_PART_RECUP.defaut} % utilisé à défaut).`);
+  borne("invTerrain", r.terrain, 0, 90, "Part du terrain : saisissez un pourcentage du prix de 0 à 90.");
+  const ct = formMontantOk(r.charges), nr = formMontantOk(r.chnr);
+  if (t(r.charges) && t(r.chnr) && ct != null && nr != null && ct < nr) out.push({ champ: "invChnr", message: "Charges non récupérables supérieures aux charges totales saisies : vérifiez les deux montants." });
   return out;
 }
 
@@ -481,6 +622,66 @@ function renderRendementFiche({ r, surf, estimation, el } = {}) {
   });
 }
 
+// ---------- Repère communal ----------
+
+// Agrégats DVF de la commune (fichier du site data/communes/<dep>/<insee>.json, celui de l'onglet Commune) : objet, null si absent
+// (404 : moins de 5 ventes, données non générées), exception sinon ; mémorisé, retiré du cache en cas d'échec.
+const invDvfCache = new Map();
+function invFetchDvf(insee) {
+  if (!invDvfCache.has(insee)) {
+    const p = (async () => {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), INV_TIMEOUT);
+      try {
+        const r = await fetch(`data/communes/${invDepartement(insee)}/${insee}.json`, { signal: ctl.signal });
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const j = await r.json();
+        if (!j || typeof j !== "object" || !j.types) throw new Error("fichier de données invalide");
+        return j;
+      } catch (e) {
+        throw new Error(e && e.name === "AbortError" ? "délai dépassé" : (e && e.message) || "erreur réseau");
+      } finally { clearTimeout(t); }
+    })();
+    invDvfCache.set(insee, p);
+    p.catch(() => invDvfCache.delete(insee));
+  }
+  return invDvfCache.get(insee);
+}
+
+// Bloc « Repère communal » (HTML). Repère unique, cohérent avec l'onglet Commune : prix médian DVF du site (repDvf) et rendement brut
+// repère = loyer d'annonce (€/m², charges comprises) × 12 / prix au m² retenu. Repli, si le fichier DVF du site manque : jeu data.gouv
+// de Pillr (producteur privé), libellé avec sa méthode et ses millésimes. d : { dvfErr, repere, repereErr }.
+function invRepereHtml(S, l, repDvf, d) {
+  const ty = S.type === "M" ? "maisons" : "appartements";
+  let h = `<h3>Repère communal (${ty})</h3>`;
+  const fr = iso => /^\d{4}-\d{2}-\d{2}$/.test(String(iso || "")) ? iso.split("-").reverse().join("/") : "";
+  const q = x => /^\d{4}-Q[1-4]$/.test(String(x)) ? `T${x.slice(-1)} ${x.slice(0, 4)}` : "";
+  const m2 = v => v == null ? "–" : invEur(v) + "/m²";
+  if (repDvf) {
+    const recent = repDvf.nature === "actualise" || repDvf.nature === "recent";
+    const per = repDvf.periode ? (recent ? `24 derniers mois jusqu'au ${fr(repDvf.periode.fin)}` : `du ${fr(repDvf.periode.debut)} au ${fr(repDvf.periode.fin)}`) : "";
+    const actu = repDvf.nature === "actualise" || repDvf.nature === "actualise-periode";
+    const rb = l ? l.m2 * 12 / repDvf.m2 * 100 : null;
+    h += `<ul class="inv-repere">
+      <li>Prix médian au m² des ventes DVF (${invEsc(per)}) : <b>${m2(repDvf.med)}</b>${repDvf.n != null ? ` (${invEsc(repDvf.n.toLocaleString("fr-FR"))} ventes)` : ""}${repDvf.p25 != null && repDvf.p75 != null ? `, fourchette 25–75 % ${m2(repDvf.p25)} à ${m2(repDvf.p75)}` : ""}</li>
+      ${actu ? `<li>Prix actualisé${q(repDvf.trimestre) ? ` au ${invEsc(q(repDvf.trimestre))}` : ""} (indice INSEE-Notaires${repDvf.zone ? `, ${invEsc(repDvf.zone)}` : ""}) : <b>${m2(repDvf.m2)}</b></li>` : ""}
+      ${rb != null ? `<li>Rendement brut repère : <b>${invPct(rb)}</b> = loyer d'annonce ${invEsc(l.m2.toLocaleString("fr-FR", { maximumFractionDigits: 2 }))} €/m² charges comprises × 12 / ${m2(repDvf.m2)} (hors frais, charges et encadrement)</li>` : ""}</ul>
+      <p class="hint">Mêmes agrégats que l'onglet <a href="#/commune?insee=${invEsc(S.insee)}&amp;type=${S.type === "M" ? "M" : "A"}">Commune</a> (ventes DVF d'un seul logement, médianes).</p>`;
+    return h;
+  }
+  const dvfMsg = d.dvfErr ? `Agrégats DVF de la commune indisponibles (${invEsc(d.dvfErr)}).` : "Pas d'agrégats DVF publiés pour cette commune sur ce site.";
+  const r = d.repere;
+  if (S.type !== "M" && r) {
+    const rn = invNum(r.rendement_brut_pct), px = invNum(r.prix_m2_appartement);
+    h += `<p class="hint">${dvfMsg} Repère de repli : jeu « Rendement locatif brut estimé des appartements, par commune » publié sur data.gouv.fr par Pillr (producteur privé).</p>
+      <ul class="inv-repere">
+      <li>Prix au m² des appartements : <b>${m2(px)}</b> (estimateur robuste sur les ventes DVF de 2022 au 1er semestre 2026, ni moyenne ni médiane${r.ventes_appartement != null ? `, ${invEsc(String(r.ventes_appartement))} ventes` : ""}${String(r.etiquette_prix || "").toLowerCase().startsWith("estim") ? ", estimé d'après les communes voisines" : ""}) : non comparable aux médianes de l'onglet Commune</li>
+      <li>Rendement brut du jeu : <b>${invPct(rn)}</b> (loyer d'annonce charges comprises${r.millesime_loyer ? ` de la Carte des loyers ${invEsc(String(r.millesime_loyer))}` : ""} × 12 / prix)</li></ul>`;
+  } else if (S.type !== "M" && d.repereErr) h += `<p class="hint">${dvfMsg} Repère de repli (data.gouv.fr) indisponible (${invEsc(d.repereErr)}).</p>`;
+  else h += `<p class="hint">${dvfMsg}</p>`;
+  return h;
+}
+
 // ---------- Vue Investir ----------
 
 let invTok = 0;           // jeton anti-réponse périmée (chargement des loyers)
@@ -568,14 +769,15 @@ function routeInvestir(query) {
         </div>
         <div class="row">
           <div><label for="invTaxe">Taxe foncière annuelle (€)</label><input id="invTaxe" type="text" inputmode="numeric" value="${invEsc(val(S.taxe))}"></div>
-          <div></div>
+          <div><label for="invRecup">Part récupérable des charges (%)</label><input id="invRecup" type="text" inputmode="decimal" aria-describedby="invRecupAide" value="${invEsc(val(S.precup).replace(".", ","))}"></div>
         </div>
+        <p class="hint" id="invRecupAide">Charges que le propriétaire refacture au locataire (liste du <a href="${invEsc(INV_PART_RECUP.source)}" target="_blank" rel="noopener">décret n° 87-713</a>) : retirées du loyer d'annonce, charges comprises, pour obtenir le loyer hors charges. Par défaut ${INV_PART_RECUP.defaut} % des charges totales, hypothèse sans source officielle, utilisée tant que les charges non récupérables (Financement et fiscalité) ne sont pas saisies.</p>
       </fieldset>
     </div>
     <div id="invEnc" class="inv-enc"></div>
     <div id="invLive" class="sr" role="status" aria-live="polite"></div>
     <div id="invOut"></div>
-    <details id="invFin" class="inv-fin"${S.apport != null || S.pno != null || S.chnr != null || S.rev != null || ["taux", "duree", "assur", "vac", "gest", "tmi"].some(k => S[k] !== INV_FIN_DEFAUT[k]) ? " open" : ""}>
+    <details id="invFin" class="inv-fin"${S.apport != null || S.pno != null || S.chnr != null || S.rev != null || S.terrain != null || S.mobilier != null || ["taux", "duree", "assur", "vac", "gest", "tmi"].some(k => S[k] !== INV_FIN_DEFAUT[k]) ? " open" : ""}>
       <summary>Financement et fiscalité</summary>
       <div class="inv-fin-form">
         <fieldset><legend>Crédit</legend>
@@ -608,6 +810,13 @@ function routeInvestir(query) {
             <div></div>
           </div>
           <p class="hint">La taxe foncière est celle saisie plus haut.</p>
+        </fieldset>
+        <fieldset><legend>Location meublée au réel (LMNP)</legend>
+          <div class="row">
+            <div><label for="invTerrain">Part du terrain (% du prix, non amortissable)</label><input id="invTerrain" type="text" inputmode="decimal" placeholder="${INV_LMNP.terrain[S.type]}" value="${invEsc(val(S.terrain).replace(".", ","))}"></div>
+            <div><label for="invMobilier">Mobilier (€)</label><input id="invMobilier" type="text" inputmode="numeric" value="${invEsc(val(S.mobilier))}"></div>
+          </div>
+          <p class="hint">Hypothèses : terrain ${INV_LMNP.terrain.A} % (appartement) ou ${INV_LMNP.terrain.M} % (maison) par défaut ; bâti amorti sur ${INV_LMNP.dureeBati} ans, mobilier sur ${INV_LMNP.dureeMobilier} ans.</p>
         </fieldset>
       </div>
       <div id="invFinOut"></div>
@@ -642,74 +851,84 @@ function routeInvestir(query) {
       renderFin(null);
       return;
     }
-    const l = invNormLoyer(data.loyer), repere = data.repere;
-    const plafond = encEtat && encEtat.plafond != null ? encEtat.plafond : null;
-    const plafondRetenu = S.encl && plafond != null ? plafond : null;
+    const l = invNormLoyer(data.loyer);
+    const repDvf = invRepereDvf(data.dvf, S.type);
+    const repere = repDvf || data.repere; // prix repère : agrégats DVF du site (comme l'onglet Commune), à défaut jeu data.gouv (appartements)
+    // Plafond de l'encadrement (hors charges) : unique, ou fourchette selon la zone (le bas est retenu : invPlafondRef).
+    const encArg = encEtat && !encEtat.chargement && (encEtat.plafond != null || encEtat.plafondBas != null)
+      ? { plafond: encEtat.plafond, plafondBas: encEtat.plafondBas, plafondHaut: encEtat.plafondHaut } : null;
+    const m2Txt = v => invEsc(v.toLocaleString("fr-FR", { maximumFractionDigits: 2 }));
     let h = "", calc = null;
-    if (!l && plafondRetenu == null) {
+    if (!l && !encArg) {
       h += `<p class="hint">Aucun loyer disponible pour cette commune dans le jeu « ${invEsc(data.res.label)} ».</p>`;
     } else if (!S.surf) {
-      h += l ? `<p class="hint">Saisissez la surface pour calculer le loyer (${invEsc(l.m2.toLocaleString("fr-FR", { maximumFractionDigits: 1 }))} €/m² charges comprises dans ${invEsc(l.libelle || "la commune")}).</p>`
+      h += l ? `<p class="hint">Saisissez la surface pour calculer le loyer (${m2Txt(l.m2)} €/m² charges comprises dans ${invEsc(l.libelle || "la commune")}).</p>`
         : `<p class="hint">Saisissez la surface pour calculer le loyer.</p>`;
     } else {
-      const c = calc = invCalcul(S, l, repere, plafondRetenu);
-      const L = c.loyer;
-      const annonceCC = l ? invLoyer(S.surf, l) : null;
-      if (L.hc) {
-        h += `<div class="kpis">
-          <div class="kpi est"><div class="k">Loyer retenu : plafond de l'encadrement</div><div class="v">${invEur(L.mensuel)}</div>
-            <div class="s">Hors charges · loyer de référence majoré ${invEsc(L.m2.toLocaleString("fr-FR", { maximumFractionDigits: 2 }))} €/m²${annonceCC ? `<br>Loyer d'annonce estimé (Carte des loyers) : ${invEur(annonceCC.mensuel)} charges comprises, non directement comparable` : ""}</div></div>`;
+      const c = calc = invCalcul(S, l, repere, encArg);
+      const L = c.loyer, E = c.enc, cc = c.loyerCC;
+      if (!L) {
+        h += `<p class="hint">Aucun loyer d'annonce pour cette commune dans le jeu « ${invEsc(data.res.label)} » ; l'encadrement étant ignoré, aucun loyer ne peut être retenu.</p>`;
       } else {
+        const titre = L.source === "plafond" ? "Loyer retenu : plafond de l'encadrement, hors charges"
+          : L.source === "plafond-seul" ? "Loyer retenu : plafond de l'encadrement, hors charges (aucun loyer d'annonce)"
+          : L.hc ? "Loyer mensuel retenu, hors charges" : "Loyer mensuel retenu, charges comprises (approximation)";
+        const lignes = [];
+        if (cc) {
+          let t = `Loyer d'annonce estimé : ${invEur(cc.mensuel)} charges comprises (${m2Txt(cc.m2)} €/m², ${invEsc(data.res.label)})`;
+          if (L.base === "saisies") t += ` − charges récupérables ${invEur(L.recupAn / 12)} = ${invEur(L.estimeHC)} hors charges`;
+          else if (L.base === "part") t += ` − charges récupérables estimées ${invEur(L.recupAn / 12)} (hypothèse : ${invEsc(String(S.precup).replace(".", ","))} % des charges saisies) = ${invEur(L.estimeHC)} hors charges`;
+          else t += ` : charges récupérables inconnues, loyer gardé charges comprises`;
+          lignes.push(t);
+        }
+        if (L.bas != null && L.haut != null && Math.round(L.bas) !== Math.round(L.haut)) lignes.push(`Fourchette du loyer retenu : ${invEur(L.bas)} à ${invEur(L.haut)}`);
+        if (E) {
+          lignes.push(E.fourchette
+            ? `Plafond de l'encadrement : ${invEur(E.plafondBas)} à ${invEur(E.plafondHaut)} hors charges selon ${encEtat && encEtat.epoqueFourchette ? "la zone ou l'époque de construction" : "la zone"} ; par prudence, le bas de la fourchette (${invEur(E.plafondRef)}) est retenu`
+            : `Plafond de l'encadrement : ${invEur(E.plafondRef)} hors charges`);
+          if (E.depassement >= 0.5) lignes.push(`<span class="inv-badge${E.ignore ? " ignore" : ""}">Au-dessus du plafond${E.fourchette ? " (bas de la fourchette)" : ""} : +${invEur(E.depassement)}</span>${L.base === "cc" ? " (loyer charges comprises comparé à un plafond hors charges : écart surestimé, renseignez les charges de copropriété)" : ""}`);
+          else if (cc) lignes.push(`Loyer estimé sous le plafond${E.fourchette ? " bas de la fourchette" : ""}`);
+        }
         h += `<div class="kpis">
-          <div class="kpi est"><div class="k">Loyer mensuel estimé</div><div class="v">${invEur(L.mensuel)}</div>
-            <div class="s">${L.bas != null && L.haut != null ? `Fourchette : ${invEur(L.bas)} à ${invEur(L.haut)}<br>` : ""}${invEsc(L.m2.toLocaleString("fr-FR", { maximumFractionDigits: 2 }))} €/m², charges comprises (${invEsc(data.res.label)})${plafond != null ? `<br>Plafond de l'encadrement : ${invEur(plafond)} hors charges, non directement comparable` : ""}</div></div>`;
+          <div class="kpi est"><div class="k">${titre}</div><div class="v">${invEur(L.mensuel)}</div>
+            <div class="s">${lignes.join("<br>")}</div></div>`;
+        if (c.rend) {
+          const rg = (k) => c.rendBas && c.rendHaut && c.rendBas[k] != null && c.rendHaut[k] != null && Math.abs(c.rendBas[k] - c.rendHaut[k]) >= 0.005 ? `Fourchette : ${invPct(c.rendBas[k])} à ${invPct(c.rendHaut[k])}<br>` : "";
+          h += `<div class="kpi"><div class="k">Rendement brut</div><div class="v">${invPct(c.rend.brut)}</div>
+            <div class="s">${rg("brut")}${L.hc ? "Sur loyer hors charges" : "Sur loyer charges comprises (approximation, surestimé)"}<br>Coût total ${invEur(c.rend.cout)} (${c.source === "repere" ? "prix repère" : "prix"} ${invEur(c.prix)} + frais ${invEur(c.rend.fraisEur)}${S.travaux ? ` + travaux ${invEur(S.travaux)}` : ""})</div></div>`;
+          if (c.rend.net != null) {
+            const ded = [L.chargesNR != null ? `charges non récupérables${L.base === "part" ? " estimées" : ""} (${invEur(L.chargesNR)} par an)` : "", S.taxe != null ? "taxe foncière" : ""].filter(Boolean).join(" et ");
+            h += `<div class="kpi"><div class="k">Rendement net de charges</div><div class="v">${invPct(c.rend.net)}</div><div class="s">${rg("net")}Après ${ded}, avant impôt et vacance</div></div>`;
+          }
+          h += `</div>`;
+          if (c.source === "repere") h += `<p class="inv-warn">Prix d'achat non saisi : le calcul utilise un prix repère (${repDvf ? "prix médian au m² des ventes DVF de la commune" : "prix au m² des appartements du jeu data.gouv"} × surface, ${invEur(c.prix)}), à remplacer par le prix réel.</p>`;
+        } else {
+          h += `</div><p class="hint">Saisissez un prix d'achat pour calculer le rendement.</p>`;
+        }
+        if (E && E.ignore && E.depassement >= 0.5) h += `<p class="inv-warn" role="note">Encadrement ignoré à votre demande : le loyer retenu dépasse de ${invEur(E.depassement)} le plafond légal${E.fourchette ? " (bas de la fourchette)" : ""}. Un tel loyer est contestable par le locataire (sauf complément de loyer justifié).</p>`;
+        if (L.base === "cc" && S.charges != null) h += `<p class="inv-warn" role="note">Charges de copropriété incohérentes : les charges totales (${invEur(S.charges)} par an) sont inférieures aux charges non récupérables (${invEur(S.chnr)}) ; le loyer d'annonce est gardé charges comprises (approximation). Corrigez l'une des deux valeurs.</p>`;
+        else if (L.base === "cc" && L.source !== "estime") h += `<p class="inv-warn" role="note">Charges de copropriété non saisies : le plafond a été comparé à un loyer charges comprises, et les charges non récupérables sont ignorées (rendement net, cash-flow et impôt surestimés). Renseignez les charges annuelles totales.</p>`;
+        else if (L.base === "cc") h += `<p class="inv-warn" role="note">Charges de copropriété non saisies : le loyer retenu est charges comprises (approximation) ; il surestime le rendement, le cash-flow et l'assiette de l'impôt. Renseignez les charges annuelles totales (la part récupérable est estimée à ${invEsc(String(S.precup).replace(".", ","))} % à défaut des charges non récupérables).</p>`;
+        else if (L.base === "part") h += `<p class="hint">Charges récupérables estimées à ${invEsc(String(S.precup).replace(".", ","))} % des charges de copropriété saisies (hypothèse modifiable ; la part réelle figure sur le décompte annuel du syndic). Saisissez les charges non récupérables pour un calcul exact.</p>`;
+        if (!E && encEtat && encEtat.erreur) h += `<p class="inv-warn" role="note">Encadrement des loyers indisponible (erreur réseau) : loyer non plafonné.</p>`;
+        else if (!E && encEtat && encEtat.chargement) h += `<p class="hint">Plafond de l'encadrement en cours de chargement : loyer non plafonné en attendant.</p>`;
+        else if (!E && encEtat && encEtat.territoire) h += `<p class="inv-warn" role="note">Commune encadrée, plafond non calculé (${encEtat.motif === "vide" ? "aucune valeur de référence pour ces critères dans l'arrêté" : "complétez les critères du bloc « Encadrement des loyers »"}) : loyer non plafonné.</p>`;
+        if (E && encEtat && encEtat.piecesEstimees) h += `<p class="hint">Nombre de pièces non saisi : estimé d'après la surface pour le plafond de l'encadrement ; précisez le champ « Pièces ».</p>`;
+        if (E && encEtat && encEtat.etat === "echu") h += `<p class="inv-warn" role="note">Plafond issu du dernier arrêté connu, échu : nouvel arrêté non publié par la source, valeur indicative.</p>`;
+        if (E && encEtat && encEtat.etat === "a-venir") h += `<p class="inv-warn" role="note">Plafond d'un arrêté qui n'est pas encore en vigueur.</p>`;
+        if (E && encEtat && encEtat.partielle) h += `<p class="inv-warn" role="note">Commune encadrée en partie seulement : vérifiez que l'adresse est dans le périmètre de l'arrêté.</p>`;
+        annonce(`Loyer retenu ${invEur(L.mensuel)} ${L.hc ? "hors charges" : "charges comprises"}${E && E.depassement >= 0.5 ? `, loyer estimé au-dessus du plafond de ${invEur(E.depassement)}` : ""}${c.rend ? `, rendement brut ${invPct(c.rend.brut)}${c.rend.net != null ? `, net ${invPct(c.rend.net)}` : ""}` : ""}.`);
+        if (l && L.source === "estime") for (const w of invFiabilite(l)) h += `<p class="inv-warn" role="note">${invEsc(w)}</p>`;
+        if (l) h += `<p class="hint">Carte des loyers : ${l.typpred === "maille" ? "prédiction à la maille" : "prédiction communale"}${l.nbCom != null ? ` · ${Math.round(l.nbCom).toLocaleString("fr-FR")} annonces dans la commune` : ""}${l.r2 != null ? ` · R² ajusté ${l.r2.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}` : ""}.</p>`;
       }
-      if (c.rend) {
-        const rg = (k) => c.rendBas && c.rendHaut && c.rendBas[k] != null && c.rendHaut[k] != null ? `Fourchette : ${invPct(c.rendBas[k])} à ${invPct(c.rendHaut[k])}<br>` : "";
-        h += `<div class="kpi"><div class="k">Rendement brut</div><div class="v">${invPct(c.rend.brut)}</div>
-          <div class="s">${rg("brut")}${L.hc ? "Sur loyer hors charges" : "Sur loyer charges comprises (un peu surestimé)"}<br>Coût total ${invEur(c.rend.cout)} (${c.source === "repere" ? "prix repère" : "prix"} ${invEur(c.prix)} + frais ${invEur(c.rend.fraisEur)}${S.travaux ? ` + travaux ${invEur(S.travaux)}` : ""})</div></div>`;
-        if (c.rend.net != null) h += `<div class="kpi"><div class="k">Rendement net de charges</div><div class="v">${invPct(c.rend.net)}</div><div class="s">${rg("net")}${L.hc ? (S.chnr == null ? "Après taxe foncière (charges non récupérables non saisies)" : "Après charges non récupérables et taxe foncière") : "Après charges de copropriété et taxe foncière"}, avant impôt et vacance</div></div>`;
-        h += `</div>`;
-        if (c.source === "repere") h += `<p class="inv-warn">Prix d'achat non saisi : le calcul utilise un prix repère (prix moyen au m² des appartements de la commune × surface, ${invEur(c.prix)}), à remplacer par le prix réel.</p>`;
-      } else {
-        h += `</div><p class="hint">Saisissez un prix d'achat pour calculer le rendement.</p>`;
-      }
-      if (S.encl && plafond == null) h += encEtat && encEtat.erreur
-        ? `<p class="inv-warn" role="note">Encadrement des loyers indisponible (erreur réseau) : le loyer d'annonce estimé est utilisé.</p>`
-        : encEtat && encEtat.chargement
-        ? `<p class="hint">Plafond de l'encadrement en cours de chargement : le loyer d'annonce estimé est utilisé en attendant.</p>`
-        : `<p class="inv-warn" role="note">Plafond de l'encadrement non disponible pour ces critères : le loyer d'annonce estimé est utilisé.</p>`;
-      if (L.hc && encEtat && encEtat.etat === "echu") h += `<p class="inv-warn" role="note">Plafond issu du dernier arrêté connu, échu : nouvel arrêté non publié par la source, valeur indicative.</p>`;
-      if (L.hc && encEtat && encEtat.etat === "a-venir") h += `<p class="inv-warn" role="note">Plafond d'un arrêté qui n'est pas encore en vigueur.</p>`;
-      if (L.hc && encEtat && encEtat.partielle) h += `<p class="inv-warn" role="note">Commune encadrée en partie seulement : vérifiez que l'adresse est dans le périmètre de l'arrêté.</p>`;
-      if (plafond != null) h += `<p class="hint">Loyer d'annonce (Carte des loyers) : charges comprises ; plafond de l'encadrement : hors charges. Pour les comparer, retirez du premier les charges récupérables auprès du locataire.</p>`;
-      annonce(`${L.hc ? "Loyer retenu, plafond de l'encadrement" : "Loyer mensuel estimé"} ${invEur(L.mensuel)}${c.rend ? `, rendement brut ${invPct(c.rend.brut)}${c.rend.net != null ? `, net ${invPct(c.rend.net)}` : ""}` : ""}.`);
-      if (l && !L.hc) {
-        const fia = invFiabilite(l);
-        for (const w of fia) h += `<p class="inv-warn" role="note">${invEsc(w)}</p>`;
-      }
-      if (l) h += `<p class="hint">Carte des loyers : ${l.typpred === "maille" ? "prédiction à la maille" : "prédiction communale"}${l.nbCom != null ? ` · ${Math.round(l.nbCom).toLocaleString("fr-FR")} annonces dans la commune` : ""}${l.r2 != null ? ` · R² ajusté ${l.r2.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}` : ""}.</p>`;
     }
     renderFin(calc);
-    // Repère communal (jeu « Rendement locatif », appartements)
-    h += `<h3>Repère communal (appartements)</h3>`;
-    if (data.repereErr) {
-      h += `<p class="hint">Repère indisponible (${invEsc(data.repereErr)}).</p>`;
-    } else if (!repere) {
-      h += `<p class="hint">Commune absente du jeu « Rendement locatif brut par commune » (4 236 communes couvertes).</p>`;
-    } else {
-      const rn = invNum(repere.rendement_brut_pct), px = invNum(repere.prix_m2_appartement);
-      const pxInfo = [repere.millesime_prix ? `ventes ${repere.millesime_prix}` : "", repere.ventes_appartement != null ? `${repere.ventes_appartement} ventes` : "", invLibPrix[String(repere.etiquette_prix || "").toLowerCase()] || ""].filter(Boolean);
-      h += `<ul class="inv-repere">
-        <li>Rendement brut communal : <b>${invPct(rn)}</b>${repere.millesime_loyer ? ` (loyers ${invEsc(repere.millesime_loyer)})` : ""}</li>
-        <li>Prix au m² : <b>${px != null ? invEur(px) : "–"}</b>${pxInfo.length ? ` (${pxInfo.map(invEsc).join(", ")})` : ""}</li>
-        <li>Loyer au m² : ${invEur(invNum(repere.loyer_m2_mensuel))}${invNum(repere.loyer_m2_min_95) != null ? ` (de ${invEur(invNum(repere.loyer_m2_min_95))} à ${invEur(invNum(repere.loyer_m2_max_95))})` : ""}</li></ul>`;
-    }
+    h += invRepereHtml(S, l, repDvf, data);
     const al = invAlerteLocation(S.etiq, S.insee);
     if (al) h += `<div class="inv-alert ${invEsc(al.level)}" role="note"><b>Étiquette ${invEsc(al.etiquette)} : ${invEsc(al.label)}</b><br>${invEsc(al.detail)}</div>`;
     h += `<ul class="inv-mentions hint">${invMentions(!!(calc && calc.loyer && calc.loyer.hc)).map(m => `<li>${invEsc(m)}</li>`).join("")}</ul>`;
     out.innerHTML = h;
-    if (data.repereErr) invRetry(out, () => load());
+    if (data.dvfErr || (!data.dvf && data.repereErr)) invRetry(out, () => load());
   }
 
   // --- financement, cash-flow et fiscalité (bloc repliable) ---
@@ -721,10 +940,13 @@ function routeInvestir(query) {
     const cout = c.rend.cout;
     const fin = invFinancement({ cout, apport: S.apport, taux: S.taux, duree: S.duree, assur: S.assur });
     if (!fin) { finOut.innerHTML = `<p class="hint">Paramètres du crédit incomplets.</p>`; return; }
-    const lhc = c.loyer.hc ? { mensuel: c.loyer.mensuel, approx: false, chargesNR: S.chnr } : invLoyerHC(c.loyer.mensuel, S.charges, S.chnr);
-    const base = { loyer: lhc.mensuel, vacance: S.vac, gestion: S.gest, pno: S.pno, chargesNR: lhc.chargesNR, taxe: S.taxe, credit: fin.total };
+    // Loyer retenu et charges non récupérables : ceux du calcul principal (invCalcul), mêmes chiffres pour le cash-flow et l'impôt.
+    const lhc = { mensuel: c.loyer.mensuel, chargesNR: c.loyer.chargesNR, recup: c.loyer.hc ? c.loyer.recupAn : null };
+    const base = { loyer: lhc.mensuel, vacance: S.vac, gestion: S.gest, pno: S.pno, chargesNR: lhc.chargesNR, taxe: S.taxe, credit: fin.total, recup: lhc.recup };
     const avant = invCashFlow(base);
-    const regs = invRegimes({ loyerHC: lhc.mensuel, cout, vacance: S.vac, gestion: S.gest, pno: S.pno, chargesNR: lhc.chargesNR, taxe: S.taxe, fin, tmi: S.tmi });
+    const amort = invAmortissements({ prix: c.prix, fraisEur: c.rend.fraisEur, travaux: S.travaux, terrainPct: S.terrain, mobilier: S.mobilier, type: S.type });
+    const regs = invRegimes({ loyerHC: lhc.mensuel, cout, vacance: S.vac, gestion: S.gest, pno: S.pno, chargesNR: lhc.chargesNR, taxe: S.taxe, fin, tmi: S.tmi, recup: lhc.recup,
+      amort, mobilier: S.mobilier });
     const hc = invHcsf({ credit: fin.total, revenus: S.rev, duree: S.duree });
     const eurM = v => v == null ? "–" : invEur(v) + " par mois";
     const signe = v => { if (v == null) return "–"; const r = Math.round(v); return (r > 0 ? "+" : r < 0 ? "−" : "") + invEur(Math.abs(r)); };
@@ -732,7 +954,7 @@ function routeInvestir(query) {
       <div class="kpi"><div class="k">Mensualité du crédit</div><div class="v">${invEur(fin.total)}</div>
         <div class="s">Capital emprunté ${invEur(fin.capital)} sur ${invEsc(String(S.duree).replace(".", ","))} ans à ${invEsc(String(S.taux).replace(".", ","))} %<br>dont assurance ${invEur(fin.assurance)} · intérêts sur la durée ${invEur(fin.coutInterets)}</div></div>
       <div class="kpi"><div class="k">Cash-flow avant impôt</div><div class="v">${signe(avant.avantImpot)}</div>
-        <div class="s">par mois, en moyenne sur l'année : loyer encaissé ${invEur(avant.encaisse)} (vacance ${invEsc(String(S.vac).replace(".", ","))} mois par an)${avant.gestion ? `, gestion ${invEur(avant.gestion)}` : ""}, charges et taxe ${invEur(avant.chargesAn / 12)}, crédit ${invEur(fin.total)}</div></div>
+        <div class="s">par mois, en moyenne sur l'année : loyer encaissé ${invEur(avant.encaisse)} ${c.loyer.hc ? "hors charges" : "charges comprises"} (vacance ${invEsc(String(S.vac).replace(".", ","))} mois par an)${avant.gestion ? `, gestion ${invEur(avant.gestion)}` : ""}, charges et taxe ${invEur(avant.chargesAn / 12)}, crédit ${invEur(fin.total)}</div></div>
     </div>`;
     h += `<p class="inv-hcsf"><b>Repères HCSF</b> : durée ${invEsc(String(S.duree).replace(".", ","))} ans (repère : ${INV_HCSF.dureeMax} ans au plus) ${hc.dureeOk ? "· dans le repère" : "· au-delà du repère"} ; `
       + (hc.effort != null ? `taux d'effort ${invPct(hc.effort)} des revenus saisis (repère : ${INV_HCSF.effortMax} % au plus, assurance comprise) ${hc.effortOk ? "· dans le repère" : "· au-delà du repère"}.` : `taux d'effort : saisissez les revenus du foyer pour le calculer (repère : ${INV_HCSF.effortMax} % au plus).`) + `</p>`;
@@ -741,17 +963,25 @@ function routeInvestir(query) {
     for (const R of regs) {
       const lib = `<th scope="row">${invEsc(R.lib)}<br><span class="hint">${invEsc(R.note)}</span></th>`;
       if (!R.impot.applicable) { h += `<tr>${lib}<td colspan="4">Non applicable : ${invEsc(R.impot.raison)}.</td></tr>`; continue; }
-      const deficit = R.impot.deficitImpute > 0 || R.impot.deficitReporte > 0;
       const imp = R.impot.impot < -0.5 ? `économie ${invEur(-R.impot.impot)}` : invEur(Math.max(0, R.impot.impot));
-      const det = !deficit ? `<br><span class="hint">dont prélèvements sociaux ${invEur(R.impot.ps)}</span>`
-        : `<br><span class="hint">déficit imputé sur le revenu global ${invEur(R.impot.deficitImpute)}${R.impot.deficitReporte ? `, reportable ${invEur(R.impot.deficitReporte)}` : ""}</span>`;
+      let det;
+      if (R.cle === "lmnp-reel") {
+        det = `<br><span class="hint">amortissements ${invEur(amort.total)} par an (bâti ${invEur(amort.bati)}, mobilier ${invEur(amort.mobilier)}), dont déduits ${invEur(R.impot.amortUtilise)}${R.impot.amortReporte >= 0.5 ? `, reportés ${invEur(R.impot.amortReporte)}` : ""}${R.impot.deficitReporte >= 0.5 ? ` ; déficit reportable sur les revenus de location meublée ${invEur(R.impot.deficitReporte)}` : ""}${R.impot.ps >= 0.5 ? ` ; dont prélèvements sociaux ${invEur(R.impot.ps)}` : ""}</span>`;
+      } else {
+        const deficit = R.impot.deficitImpute > 0 || R.impot.deficitReporte > 0;
+        det = !deficit ? `<br><span class="hint">dont prélèvements sociaux ${invEur(R.impot.ps)}</span>`
+          : `<br><span class="hint">déficit imputé sur le revenu global ${invEur(R.impot.deficitImpute)}${R.impot.deficitReporte ? `, reportable ${invEur(R.impot.deficitReporte)}` : ""}</span>`;
+      }
       h += `<tr>${lib}<td>${imp}${det}</td><td>${invPct(R.netNet)}</td><td>${signe(R.cf.cashflow)}</td><td>${R.cf.effort ? invEur(R.cf.effort) : "aucun"}</td></tr>`;
     }
     h += `</tbody></table></div>`;
-    h += `<p class="hint">Loyer pris en compte pour les trois régimes : ${eurM(lhc.mensuel)} hors charges${c.loyer.hc ? ` (plafond de l'encadrement, location ${S.meuble ? "meublée" : "non meublée"} : le plafond de l'autre type de location diffère)`
-      : lhc.approx && S.charges != null && S.chnr == null ? " — approximation : loyer d'annonce charges comprises, dont on déduit les charges de copropriété totales ; renseignez les charges non récupérables pour un calcul plus juste" : lhc.approx ? " — approximation : loyer d'annonce charges comprises, faute de connaître les charges récupérables (renseignez les charges de copropriété totales et non récupérables)" : " (loyer d'annonce moins les charges récupérables)"}. Rendement net-net : loyers encaissés moins gestion, charges, taxe foncière et impôt, rapportés au coût total ${invEur(cout)}.</p>`;
+    const libLoyer = c.loyer.source !== "estime" ? ` hors charges (plafond de l'encadrement, location ${S.meuble ? "meublée" : "non meublée"} : le plafond de l'autre type de location diffère)`
+      : c.loyer.base === "saisies" ? " hors charges (loyer d'annonce moins les charges récupérables saisies)"
+      : c.loyer.base === "part" ? ` hors charges (loyer d'annonce moins les charges récupérables estimées à ${invEsc(String(S.precup).replace(".", ","))} % des charges saisies : hypothèse)`
+      : " charges comprises — approximation : charges de copropriété inconnues, le loyer, l'impôt et le cash-flow sont surestimés (renseignez les charges de copropriété)";
+    h += `<p class="hint">Loyer pris en compte pour tous les régimes (assiette de l'impôt) : ${eurM(lhc.mensuel)}${libLoyer}. LMNP au réel : terrain ${invEsc(String(amort.terrainPct).replace(".", ","))} % du prix${S.terrain == null ? " (hypothèse par défaut)" : ""}, mobilier ${S.mobilier ? invEur(S.mobilier) : "non saisi"}${S.mobilier ? " (ajouté au coût des locations meublées)" : ""}. Rendement net-net : loyers encaissés moins gestion, charges, taxe foncière et impôt, rapportés au coût total ${invEur(cout)}.</p>`;
     h += `<ul class="inv-mentions hint">${INV_FIN_MENTIONS.map(m => `<li>${invEsc(m)}</li>`).join("")}
-      <li>Barèmes des revenus ${INV_FISCAL.millesime} vérifiés le ${invEsc(INV_FISCAL.verifie_le.split("-").reverse().join("/"))} : micro-foncier ${INV_FISCAL.microFoncier.plafond.toLocaleString("fr-FR")} € et 30 %, micro-BIC ${INV_FISCAL.microBic.plafond.toLocaleString("fr-FR")} € et 50 %, prélèvements sociaux ${String(Math.round(INV_FISCAL.ps.foncier * 1000) / 10).replace(".", ",")} % (location nue) et ${String(Math.round(INV_FISCAL.ps.meuble * 1000) / 10).replace(".", ",")} % (location meublée). Sources : ${INV_FISCAL.source.map((u, k) => `<a href="${invEsc(u)}" target="_blank" rel="noopener">${k < 2 ? "service-public.gouv.fr" : "impots.gouv.fr"}</a>`).join(", ")}.</li></ul>`;
+      <li>${invEsc(invBaremesTexte())} Sources : ${INV_FISCAL.source.map(x => `<a href="${invEsc(x.url)}" target="_blank" rel="noopener">${invEsc(x.lib)}</a>`).join(", ")}.</li></ul>`;
     finOut.innerHTML = h;
   }
 
@@ -770,10 +1000,11 @@ function routeInvestir(query) {
     if (!okInsee) { loadState = "idle"; data = null; render(); return; }
     const res = invResource(S.type, S.pieces);
     loadState = "loading"; render();
-    Promise.allSettled([invFetchLoyer(res.id, insee), invFetchRepere(insee)]).then(([a, b]) => {
+    Promise.allSettled([invFetchLoyer(res.id, insee), invFetchRepere(insee), invFetchDvf(insee)]).then(([a, b, dv]) => {
       if (my !== invTok || !actif()) return; // réponse périmée ou vue quittée
       if (a.status === "rejected") { loadState = "error"; loadErr = a.reason.message; render(); return; }
-      data = { loyer: a.value, res, repere: b.status === "fulfilled" ? b.value : null, repereErr: b.status === "rejected" ? b.reason.message : "" };
+      data = { loyer: a.value, res, repere: b.status === "fulfilled" ? b.value : null, repereErr: b.status === "rejected" ? b.reason.message : "",
+        dvf: dv.status === "fulfilled" ? dv.value : null, dvfErr: dv.status === "rejected" ? dv.reason.message : "" };
       loadState = "ok";
       if (!nom) {
         const lib = a.value && a.value.LIBGEO;
@@ -795,8 +1026,11 @@ function routeInvestir(query) {
   bind("invTrav", v => { S.travaux = invPos(v); refresh(); });
   bind("invChg", v => { S.charges = invPos(v); refresh(); });
   bind("invTaxe", v => { S.taxe = invPos(v); refresh(); });
+  bind("invRecup", v => { const n = invNum(v); S.precup = n != null && n >= 0 && n <= 100 ? n : INV_PART_RECUP.defaut; refresh(); });
+  bind("invTerrain", v => { const n = invNum(v); S.terrain = n != null && n >= 0 && n <= 90 ? n : null; refresh(); });
+  bind("invMobilier", v => { S.mobilier = invPos(v); refresh(); });
   bind("invEtiq", v => { S.etiq = v; refresh(); }, "change");
-  bind("invType", v => { S.type = v === "M" ? "M" : "A"; load(); }, "change");
+  bind("invType", v => { S.type = v === "M" ? "M" : "A"; $i("invTerrain").placeholder = String(INV_LMNP.terrain[S.type]); load(); }, "change");
   bind("invPieces", v => { S.pieces = v ? Number(v) : null; load(); }, "change");
   // Financement et fiscalité : champs vides → valeurs par défaut (sauf montants facultatifs).
   const borne = (v, min, max, def) => { const n = invNum(v); return n != null && n >= min && n <= max ? n : def; };
@@ -814,12 +1048,12 @@ function routeInvestir(query) {
   // --- encadrement des loyers (js/encadrement.js) : bloc dédié, plafond utilisable comme loyer ---
   const enc = typeof encBloc === "function" ? encBloc($i("invEnc"), {
     insee: INV_PLM.includes(S.insee) ? "" : S.insee, lat: S.lat, lon: S.lon, surf: S.surf, type: S.type, pieces: S.pieces,
-    epoque: S.epoque, meuble: S.meuble, zone: S.zone, avecOption: true, utiliser: S.encl,
+    epoque: S.epoque, meuble: S.meuble, zone: S.zone, avecOption: true, ignorer: S.ignenc,
   }, st => {
     if (!actif()) return;
     encEtat = st;
-    if (!st) { S.zone = ""; if (S.insee && !INV_PLM.includes(S.insee)) S.encl = false; } // commune hors encadrement (pas pendant la saisie d'une autre commune)
-    else if (!st.chargement) { S.epoque = st.epoque; S.meuble = st.meuble; S.zone = st.zone; S.encl = st.utiliser; }
+    if (!st) { S.zone = ""; if (S.insee && !INV_PLM.includes(S.insee)) S.ignenc = false; } // commune hors encadrement (pas pendant la saisie d'une autre commune)
+    else if (!st.chargement) { S.epoque = st.epoque; S.meuble = st.meuble; S.zone = st.zone; S.ignenc = st.ignorer; }
     sync(); refresh();
   }) : null;
   function encSync() {
@@ -865,9 +1099,9 @@ function routeInvestir(query) {
   const brut = () => ({ texte: $i("invCom").value, resolue: !!S.insee, enAttente: !!nom && !S.insee, touche: comTouche, surf: $i("invSurf").value,
     prix: $i("invPrix").value, frais: $i("invFrais").value, travaux: $i("invTrav").value, charges: $i("invChg").value, taxe: $i("invTaxe").value,
     apport: $i("invApport").value, taux: $i("invTaux").value, duree: $i("invDuree").value, assur: $i("invAssur").value, rev: $i("invRev").value,
-    vac: $i("invVac").value, pno: $i("invPno").value, chnr: $i("invChnr").value });
+    vac: $i("invVac").value, pno: $i("invPno").value, chnr: $i("invChnr").value, precup: $i("invRecup").value, terrain: $i("invTerrain").value, mobilier: $i("invMobilier").value });
   const verifie = id => { const e = invErreurs(brut()).find(x => x.champ === id); formErreurChamp($i(id), e ? e.message : null); };
-  ["invSurf", "invPrix", "invFrais", "invTrav", "invChg", "invTaxe", "invApport", "invTaux", "invDuree", "invAssur", "invRev", "invVac", "invPno", "invChnr"].forEach(id => $i(id).addEventListener("blur", () => verifie(id)));
+  ["invSurf", "invPrix", "invFrais", "invTrav", "invChg", "invTaxe", "invApport", "invTaux", "invDuree", "invAssur", "invRev", "invVac", "invPno", "invChnr", "invRecup", "invTerrain", "invMobilier"].forEach(id => $i(id).addEventListener("blur", () => verifie(id)));
   $i("invCom").addEventListener("input", () => { comTouche = true; });
   $i("invCom").addEventListener("blur", () => setTimeout(() => { if (actif()) verifie("invCom"); }, 200)); // après le choix éventuel d'une proposition
 
@@ -954,7 +1188,7 @@ if (typeof module !== "undefined") {
   module.exports = {
     INV_RES, INV_FRAIS_DEFAUT, invVueActive, INV_MENTIONS, invNum, invResource, invDepartement, invParseQuery, invBuildQuery, invHash,
     invNormLoyer, invLoyer, invFiabilite, invRendements, invRendementSurPrix, invPrixRepere, invCalcul, invAlerteLocation, invErreurs,
-    invMentions, INV_FISCAL, INV_HCSF, INV_FIN_DEFAUT, INV_FIN_MENTIONS, invMensualite, invInteretsAn1, invFinancement, invLoyerHC, invCashFlow, invImpot, invRegimes, invHcsf,
+    invMentions, invBaremesTexte, INV_PART_RECUP, INV_LMNP, INV_REGIMES, invRepereDvf, invPlafondRef, invAmortissements, invRepereHtml, INV_FISCAL, INV_HCSF, INV_FIN_DEFAUT, INV_FIN_MENTIONS, invMensualite, invInteretsAn1, invFinancement, invLoyerHC, invCashFlow, invImpot, invRegimes, invHcsf,
     invUrlLignes, INV_TABULAR, INV_PEU_ANNONCES,
   };
 }

@@ -8,6 +8,10 @@
 // Vérifie : panneau affiché (Shadow DOM fermé lu par CDP), données lues, historique et baisse de prix, navigation interne (SPA),
 // contenu hostile inséré comme texte, bouton vers le site, menu (liste, suppression), absence d'erreur dans la console ; pages de
 // résultats (Leboncoin, SeLoger) : badges marché et historique, carte ajoutée (défilement), carte réutilisée, option désactivée.
+// Autorisations facultatives (optional_host_permissions) accordées d'avance dans la copie de l'extension (voir copieChrome) : quartier
+// IRIS de l'annonce PAP (data.geopf.fr interrogé réellement), section « Investir », recherche de la vente ; adaptateur dégradé (page
+// sans __NEXT_DATA__) signalé et compté. Puis 2e lancement avec le manifeste réel (aucune autorisation facultative) : rien n'est
+// demandé à ces hôtes, le panneau propose l'accès et ouvre les réglages de l'extension sur la fonction demandée.
 "use strict";
 const fs = require("node:fs");
 const os = require("node:os");
@@ -23,12 +27,15 @@ const ok = [], ko = [];
 const verifier = (cond, quoi, detail = "") => { (cond ? ok : ko).push(quoi + (cond || !detail ? "" : ` — ${detail}`)); console.log(`${cond ? "OK " : "KO "} ${quoi}${cond || !detail ? "" : ` — ${detail}`}`); };
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
-// Copie de l'extension avec le manifeste Chrome (sans background.scripts ni réglages Firefox).
-function copieChrome() {
+// Copie de l'extension avec le manifeste Chrome (sans background.scripts ni réglages Firefox). accorder : les autorisations
+// facultatives (optional_host_permissions) sont accordées d'avance en les passant dans host_permissions — Chromium automatisé ne
+// permet pas de valider la boîte de dialogue de permissions.request ; le code les vérifie de la même façon (permissions.contains).
+function copieChrome({ accorder = true } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dpef-ext-"));
   fs.cpSync(path.join(RACINE, "extension"), dir, { recursive: true });
-  const m = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
-  fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifestePour("chrome", m), null, 2));
+  const m = manifestePour("chrome", JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")));
+  if (accorder) { m.host_permissions = [...m.host_permissions, ...m.optional_host_permissions]; delete m.optional_host_permissions; }
+  fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(m, null, 2));
   return dir;
 }
 
@@ -46,6 +53,8 @@ const PAGES = {
     h => h.replace('\\"city\\":\\"Paris 15ème arrondissement\\"', `\\"city\\":\\"${HOSTILE}\\"`)),
   "/annonces/achat/appartement/saint-denis-974/270000001.htm": () => page("sl-annonce-ancien.html"),
   "/ad/ventes_immobilieres/3000000003": () => page("lbc-annonce-lille.html"), // synthétique : Lille, commune encadrée
+  // Format changé (adaptateur dégradé) : même page sans __NEXT_DATA__, lue dans l'affichage
+  "/ad/ventes_immobilieres/3000000004": () => page("lbc-annonce.html", h => h.replace(/<script id="__NEXT_DATA__"[\s\S]*?<\/script>/, "")),
   // Pages de résultats de recherche (badges)
   "/recherche": () => page("lbc-recherche.html"),
   "/classified-search": () => page("sl-recherche.html"),
@@ -159,7 +168,7 @@ async function cliquer(cdp, pageObj, backendNodeId) {
     const p1 = await ctx.newPage();
     const cdp1 = await ctx.newCDPSession(p1);
     await p1.goto("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000001");
-    let pan = await attendrePanneau(cdp1, p => /Prix au m² et ventes de la commune/.test(p.texte) && !/Chargement des ventes/.test(p.texte));
+    let pan = await attendrePanneau(cdp1, p => /Prix au m² et ventes DVF/.test(p.texte) && !/Chargement des ventes/.test(p.texte));
     verifier(!!pan, "panneau affiché sur l'annonce Leboncoin");
     if (pan) {
       verifier(pan.mode === "closed", "Shadow DOM fermé", pan.mode);
@@ -167,7 +176,8 @@ async function cliquer(cdp, pageObj, backendNodeId) {
       verifier(/Baisse de 15 100 €/.test(pan.texte), "baisse de prix depuis la visite précédente", pan.texte);
       verifier(/En ligne depuis \d+ jours/.test(pan.texte) && /26\/04\/2025/.test(pan.texte), "ancienneté (date de 1re publication du portail)");
       verifier(/remontée ou mise à jour le 05\/06\/2026/.test(pan.texte), "remontée signalée (index_date)");
-      verifier(/fourchette habituelle|Trop peu de ventes|Pas de données/.test(pan.texte), "comparaison avec la commune (données publiées du site)", pan.texte.match(/Prix au m² et ventes[^]*?Historique/)?.[0]);
+      verifier((/[−+]?\d+ % vs médiane commune \(toute la commune de /.test(pan.texte) && /25 % à 75 % : /.test(pan.texte)) || /Trop peu de ventes|Pas de données/.test(pan.texte),
+        "comparaison avec la commune : écart nommé « vs médiane commune » et moitié centrale des ventes", pan.texte.match(/Prix au m² et ventes[^]*?Historique/)?.[0]);
       const b = pan.boutons.find(x => /Analyse complète/.test(x.texte));
       verifier(!!b, "bouton « Analyse complète dans DPE Finder »");
       if (b) {
@@ -226,8 +236,9 @@ async function cliquer(cdp, pageObj, backendNodeId) {
     verifier(!lb.panneau, "pas de panneau d'annonce sur une page de résultats");
     const b001 = pourId(lb.badges, "3000000001")[0];
     verifier(!!b001 && /baisse −15 100 € depuis le 01\/10\/2026/.test(b001.texte), "badge historique : baisse depuis la 1re visite", b001 && b001.texte);
-    verifier(!!b001 && /(sous le marché −\d+ %|dans la fourchette|au-dessus \+\d+ %|données insuffisantes)/.test(b001.texte) && /pas une expertise/.test(b001.texte),
-      "badge marché avec explication (commune entière, pas une expertise)", b001 && b001.texte);
+    verifier(!!b001 && /([−+]?\d+ % vs médiane commune|données insuffisantes)/.test(b001.texte) && /pas une expertise/.test(b001.texte)
+      && (/données insuffisantes/.test(b001.texte) || /25 % à 75 % : \d/.test(b001.texte)),
+      "badge marché « vs médiane commune » avec dispersion et explication (commune entière, pas une expertise)", b001 && b001.texte);
     const b105 = pourId(lb.badges, "3000000105")[0], b106 = pourId(lb.badges, "3000000106")[0];
     verifier(!!b105 && (/sans ajustement selon le DPE/.test(b105.texte) || /données insuffisantes/.test(b105.texte)) && !/(surface|prix) non lue?/.test(b105.texte),
       "carte absente des données intégrées : lue dans l'affichage, sans ajustement DPE", b105 && b105.texte);
@@ -275,10 +286,17 @@ async function cliquer(cdp, pageObj, backendNodeId) {
     const pPap = await ctx.newPage();
     const cdpPap = await ctx.newCDPSession(pPap);
     await pPap.goto("https://www.pap.fr/annonces/appartement-montreuil-93100-r400000001");
-    pan = await attendrePanneau(cdpPap, p => /389 000 €/.test(p.texte) && /Prix au m² et ventes de la commune/.test(p.texte) && !/Chargement des ventes/.test(p.texte));
+    pan = await attendrePanneau(cdpPap, p => /389 000 €/.test(p.texte) && /Prix au m² et ventes DVF/.test(p.texte) && !/Chargement des ventes/.test(p.texte));
     verifier(!!pan && /61 m²/.test(pan.texte) && /C \(132 kWh/.test(pan.texte) && /A \(4 kg/.test(pan.texte) && /Montreuil \(93100\)/.test(pan.texte), "PAP : annonce lue (prix, surface, DPE et GES)", pan && pan.texte.slice(0, 400));
     verifier(!!pan && !/480 kWh|classe G/.test(pan.texte), "PAP : bloc « annonces similaires » ignoré");
     verifier(!!pan && /Recherche de la vente dans DVF/.test(pan.texte) && /6 mois/.test(pan.texte), "PAP : recherche de la vente DVF annoncée, délai de publication expliqué", pan && pan.texte.match(/Historique[^]*$/)?.[0]);
+    // Quartier IRIS (position à la rue près, Montreuil : fichier v3 avec quartiers) : WFS de la Géoplateforme interrogé réellement
+    pan = await attendrePanneau(cdpPap, p => !/Recherche du quartier IRIS/.test(p.texte) && /vs médiane quartier|quartier IRIS|Quartier IRIS|Prix par quartier/.test(p.texte), 30000);
+    const blocPrix = pan ? (pan.texte.match(/Prix au m² et ventes DVF[^]*?(?:Investir|Historique)/) || [""])[0] : "";
+    if (process.env.DETAIL) console.log(blocPrix);
+    verifier(!!pan && (/[−+]?\d+ % vs médiane quartier \(quartier IRIS « [^»]+ »\)/.test(blocPrix) && /[−+]?\d+ % vs médiane commune/.test(blocPrix)
+      || /(Quartier IRIS|quartier IRIS)[^.]*: comparaison avec la commune/.test(blocPrix)), "PAP : comparaison au quartier IRIS (ou repli commune expliqué), commune rappelée", blocPrix.slice(0, 700));
+    verifier(!!pan && (!/vs médiane quartier/.test(blocPrix) || /position arrondie de l'annonce \(≈ 100 m\) à la Géoplateforme/.test(pan.texte)), "PAP : envoi de la position arrondie à l'IGN signalé quand le quartier est utilisé");
 
     // 5. Historique et menu de l'extension (recherche DVF déclenchée à l'ouverture du menu, pour l'annonce suivie de Gentilly)
     const hDvf = await sw.evaluate(async () => (await chrome.storage.local.get("historique")).historique);
@@ -310,6 +328,25 @@ async function cliquer(cdp, pageObj, backendNodeId) {
     await pop.locator("#liste li button").first().click();
     await pop.waitForFunction(() => document.querySelectorAll("#liste li").length === 5);
     verifier(true, "menu : suppression d'une annonce");
+    // Fonctions facultatives : autorisations accordées pour l'essai, recherche de la vente activée à l'étape 4 ter
+    const coches = await pop.evaluate(() => ["#optIris", "#optInvestir", "#dvfActif"].map(s => document.querySelector(s).checked));
+    verifier(coches.every(Boolean), "menu : fonctions facultatives cochées (autorisations accordées, recherche de la vente activée)", JSON.stringify(coches));
+    verifier(await pop.locator("#lectures").isHidden(), "menu : aucune lecture partielle comptée pour les pages normales");
+
+    // 5 bis. Adaptateur dégradé : annonce Leboncoin chargée sans __NEXT_DATA__ → lue dans l'affichage, signalée, comptée localement
+    const pDeg = await ctx.newPage();
+    const cdpDeg = await ctx.newCDPSession(pDeg);
+    await pDeg.goto("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000004");
+    pan = await attendrePanneau(cdpDeg, p => /249 900 €/.test(p.texte) && /Lecture partielle/.test(p.texte));
+    verifier(!!pan && /Lecture partielle : le site a peut-être changé de format \(données structurées « __NEXT_DATA__/.test(pan.texte) && /affichage/.test(pan.texte),
+      "adaptateur dégradé : « lecture partielle » signalée dans le panneau", pan && pan.texte.slice(0, 500));
+    await pDeg.reload();
+    pan = await attendrePanneau(cdpDeg, p => /Lecture partielle/.test(p.texte));
+    await pop.reload(); await pop.waitForSelector("#liste li");
+    await pop.waitForFunction(() => !document.querySelector("#lectures").hidden, null, { timeout: 5000 }).catch(() => {});
+    const lect = await pop.locator("#lectures-texte").innerText().catch(() => "");
+    verifier(/Lectures partielles .*: Leboncoin 1 \(dernière le \d\d\/\d\d\/\d{4}\)\. Compteur local, rien n'est envoyé\./.test(lect), "menu : compteur local des lectures partielles (une fois par annonce)", lect);
+    await pDeg.close();
     verifier(await pop.locator("#autorisation").isHidden(), "autorisations d'hôte accordées");
 
     // 6. Section « Investir » : annonce synthétique à Lille (commune encadrée), position précise au centre (zone 1 de l'arrêté).
@@ -387,6 +424,75 @@ async function cliquer(cdp, pageObj, backendNodeId) {
     fs.rmSync(profil, { recursive: true, force: true });
     fs.rmSync(dirExt, { recursive: true, force: true });
   }
+  await essaiSansAutorisations();
   console.log(`\n${ok.length} vérifications réussies, ${ko.length} en échec.`);
   process.exit(ko.length ? 1 : 0);
 })();
+
+// 7. Manifeste réel : autorisations facultatives NON accordées (état d'une installation neuve). Aucune requête vers ces hôtes ; le
+//    panneau propose de les accorder et ouvre les réglages de l'extension sur la fonction demandée ; recherche de la vente décochée.
+async function essaiSansAutorisations() {
+  const dirExt = copieChrome({ accorder: false });
+  const profil = fs.mkdtempSync(path.join(os.tmpdir(), "dpef-profil-"));
+  const ctx = await chromium.launchPersistentContext(profil, {
+    channel: "chromium", headless: !visible, ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}), viewport: { width: 1280, height: 900 },
+    args: [`--disable-extensions-except=${dirExt}`, `--load-extension=${dirExt}`],
+  });
+  const erreurs = [];
+  try {
+    await ctx.route(/^https:\/\/(www\.)?(leboncoin\.fr|seloger\.com|pap\.fr)\//, route => {
+      const f = PAGES[new URL(route.request().url()).pathname];
+      if (f && route.request().resourceType() === "document") return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: f() });
+      return route.fulfill({ status: 404, body: "" });
+    });
+    let [sw] = ctx.serviceWorkers();
+    if (!sw) sw = await ctx.waitForEvent("serviceworker", { timeout: 10000 });
+    const extId = new URL(sw.url()).host;
+    ctx.on("page", p => {
+      p.on("console", m => { if (m.type() === "error") erreurs.push(`${p.url()} : ${m.text()}`); });
+      p.on("pageerror", e => erreurs.push(`${p.url()} : ${e.message}`));
+    });
+    const perms = await sw.evaluate(async () => {
+      const opt = chrome.runtime.getManifest().optional_host_permissions;
+      return { opt, accordees: await Promise.all(opt.map(o => chrome.permissions.contains({ origins: [o] }))),
+        obligatoires: await chrome.permissions.contains({ origins: chrome.runtime.getManifest().host_permissions }) };
+    });
+    verifier(perms.opt.length === 5 && perms.accordees.every(x => !x) && perms.obligatoires, "installation neuve : hôtes obligatoires accordés, 5 hôtes facultatifs non accordés", JSON.stringify(perms));
+    // Section « Investir » laissée ouverte : elle propose l'autorisation au lieu de charger
+    await sw.evaluate(async () => chrome.storage.local.set({ prefs: { investir: true } }));
+    const p = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(p);
+    await p.goto("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000003");
+    let pan = await attendrePanneau(cdp, x => /Autoriser la section Investir/.test(x.texte), 30000);
+    verifier(!!pan && /accès est facultatif/.test(pan.texte) && /vs médiane commune|Trop peu de ventes|Pas de données/.test(pan.texte),
+      "sans autorisation : section Investir propose l'accès, comparaison commune intacte", pan && pan.texte.slice(0, 600));
+    const b = pan && pan.boutons.find(x => /Autoriser la section Investir/.test(x.texte));
+    if (b) {
+      const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
+      await cliquer(cdp, p, b.id);
+      const reg = await nouvelle;
+      await reg.waitForLoadState("domcontentloaded").catch(() => {});
+      await reg.waitForFunction(() => document.querySelector("#fac-investir").classList.contains("demande"), null, { timeout: 5000 }).catch(() => {});
+      const etat = await reg.evaluate(() => ({ demande: document.querySelector("#fac-investir").classList.contains("demande"),
+        coches: ["#optIris", "#optInvestir", "#dvfActif"].map(s => document.querySelector(s).checked), msg: document.querySelector("#msg").textContent }));
+      verifier(reg.url() === `chrome-extension://${extId}/popup/popup.html?onglet=1&demande=investir` && etat.demande && etat.coches.every(c => !c),
+        "« Autoriser… » : réglages ouverts sur la fonction demandée, fonctions facultatives décochées", `${reg.url()} ${JSON.stringify(etat)}`);
+      await reg.close();
+    } else verifier(false, "bouton « Autoriser la section Investir… »");
+    // PAP placée à la rue près : comparaison au quartier proposée, pas faite
+    await p.goto("https://www.pap.fr/annonces/appartement-montreuil-93100-r400000001");
+    pan = await attendrePanneau(cdp, x => /389 000 €/.test(x.texte) && /vs médiane commune|Trop peu de ventes/.test(x.texte) && !/Recherche du quartier/.test(x.texte), 30000);
+    const quartierPropose = !!pan && pan.boutons.some(x => /Comparer au quartier/.test(x.texte));
+    verifier(!!pan && !/vs médiane quartier/.test(pan.texte) && (quartierPropose || !/Prix par quartier/.test(pan.texte)) && !/Recherche de la vente dans DVF/.test(pan.texte)
+      && !/Géoplateforme \(quartier/.test(pan.texte), "sans autorisation : quartier proposé (pas de requête), recherche de la vente non annoncée", pan && pan.texte.slice(0, 900));
+    const s = await sw.evaluate(async () => chrome.storage.local.get(null));
+    verifier(!Object.keys(s).some(k => /^investir/.test(k)) && !s.dvfLot, "sans autorisation : ni cache Investir ni lot DVF", Object.keys(s).join(", "));
+    verifier(erreurs.length === 0, "console sans erreur (sans autorisations)", erreurs.join(" | "));
+  } catch (e) {
+    verifier(false, "déroulement de l'essai sans autorisations", e.stack || String(e));
+  } finally {
+    await ctx.close();
+    fs.rmSync(profil, { recursive: true, force: true });
+    fs.rmSync(dirExt, { recursive: true, force: true });
+  }
+}

@@ -2,22 +2,23 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const I = require("../js/investir.js");
 const FM = require("../js/formulaires.js");
+const { peremption } = require("./_peremption");
 Object.assign(globalThis, { formCommuneErreur: FM.formCommuneErreur, formMontantOk: FM.formMontantOk });
 
 const proche = (a, b, eps = 0.01) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`);
 
-test("INV_FISCAL : rappel de maintenance (millésime de moins de 18 mois)", () => {
+test("INV_FISCAL : rappel de maintenance (millésime de moins de 18 mois)", t => {
   // Échoue 18 mois après le 1er janvier de l'année des revenus du barème : revoir INV_FISCAL après la loi de finances.
   const debut = new Date(I.INV_FISCAL.millesime, 0, 1), limite = new Date(debut); limite.setMonth(limite.getMonth() + 18);
-  assert.ok(new Date() < limite, `INV_FISCAL (revenus ${I.INV_FISCAL.millesime}) a plus de 18 mois : mettre à jour les barèmes et leurs sources.`);
+  peremption(t, new Date() < limite, `INV_FISCAL (revenus ${I.INV_FISCAL.millesime}) a plus de 18 mois : mettre à jour les barèmes et leurs sources.`);
   assert.match(I.INV_FISCAL.verifie_le, /^\d{4}-\d{2}-\d{2}$/);
-  assert.ok(I.INV_FISCAL.source.length >= 2 && I.INV_FISCAL.source.every(u => /^https:\/\/www\.(service-public\.gouv|impots\.gouv)\.fr\//.test(u)));
+  assert.ok(I.INV_FISCAL.source.length >= 3 && I.INV_FISCAL.source.every(s => /^https:\/\/www\.(service-public\.gouv|impots\.gouv|legifrance\.gouv|assemblee-nationale)\.fr\//.test(s.url) && s.lib));
 });
 
 test("INV_FISCAL : barèmes des revenus 2026", () => {
   const F = I.INV_FISCAL;
   assert.deepEqual([F.microFoncier.plafond, F.microFoncier.abattement], [15000, 0.3]);
-  assert.equal(F.deficitFoncier.plafond, 10700);
+  assert.deepEqual([F.deficitFoncier.plafond, F.deficitFoncier.plafondRenovation, F.deficitFoncier.renovationJusquAu], [10700, 21400, "2027-12-31"]);
   assert.deepEqual([F.microBic.plafond, F.microBic.abattement, F.microBic.abattementMin], [83600, 0.5, 305]);
   assert.deepEqual([F.ps.foncier, F.ps.meuble], [0.172, 0.186]);
 });
@@ -51,12 +52,18 @@ test("invInteretsAn1 et invFinancement", () => {
   assert.equal(I.invFinancement({ cout: null, taux: 3, duree: 20 }), null);
 });
 
-test("invLoyerHC : charges récupérables retirées si connues", () => {
-  assert.deepEqual(I.invLoyerHC(1000, 2400, 600), { mensuel: 850, approx: false, chargesNR: 600 });
-  assert.deepEqual(I.invLoyerHC(1000, null, 600), { mensuel: 1000, approx: true, chargesNR: 600 });
-  assert.deepEqual(I.invLoyerHC(1000, null, null), { mensuel: 1000, approx: true, chargesNR: null });
-  assert.deepEqual(I.invLoyerHC(1000, 300, 600), { mensuel: 1000, approx: true, chargesNR: 600 }); // incohérent : pas de correction
+test("invLoyerHC : charges récupérables saisies, estimées (part par défaut 70 %) ou inconnues (charges comprises)", () => {
+  assert.deepEqual(I.invLoyerHC(1000, 2400, 600), { mensuel: 850, approx: false, chargesNR: 600, recupAn: 1800, base: "saisies" });
+  assert.deepEqual(I.invLoyerHC(1000, null, 600), { mensuel: 1000, approx: true, chargesNR: 600, recupAn: null, base: "cc" });
+  assert.deepEqual(I.invLoyerHC(1000, null, null), { mensuel: 1000, approx: true, chargesNR: null, recupAn: null, base: "cc" });
+  assert.deepEqual(I.invLoyerHC(1000, 300, 600), { mensuel: 1000, approx: true, chargesNR: 600, recupAn: null, base: "cc" }); // incohérent : pas de correction
+  const p = I.invLoyerHC(1000, 2400, null); // 70 % de 2 400 = 1 680 récupérables, 720 non récupérables
+  proche(p.mensuel, 1000 - 140); proche(p.chargesNR, 720); proche(p.recupAn, 1680); assert.equal(p.base, "part"); assert.equal(p.approx, true);
+  proche(I.invLoyerHC(1000, 2400, null, 50).mensuel, 900); // part éditable
+  proche(I.invLoyerHC(1000, 2400, null, 0).mensuel, 1000); proche(I.invLoyerHC(1000, 2400, null, 100).chargesNR, 0); // bornes
+  proche(I.invLoyerHC(1000, 2400, null, 150).chargesNR, 0); // part bornée à 100 %
   assert.equal(I.invLoyerHC(null, 1, 1), null);
+  assert.equal(I.INV_PART_RECUP.defaut, 70); assert.match(I.INV_PART_RECUP.source, /^https:\/\//);
 });
 
 test("invCashFlow : vacance, gestion, charges, crédit, impôt, effort d'épargne", () => {
@@ -100,10 +107,10 @@ test("invImpot réel : bénéfice, déficit plafonné à 10 700 €, part due au
   assert.equal(I.invImpot("autre", { loyers: 1 }).applicable, false);
 });
 
-test("invRegimes : trois régimes, rendement net-net et cash-flow cohérents", () => {
+test("invRegimes : quatre régimes, rendement net-net et cash-flow cohérents", () => {
   const fin = I.invFinancement({ cout: 215000, apport: 15000, taux: 3.5, duree: 20, assur: 0.3 });
   const r = I.invRegimes({ loyerHC: 1000, cout: 215000, vacance: 1, gestion: 0, pno: 150, chargesNR: 600, taxe: 900, fin, tmi: 30 });
-  assert.deepEqual(r.map(x => x.cle), ["micro-foncier", "reel", "micro-bic"]);
+  assert.deepEqual(r.map(x => x.cle), ["micro-foncier", "reel", "micro-bic", "lmnp-reel"]);
   for (const x of r) {
     assert.ok(x.impot.applicable);
     proche(x.cf.cashflow, 1000 * 11 / 12 - 1650 / 12 - fin.total - x.impot.impot / 12);
@@ -126,31 +133,141 @@ test("invHcsf : repères de 35 % et 25 ans", () => {
 });
 
 test("invParseQuery / invBuildQuery : encadrement et financement, aller-retour et valeurs par défaut omises", () => {
-  const q = "insee=59350&surf=50&lat=50.6367&lon=3.0635&epoque=avant%201946&meuble=1&zone=2&encl=1&apport=20000&taux=4,1&duree=25&assur=0.25&vac=0.5&gest=7&pno=150&chnr=600&tmi=41&rev=4000";
+  const q = "insee=59350&surf=50&lat=50.6367&lon=3.0635&epoque=avant%201946&meuble=1&zone=2&ignenc=1&precup=60&terrain=10&mobilier=4000&apport=20000&taux=4,1&duree=25&assur=0.25&vac=0.5&gest=7&pno=150&chnr=600&tmi=41&rev=4000";
   const s = I.invParseQuery(q);
-  assert.deepEqual([s.lat, s.lon, s.epoque, s.meuble, s.zone, s.encl], [50.6367, 3.0635, "avant 1946", true, "2", true]);
+  assert.deepEqual([s.lat, s.lon, s.epoque, s.meuble, s.zone, s.ignenc, s.precup, s.terrain, s.mobilier], [50.6367, 3.0635, "avant 1946", true, "2", true, 60, 10, 4000]);
   assert.deepEqual([s.apport, s.taux, s.duree, s.assur, s.vac, s.gest, s.pno, s.chnr, s.tmi, s.rev], [20000, 4.1, 25, 0.25, 0.5, 7, 150, 600, 41, 4000]);
   assert.deepEqual(I.invParseQuery(I.invBuildQuery(s)), s);
-  const d = I.invParseQuery("insee=59350&taux=99&duree=0&assur=9&vac=13&tmi=33&lat=95&lon=3");
-  assert.deepEqual([d.taux, d.duree, d.assur, d.vac, d.tmi, d.lat, d.lon], [3.5, 20, 0.3, 1, 30, null, null]);
+  const d = I.invParseQuery("insee=59350&taux=99&duree=0&assur=9&vac=13&tmi=33&lat=95&lon=3&precup=120&terrain=95");
+  assert.deepEqual([d.taux, d.duree, d.assur, d.vac, d.tmi, d.lat, d.lon, d.precup, d.terrain], [3.5, 20, 0.3, 1, 30, null, null, 70, null]);
   assert.equal(I.invBuildQuery(I.invParseQuery("insee=59350")), "insee=59350&type=A"); // défauts du financement omis
 });
 
-test("invCalcul : plafond de l'encadrement utilisé comme loyer (hors charges)", () => {
+test("invCalcul : loyer retenu = min(loyer estimé hors charges, plafond) en territoire encadré", () => {
+  // CC 50 × 16 = 800 ; charges 2 400 dont 600 non récupérables → HC 800 − 150 = 650
   const st = I.invParseQuery("insee=59350&surf=50&prix=200000&frais=0&charges=2400&chnr=600&taxe=900");
-  const c = I.invCalcul(st, { loypredm2: 16 }, null, 1195);
-  assert.equal(c.loyer.hc, true); assert.equal(c.loyer.mensuel, 1195);
-  proche(c.rend.brut, 1195 * 12 / 200000 * 100);
-  proche(c.rend.net, (1195 * 12 - 600 - 900) / 200000 * 100); // charges non récupérables seulement
-  const sans = I.invCalcul(st, { loypredm2: 16 }, null, null);
-  assert.ok(!sans.loyer.hc); assert.equal(sans.loyer.mensuel, 800);
-  proche(sans.rend.net, (9600 - 2400 - 900) / 200000 * 100);
+  const sous = I.invCalcul(st, { loypredm2: 16 }, null, 700); // plafond au-dessus : loyer estimé gardé
+  assert.equal(sous.loyer.source, "estime"); proche(sous.loyer.mensuel, 650); assert.equal(sous.enc.depassement, 0); assert.equal(sous.loyer.hc, true);
+  const c = I.invCalcul(st, { loypredm2: 16 }, null, 600); // plafond en dessous : loyer ramené au plafond
+  assert.equal(c.loyer.source, "plafond"); assert.equal(c.loyer.mensuel, 600); proche(c.enc.depassement, 50); assert.equal(c.enc.ignore, false);
+  proche(c.rend.brut, 600 * 12 / 200000 * 100);
+  proche(c.rend.net, (600 * 12 - 600 - 900) / 200000 * 100); // charges non récupérables seulement
+  const sans = I.invCalcul(st, { loypredm2: 16 }, null, null); // hors territoire
+  assert.equal(sans.enc, null); proche(sans.loyer.mensuel, 650);
+  proche(sans.rend.net, (650 * 12 - 600 - 900) / 200000 * 100);
+  proche(sans.rend.net, (9600 - 2400 - 900) / 200000 * 100); // ≡ CC − charges totales − taxe
+});
+
+test("I1 : reproduction Lille (plafond 668 € HC, annonce 706 € CC, charges 900 €/an, non récupérables inconnues)", () => {
+  const S = I.invParseQuery("insee=59350&adresse=20+rue+Gantois+Lille&type=A&surf=40&pieces=2&prix=140000&charges=900&taxe=700&epoque=1946-1970");
+  const row = { loypredm2: 706 / 40 };
+  const c = I.invCalcul(S, row, null, 668);
+  proche(c.loyerCC.mensuel, 706);
+  proche(c.loyer.estimeHC, 706 - 900 * 0.7 / 12); // 653,50 € HC : sous le plafond
+  assert.equal(c.loyer.source, "estime"); assert.equal(c.enc.depassement, 0);
+  // Sans charges saisies : loyer charges comprises (706) > plafond → loyer ramené à 668, dépassement 38 € signalé
+  const nc = I.invCalcul({ ...S, charges: null }, row, null, 668);
+  assert.equal(nc.loyer.source, "plafond"); assert.equal(nc.loyer.mensuel, 668); proche(nc.enc.depassement, 38); assert.equal(nc.loyer.base, "cc");
+  assert.equal(nc.loyer.hc, true); // le plafond est hors charges
+  // Lien ancien encl=1 : accepté, le plafond s'applique (défaut), rien n'est ignoré
+  const old = I.invParseQuery("insee=59350&surf=40&prix=140000&encl=1");
+  assert.equal(old.ignenc, false); assert.ok(!("encl" in old));
+  assert.equal(I.invCalcul(old, row, null, 668).loyer.mensuel, 668);
+  assert.doesNotMatch(I.invBuildQuery(old), /encl/);
+});
+
+test("invCalcul : fourchette de plafond (zone inconnue) → bas retenu par prudence ; ignorer l'encadrement", () => {
+  const st = I.invParseQuery("insee=59350&surf=50&prix=200000&frais=0"); // aucune charge : loyer CC 800
+  const f = I.invCalcul(st, { loypredm2: 16, "lwr.IPm2": 12, "upr.IPm2": 20 }, null, { plafond: null, plafondBas: 700, plafondHaut: 900 });
+  assert.equal(f.enc.plafondRef, 700); assert.equal(f.enc.fourchette, true); assert.equal(f.loyer.mensuel, 700); proche(f.enc.depassement, 100);
+  assert.equal(f.loyer.bas, 600); assert.equal(f.loyer.haut, 700); // fourchette du loyer plafonnée elle aussi
+  assert.equal(I.invPlafondRef({ plafond: 650, plafondBas: 1, plafondHaut: 2 }), 650);
+  assert.equal(I.invPlafondRef({ plafond: null, plafondBas: null }), null);
+  assert.equal(I.invPlafondRef(0), null);
+  const ig = I.invCalcul({ ...st, ignenc: true }, { loypredm2: 16 }, null, 700);
+  assert.equal(ig.loyer.mensuel, 800); assert.equal(ig.enc.ignore, true); proche(ig.enc.depassement, 100);
+  assert.equal(ig.loyer.hc, false); // charges inconnues : loyer charges comprises (approximation)
+  // Ignorer hors territoire : sans effet
+  const h = I.invCalcul({ ...st, ignenc: true }, { loypredm2: 16 }, null, null);
+  assert.equal(h.enc, null); assert.equal(h.loyer.mensuel, 800);
+  // Pas de loyer d'annonce : plafond seul (signalé) ; ignoré → aucun loyer
+  assert.equal(I.invCalcul(st, null, null, 700).loyer.source, "plafond-seul");
+  assert.equal(I.invCalcul({ ...st, ignenc: true }, null, null, 700).loyer, null);
+  assert.equal(I.invBuildQuery({ insee: "59350", ignenc: true }), "insee=59350&ignenc=1");
+});
+
+test("I2 : assiette fiscale hors charges (part récupérable estimée) ; cash-flow inchangé", () => {
+  const st = I.invParseQuery("insee=69383&surf=50&prix=200000&frais=0&charges=2400&vac=0");
+  const c = I.invCalcul(st, { loypredm2: 18 }, null, null); // CC 900
+  proche(c.loyer.mensuel, 900 - 140); proche(c.loyer.chargesNR, 720);
+  const reel = I.invRegimes({ loyerHC: c.loyer.mensuel, cout: 200000, vacance: 0, chargesNR: c.loyer.chargesNR, tmi: 30 });
+  proche(reel[1].impot.base, 760 * 12 - 720); // base du réel : loyer HC − non récupérables
+  proche(reel[0].impot.base, 760 * 12 * 0.7); // micro-foncier : 70 % du loyer HC, pas du loyer CC
+  proche(reel[0].cf.avantImpot, 900 - 200); // CC − charges totales / 12
+});
+
+test("invAmortissements et LMNP au réel : amortissement sans déficit, report, bornes", () => {
+  const a = I.invAmortissements({ prix: 200000, fraisEur: 15000, travaux: 5000, terrainPct: null, mobilier: 7000, type: "A" });
+  // part du terrain sur le prix et les frais d'acquisition ; travaux entièrement sur le bâti
+  assert.equal(a.terrainPct, 15); proche(a.baseBati, 215000 * 0.85 + 5000); proche(a.bati, (215000 * 0.85 + 5000) / 30); proche(a.mobilier, 1000);
+  assert.equal(I.invAmortissements({ prix: 100000, type: "M" }).terrainPct, 20);
+  assert.equal(I.invAmortissements({ prix: 100000, terrainPct: 200 }).terrainPct, 90); // borne
+  assert.equal(I.invAmortissements({ prix: 100000, terrainPct: 0 }).bati, 100000 / 30);
+  // Résultat avant amortissement 5 000 €, amortissement 7 233 € → base 0, 2 233 € reportés, aucun déficit
+  const r = I.invImpot("lmnp-reel", { loyers: 12000, charges: 4000, interets: 3000, amortissement: 7233, tmi: 30 });
+  assert.equal(r.base, 0); assert.equal(r.impot, 0); assert.equal(r.amortUtilise, 5000); assert.equal(r.amortReporte, 2233); assert.equal(r.deficitReporte, 0);
+  // Amortissement inférieur au résultat : base imposable au TMI et aux prélèvements sociaux de 18,6 %
+  const b = I.invImpot("lmnp-reel", { loyers: 12000, charges: 4000, interets: 3000, amortissement: 2000, tmi: 30 });
+  assert.equal(b.base, 3000); proche(b.impot, 3000 * (0.30 + 0.186)); assert.equal(b.amortReporte, 0);
+  // Borne : résultat avant amortissement nul → rien d'utilisé, tout reporté
+  const z = I.invImpot("lmnp-reel", { loyers: 7000, charges: 4000, interets: 3000, amortissement: 500, tmi: 41 });
+  assert.equal(z.impot, 0); assert.equal(z.amortUtilise, 0); assert.equal(z.amortReporte, 500); assert.equal(z.deficitReporte, 0);
+  // Déficit dû aux charges et intérêts : reportable sur les revenus de location meublée, jamais d'économie sur le revenu global
+  const d = I.invImpot("lmnp-reel", { loyers: 5000, charges: 4000, interets: 3000, amortissement: 6000, tmi: 41 });
+  assert.equal(d.impot, 0); assert.equal(d.deficitReporte, 2000); assert.equal(d.deficitImpute, 0); assert.equal(d.amortReporte, 6000);
+  // Sans amortissement : même base que le réel foncier, prélèvements sociaux meublés
+  const s = I.invImpot("lmnp-reel", { loyers: 10000, charges: 3000, interets: 2000, tmi: 11 });
+  assert.equal(s.base, 5000); proche(s.ps, 5000 * 0.186);
+  // Dans le tableau : coût du mobilier ajouté au dénominateur des seules locations meublées
+  const g = I.invRegimes({ loyerHC: 1000, cout: 200000, vacance: 0, fin: null, tmi: 30, amort: a, mobilier: 7000 });
+  const lm = g.find(x => x.cle === "lmnp-reel"), nu = g.find(x => x.cle === "reel");
+  proche(lm.netNet, (12000 - lm.impot.impot) / 207000 * 100); proche(nu.netNet, (12000 - nu.impot.impot) / 200000 * 100);
+  assert.ok(lm.impot.impot < g.find(x => x.cle === "micro-bic").impot.impot); // l'amortissement réduit l'impôt
+  const t = I.INV_FIN_MENTIONS.join(" ");
+  assert.match(t, /39 C/); assert.match(t, /loi de finances pour 2025/); assert.match(t, /15 février 2025/);
+  assert.match(I.invBaremesTexte(), /83\s600 €/); assert.match(I.invBaremesTexte(), /21\s400 €/); assert.match(I.invBaremesTexte(), /31\/12\/2027/);
+});
+
+test("I4 : repère communal DVF (agrégats du site, comme l'onglet Commune) et repli data.gouv", () => {
+  const data = { periode: { debut: "2021-07-02", fin: "2026-06-30" }, indice: { zone: "Nord-Pas-de-Calais", A: "2026-Q2" },
+    types: { A: { tout: { n: 20000, med: 3600, p25: 3000, p75: 4300, medNow: 3700 }, recent: { n: 7000, med: 3739, p25: 3034, p75: 4640, medNow: 3810, nNow: 7000 } } } };
+  const r = I.invRepereDvf(data, "A");
+  assert.equal(r.m2, 3810); assert.equal(r.nature, "actualise"); assert.equal(r.med, 3739); assert.equal(r.n, 7000);
+  assert.equal(I.invRepereDvf(data, "M"), null);
+  assert.equal(I.invRepereDvf({ types: { A: { recent: { n: 3, med: null }, tout: { n: 9, med: 3500 } } } }, "A").nature, "periode");
+  assert.equal(I.invRepereDvf(null, "A"), null);
+  assert.equal(I.invPrixRepere(40, r, "A"), 40 * 3810);
+  assert.equal(I.invPrixRepere(40, { prix_m2_appartement: 3695 }, "A"), 40 * 3695); // repli data.gouv
+  assert.equal(I.invPrixRepere(40, { prix_m2_appartement: 3695 }, "M"), null);
+  const S = I.invParseQuery("insee=59350&surf=40");
+  const h = I.invRepereHtml(S, { m2: 17.65 }, r, {});
+  assert.match(h, /3\s739 €\/m²/); assert.match(h, /3\s810 €\/m²/); assert.match(h, /T2 2026/); assert.match(h, /onglet <a href="#\/commune\?insee=59350&amp;type=A">Commune/);
+  assert.doesNotMatch(h, /3\s695/);
+  const repli = I.invRepereHtml(S, null, null, { repere: { prix_m2_appartement: 3695, ventes_appartement: 11434, rendement_brut_pct: 5.12, millesime_loyer: 2025, etiquette_prix: "mesure" } });
+  assert.match(repli, /Pillr/); assert.match(repli, /2022 au 1er semestre 2026/); assert.match(repli, /non comparable/);
+  assert.match(I.invRepereHtml(S, null, null, { dvfErr: "HTTP 500" }), /indisponibles \(HTTP 500\)/);
 });
 
 test("mentions de financement : simulation simplifiée, pas un conseil fiscal, libellés neutres", () => {
   const t = I.INV_FIN_MENTIONS.join(" ");
   assert.match(t, /simulation simplifiée/i); assert.match(t, /hors situation personnelle/i); assert.match(t, /pas un conseil fiscal/i);
   assert.ok(!/(nous conseillons|il faut investir|recommandons|meilleur placement)/i.test(t));
+});
+
+test("invErreurs : charges non récupérables supérieures aux charges totales signalées", () => {
+  const e = I.invErreurs({ texte: "Lille", resolue: true, surf: "40", charges: "500", chnr: "800" }).map(x => x.champ);
+  assert.deepEqual(e, ["invChnr"]);
+  assert.deepEqual(I.invErreurs({ texte: "Lille", resolue: true, surf: "40", charges: "900", chnr: "300" }), []);
 });
 
 test("invErreurs : champs du financement", () => {
@@ -164,7 +281,7 @@ test("invErreurs : champs du financement", () => {
 });
 
 test("revue : charges non récupérables inconnues → approximation ; pas de −0 sans TMI", () => {
-  assert.deepEqual(I.invLoyerHC(1000, 2400, null), { mensuel: 1000, approx: true, chargesNR: 2400 });
+  assert.equal(I.invLoyerHC(1000, 2400, null).approx, true);
   const d = I.invImpot("reel", { loyers: 1000, charges: 5000, interets: 0, tmi: 0 });
   assert.ok(Object.is(d.impot, 0)); assert.equal(d.deficitImpute, 4000);
 });
@@ -183,8 +300,8 @@ test("revue 2 (3) : charges totales saisies sans les non récupérables → déd
 
 test("revue 2 (8) : mentions adaptées au loyer retenu (plafond hors charges)", () => {
   const hc = I.invMentions(true).join(" "), cc = I.invMentions(false).join(" ");
-  assert.match(hc, /plafond hors charges moins les charges de copropriété non récupérables/);
-  assert.ok(!/loyer charges comprises moins les charges de copropriété totales/.test(hc));
-  assert.match(cc, /charges de copropriété totales/);
+  assert.match(hc, /loyer retenu hors charges moins les charges de copropriété non récupérables/);
+  assert.ok(!/loyer charges comprises/.test(hc));
+  assert.match(cc, /charges comprises \(approximation\)/);
   assert.deepEqual(I.INV_MENTIONS, I.invMentions(false));
 });

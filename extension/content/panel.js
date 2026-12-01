@@ -103,11 +103,16 @@ const ExtPanneau = {
       if (vue.relire) { const b = extH("button", { type: "button" }, "Relire la page"); b.addEventListener("click", () => actions.relire()); c.append(b); }
       return;
     }
-    c.append(...this.blocLecture(a, vue.lecture), ...this.blocMarche(a, vue.marche),
+    c.append(...this.blocLecture(a, vue.lecture), ...this.blocMarche(a, vue.marche, vue.quartier, actions),
       ...(typeof ExtInvestir !== "undefined" ? ExtInvestir.bloc(vue) : []), // section « Investir » (content/investir.js)
       ...this.blocHisto(a, vue.histo, actions), ...this.blocLiens(a, actions));
-    c.append(extH("p", { class: "h" }, "Lu sur la page affichée, analysé dans votre navigateur. Seuls le code postal et la commune sont envoyés à geo.api.gouv.fr et au site DPE Finder (données publiques), et à data.gouv.fr si vous ouvrez la section « Investir » (ou l'avez laissée ouverte)"
-      + (extPosApprox(a) && !(vue.histo && vue.histo.dvfActif === false) ? " ; pour rechercher la vente, la position arrondie de l'annonce (≈ 100 m) est envoyée au cadastre (IGN) et la commune et la section cadastrale à DVF (Etalab), une fois par semaine au plus." : ".")));
+    const envois = ["le code postal et la commune à geo.api.gouv.fr et au site DPE Finder (données publiques)"];
+    if (vue.quartier && vue.quartier.envoye) envois.push("la position arrondie de l'annonce (≈ 100 m) à la Géoplateforme de l'IGN (quartier IRIS)");
+    const inv = vue.investir;
+    if (inv && inv.loyer && !inv.loyer.erreur) envois.push("le code INSEE à data.gouv.fr (section « Investir »)");
+    if (extPosApprox(a) && vue.histo && vue.histo.dvfActif === true)
+      envois.push("pour rechercher la vente (option activée dans le menu), la position arrondie au cadastre (IGN) et la commune et la section cadastrale à DVF (Etalab), une fois par semaine au plus");
+    c.append(extH("p", { class: "h" }, `Lu sur la page que vous consultez, analysé dans votre navigateur ; rien n'est envoyé au portail. Envoyé : ${envois.join(" ; ")}.`));
   },
   focus(sel) { const el = this.racine && this.racine.querySelector(sel); if (el) el.focus(); },
 
@@ -124,12 +129,16 @@ const ExtPanneau = {
     const out = [extH("h3", null, "Annonce lue"), extH("dl", null, lignes)];
     if (!a.prix || !a.surface) out.push(extH("p", { class: "note orange" }, `${!a.prix ? "Prix" : "Surface"} non lu${!a.prix ? "" : "e"} : comparaison impossible.`));
     if (lecture && lecture.raison) out.push(extH("p", { class: "h" }, lecture.raison));
+    // Adaptateur dégradé (content/lire.js) : message discret ; le compteur local est visible dans le menu de l'extension
+    if (lecture && lecture.degrade) out.push(extH("p", { class: "h", role: "note" }, `Lecture partielle : le site a peut-être changé de format (données structurées « ${lecture.degrade.attendu} » ${lecture.degrade.present ? "inattendues" : "absentes"}) ; annonce lue dans l'affichage et le texte, à vérifier.`));
     out.push(extH("p", { class: "h" }, `Fiabilité de la lecture : ${a.confiance}.`));
     return out;
   },
 
-  blocMarche(a, m) {
-    const out = [extH("h3", null, "Prix au m² et ventes de la commune")];
+  // Prix au m² comparé à la commune entière et, si la position est précise et les données le permettent, au quartier IRIS.
+  // Chaque écart est nommé (« −12 % vs médiane commune » / « quartier ») et accompagné de la moitié centrale des ventes (25 % – 75 %).
+  blocMarche(a, m, q, actions) {
+    const out = [extH("h3", null, "Prix au m² et ventes DVF")];
     const zone = extH("div", { "aria-live": "polite" });
     out.push(zone);
     if (!m) { zone.append(extH("p", { class: "h" }, "Chargement des ventes DVF de la commune…")); return out; }
@@ -137,14 +146,35 @@ const ExtPanneau = {
     const r = m.resultat;
     if (!r || r.statut === "impossible") { zone.append(extH("p", { class: "h" }, r ? r.message : "Comparaison impossible.")); return out; }
     if (r.statut === "aberrant") { zone.append(extH("p", { class: "note orange" }, r.message)); return out; }
+    const COUL = { sous: "bleu", dans: "vert", dessus: "orange" };
+    const nb = n => n.toLocaleString("fr-FR");
+    const qr = q && q.resultat && q.resultat.statut === "ok" ? q.resultat : null;
+    // Quartier IRIS (référence principale quand elle existe)
+    if (qr) {
+      const v = qr.verdict, ref = qr.ajuste || qr.ref, nomQ = qr.iris.nom || qr.iris.c;
+      zone.append(extH("p", { class: `note ${COUL[v.position]}` }, extH("b", null, mkEcartTexte(v.ecart, "quartier")),
+        ` (quartier IRIS « ${nomQ} ») : ${extEur(v.m2)}/m² contre une médiane de ${extEur(ref.m2Med)}/m², ${MK_POSITIONS[v.position]} du quartier (25 % à 75 % : ${extEur(ref.m2Bas)} à ${extEur(ref.m2Haut)}/m²).`),
+        extH("p", { class: "h" }, `Référence du quartier : ${nb(qr.ref.n)} ${qr.ref.libelle}${qr.ajuste ? ", ajustée selon l'étiquette DPE comme la commune" : ""}.`));
+    }
+    // Commune entière
     const v = r.verdict, ref = r.ajuste || r.ref;
-    const pos = { sous: ["Sous la fourchette habituelle", "bleu"], dans: ["Dans la fourchette habituelle", "vert"], dessus: ["Au-dessus de la fourchette habituelle", "orange"] }[v.position];
-    zone.append(
-      extH("p", { class: `note ${pos[1]}` }, extH("b", null, pos[0]), ` des ventes de ${r.commune.nom || "la commune"} : ${extEur(v.m2)}/m² contre une médiane de ${extEur(ref.m2Med)}/m² (moitié centrale des ventes : ${extEur(ref.m2Bas)} à ${extEur(ref.m2Haut)}/m²).`),
-      extH("p", { class: "h" }, `Référence : ${r.ref.n.toLocaleString("fr-FR")} ${r.ref.libelle}${r.commune.periode && r.commune.periode.fin ? `, ventes jusqu'au ${extDateFr(r.commune.periode.fin)}` : ""}.`));
+    const nomC = r.commune.nom || "la commune";
+    zone.append(extH("p", { class: qr ? "h" : `note ${COUL[v.position]}` }, extH("b", null, mkEcartTexte(v.ecart, "commune")),
+      ` (toute la commune de ${nomC}) : ${extEur(v.m2)}/m² contre une médiane de ${extEur(ref.m2Med)}/m², ${MK_POSITIONS[v.position]} de la commune (25 % à 75 % : ${extEur(ref.m2Bas)} à ${extEur(ref.m2Haut)}/m²).`),
+      extH("p", { class: "h" }, `Référence de la commune : ${nb(r.ref.n)} ${r.ref.libelle}${r.commune.periode && r.commune.periode.fin ? `, ventes jusqu'au ${extDateFr(r.commune.periode.fin)}` : ""}.`));
     if (r.adj && r.adj.message) zone.append(extH("p", { class: "h" }, r.ajuste ? `Ajusté selon l'étiquette DPE : ${r.adj.message}` : r.adj.message));
-    if (v.position === "sous") zone.append(extH("p", { class: "h" }, "Un prix bas peut signaler une bonne affaire, mais aussi des travaux, un défaut ou une erreur de surface."));
-    zone.append(extH("ul", { class: "h" }, r.mentions.map(t => extH("li", null, t))));
+    // État de la recherche du quartier
+    if (q && q.autorisation && actions) {
+      const b = extH("button", { type: "button", title: "Ouvre les réglages de l'extension pour autoriser l'accès à la Géoplateforme de l'IGN (data.geopf.fr)" }, "Comparer au quartier…");
+      b.addEventListener("click", () => actions.autoriser("iris"));
+      zone.append(extH("p", { class: "h" }, "Prix par quartier (IRIS) disponibles pour cette commune : pour comparer au quartier de l'annonce, autorisez l'envoi de sa position arrondie (≈ 100 m) à la Géoplateforme de l'IGN."), extH("div", { class: "btns" }, b));
+    } else if (q && q.attente) zone.append(extH("p", { class: "h" }, "Recherche du quartier IRIS de l'annonce…"));
+    else if (q && q.message) zone.append(extH("p", { class: "h" }, q.message));
+    else if (q && q.resultat && !qr) zone.append(extH("p", { class: "h" }, q.resultat.message));
+    else if (!q && m.commune && Array.isArray(m.commune.iris) && m.commune.iris.length && !extPosApprox(a))
+      zone.append(extH("p", { class: "h" }, "Position de l'annonce imprécise (quartier ou commune) : pas de comparaison au quartier IRIS."));
+    if ((qr || r).verdict.position === "sous") zone.append(extH("p", { class: "h" }, "Un prix bas peut signaler une bonne affaire, mais aussi des travaux, un défaut ou une erreur de surface."));
+    zone.append(extH("ul", { class: "h" }, [...(qr ? qr.mentions : []), ...r.mentions].map(t => extH("li", null, t))));
     return out;
   },
 

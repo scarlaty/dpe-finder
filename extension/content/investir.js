@@ -42,7 +42,7 @@ const ExtInvestir = {
     this.vue = vue; this.ops = ops;
     const a = vue.annonce || {};
     vue.investir = vue.investir || { insee: a.insee || null, charge: false, loyer: null, enc: null,
-      hyp: { apport: "", taux: "", duree: "", charges: "", taxe: "" }, choix: { epoque: "", zone: "", meuble: false } };
+      hyp: { apport: "", taux: "", duree: "", charges: "", taxe: "" }, choix: { epoque: "", zone: "", meuble: false, ignorer: false } };
     vue.investir.insee = a.insee || null;
     if (this.ouvert) this.charger(vue);
   },
@@ -110,6 +110,13 @@ const ExtInvestir = {
     if (!st) return [extH("p", { class: "h" }, "Identification de la commune…")];
     if (!st.insee) return [extH("p", { class: "h" }, "Commune non identifiée : loyer et encadrement non disponibles.")];
     if (!st.charge) return [extH("p", { class: "h" }, "Chargement…")];
+    // Accès facultatif non accordé (tabular-api.data.gouv.fr, loyerconforme.com) : seule une page de l'extension peut le demander.
+    if ((st.loyer && st.loyer.erreur === "autorisation") || (st.enc && st.enc.erreur === "autorisation")) {
+      const b = extH("button", { type: "button", class: "prim", title: "Ouvre les réglages de l'extension dans un nouvel onglet" }, "Autoriser la section Investir…");
+      b.addEventListener("click", () => this.envoyer({ t: "autoriser", quoi: "investir" }));
+      return [extH("p", { class: "h" }, "Cette section interroge deux services publics : l'API de data.gouv.fr (Carte des loyers, code INSEE de la commune envoyé) et loyerconforme.com (fichiers publics de l'encadrement, aucune donnée de l'annonce envoyée). Leur accès est facultatif : autorisez-le dans les réglages de l'extension, puis revenez sur cette annonce."),
+        extH("div", { class: "btns" }, b)];
+    }
     const loyer = st.loyer && !st.loyer.erreur ? st.loyer : null;
     const enc = st.enc && st.enc.ctx ? rtEncadrement(st.enc.ctx, a, st.choix) : null;
     const resultats = extH("div");
@@ -184,8 +191,18 @@ const ExtInvestir = {
       : enc.etat === "echu" ? `dernier arrêté échu le ${extDateFr(a.date_fin)}` : `arrêté applicable à partir du ${extDateFr(a.date_debut)}`;
     out.push(extH("p", { class: "h" }, `Territoire : ${enc.territoire} · ${etat}.`));
     for (const w of enc.avertissements) out.push(extH("p", { class: "note orange" }, w));
-    out.push(extH("p", { class: "h" }, "Plafond hors charges, loyer d'annonce charges comprises : non directement comparables (retirez du loyer d'annonce les charges récupérables auprès du locataire)."));
-    out.push(extH("p", { class: "h" }, `Indicatif : seul l'arrêté préfectoral fait foi. ${ENC_STATUT.texte} (vérifié le ${extDateFr(ENC_STATUT.verifie_le)}). ${attribution} Arrêté et source officielle : onglet Investir du site.`));
+    if (enc.statut === "ok" && enc.plafondBas != null) {
+      // Le plafond s'applique par défaut au loyer retenu ; case « ignorer l'encadrement »
+      out.push(extH("p", { class: "h" }, enc.plafond != null ? `Le rendement et le cash-flow retiennent le loyer estimé hors charges, plafonné à ${extEur(enc.plafond)}.`
+        : `Le rendement et le cash-flow retiennent le loyer estimé hors charges, plafonné au bas de la fourchette (${extEur(enc.plafondBas)}) par prudence, tant que la zone ou l'époque n'est pas connue.`));
+      const id = "dpef-inv-ign", cb = extH("input", { id, type: "checkbox" });
+      cb.checked = !!st.choix.ignorer;
+      cb.addEventListener("change", () => { st.choix.ignorer = cb.checked; this.rerendre(vue); this.focus(id); });
+      out.push(extH("label", { for: id, class: "h" }, cb, " Ignorer l'encadrement dans le calcul (loyer estimé, même au-dessus du plafond légal)"));
+    }
+    out.push(extH("p", { class: "h" }, `Indicatif : seul l'arrêté préfectoral fait foi. ${attribution} Arrêté et source officielle : onglet Investir du site.`));
+    out.push(extH("details", null, extH("summary", { class: "h" }, `Statut juridique : ${ENC_STATUT.resume}`),
+      extH("p", { class: "h" }, `${ENC_STATUT.texte} (vérifié le ${extDateFr(ENC_STATUT.verifie_le)}).`)));
     return out;
   },
 
@@ -212,7 +229,7 @@ const ExtInvestir = {
   resultats(vue, loyer, enc) {
     const a = vue.annonce || {}, st = vue.investir;
     const out = [];
-    const c = rtCalcul(a, loyer && loyer.row, st.hyp);
+    const c = rtCalcul(a, loyer && loyer.row, st.hyp, { enc, ignorer: st.choix.ignorer });
     const lib = { apport: "apport", taux: "taux", duree: "durée", charges: "charges", taxe: "taxe foncière" };
     if (c.hyp.invalides.length) out.push(extH("p", { class: "note orange" }, `Valeur illisible ou hors limites (${c.hyp.invalides.map(k => lib[k]).join(", ")}) : valeur par défaut utilisée.`));
     const pct = v => v == null || !Number.isFinite(v) ? "–" : v.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + " %";
@@ -220,25 +237,28 @@ const ExtInvestir = {
     if (!c.loyer) out.push(extH("p", { class: "h" }, st.loyer ? "Loyer non estimé : rendement non calculé." : "Rendement : en attente du loyer estimé."));
     else if (!c.rend) out.push(extH("p", { class: "h" }, "Prix non lu : rendement non calculé."));
     else {
-      const r = c.rend;
+      const r = c.rend, L = c.loyer, E = c.enc;
+      const hc = L.hc ? "hors charges" : "charges comprises";
+      out.push(extH("p", null, "Loyer retenu : ", extH("span", { class: "inv-k" }, `${extEur(L.mensuel)} par mois`), ` ${hc}`,
+        L.source === "plafond" ? " (plafond de l'encadrement)" : "",
+        L.base === "part" ? ` : loyer d'annonce ${extEur(c.loyerCC.mensuel)} moins les charges récupérables estimées à ${RT.INV_PART_RECUP.defaut} % des charges de copropriété (hypothèse)`
+          : L.base === "cc" && L.source === "estime" ? " (approximation : charges de copropriété inconnues, rendement et cash-flow surestimés)" : "", "."));
+      if (E && E.depassement >= 0.5) out.push(extH("p", { class: "note orange" }, `Au-dessus du plafond : +${extEur(E.depassement)} par mois${E.fourchette ? " (bas de la fourchette)" : ""}${E.ignore ? " ; encadrement ignoré à votre demande : loyer contestable par le locataire" : " ; loyer ramené au plafond"}${L.base === "cc" ? " (loyer charges comprises comparé à un plafond hors charges : écart surestimé)" : ""}.`));
       out.push(extH("p", null, "Rendement brut : ", extH("span", { class: "inv-k" }, pct(r.brut)),
         c.rendBas && c.rendHaut ? ` (fourchette ${pct(c.rendBas.brut)} à ${pct(c.rendHaut.brut)})` : "",
-        ` : loyer charges comprises × 12 / coût total ${extEur(r.cout)} (prix ${extEur(a.prix)} + frais de notaire ${extEur(r.fraisEur)}).`));
+        ` : loyer retenu ${hc} × 12 / coût total ${extEur(r.cout)} (prix ${extEur(a.prix)} + frais de notaire ${extEur(r.fraisEur)}).`));
       if (r.net != null) out.push(extH("p", null, "Rendement net de charges : ", extH("span", { class: "inv-k" }, pct(r.net)),
-        ` (après ${[c.hyp.charges != null ? "charges de copropriété" : "", c.hyp.taxe != null ? "taxe foncière" : ""].filter(Boolean).join(" et ")}, avant impôt et vacance).`));
+        ` (après ${[L.chargesNR != null ? "charges non récupérables estimées" : "", c.hyp.taxe != null ? "taxe foncière" : ""].filter(Boolean).join(" et ")}, avant impôt et vacance).`));
       else out.push(extH("p", { class: "h" }, "Rendement net : renseignez les charges de copropriété et la taxe foncière annuelles."));
       if (c.cf && c.fin) {
         out.push(extH("p", null, "Cash-flow avant impôt : ", extH("span", { class: "inv-k" }, `${signe(c.cf.avantImpot)} par mois`),
           ` (crédit ${extEur(c.fin.total)} par mois assurance comprise : ${extEur(c.fin.capital)} sur ${eiNb2(c.hyp.duree)} ans à ${eiNb2(c.hyp.taux)} % ; loyer encaissé ${extEur(c.cf.encaisse)} par mois en moyenne`
           + `${c.cf.chargesAn ? `, charges et taxe ${extEur(c.cf.chargesAn / 12)}` : ""}).`));
-        if (c.lhc && c.lhc.approx) out.push(extH("p", { class: "h" }, c.hyp.charges != null
-          ? "Approximation : loyer charges comprises moins les charges de copropriété totales."
-          : "Approximation : loyer charges comprises (charges récupérables inconnues), sans charges de copropriété ni assurance du propriétaire."));
+        if (c.lhc && c.lhc.base === "cc" && L.source === "estime") out.push(extH("p", { class: "h" }, "Approximation : loyer charges comprises (charges récupérables inconnues), sans charges de copropriété ni assurance du propriétaire."));
       }
     }
-    if (enc && enc.statut === "ok" && enc.plafondBas != null) out.push(extH("p", { class: "h" }, "Le rendement utilise le loyer d'annonce estimé, pas le plafond de l'encadrement : comparez les deux dans l'onglet Investir."));
-    out.push(extH("ul", { class: "h" }, [...RT_MENTIONS, "Cash-flow : loyer encaissé (vacance déduite) moins taxe foncière, charges saisies et mensualité du crédit, avant impôt ; fiscalité et autres charges dans l'onglet Investir."].map(t => extH("li", null, t))));
-    const lien = rtLienInvestir(a, st.hyp, enc);
+    out.push(extH("ul", { class: "h" }, [...RT_MENTIONS, "Cash-flow : loyer retenu encaissé (vacance déduite) moins taxe foncière, charges non récupérables et mensualité du crédit, avant impôt ; fiscalité (dont LMNP au réel) et autres charges dans l'onglet Investir."].map(t => extH("li", null, t))));
+    const lien = rtLienInvestir(a, st.hyp, enc, st.choix.ignorer);
     if (lien && enc && enc.statut === "ok" && enc.piecesEstimees) out.push(extH("p", { class: "h" }, "Nombre de pièces estimé : à préciser dans l'onglet Investir pour obtenir le plafond."));
     if (lien) {
       const b = extH("button", { type: "button", class: "prim", title: "Ouvre l'onglet Investir de DPE Finder dans un nouvel onglet, prérempli avec l'annonce et vos hypothèses" }, "Ouvrir dans Investir");

@@ -10,6 +10,10 @@
   const api = globalThis.browser ?? globalThis.chrome;
   const ETAPES = [0, 700, 1500, 3000, 6000]; // délais de lecture successifs (ms) tant que la page n'est pas stabilisée
   let jeton = 0, urlVue = null, cleAffichee = null, fermee = null, minuterie = null;
+  let vueCourante = null, opsCourantes = null; // annonce affichée (reprise après une autorisation accordée dans le menu)
+  // Adresse du document chargé (avant toute navigation interne) : entrée « navigation » des performances (l'URL peut avoir changé
+  // avant l'injection du script), sinon l'adresse courante.
+  const URL_DOC = (() => { try { const n = performance.getEntriesByType("navigation")[0]; if (n && n.name) return n.name; } catch { /* API absente */ } return location.href; })();
   const vus = new Map(); // signature d'affichage → clé de l'annonce sous laquelle il a été observé (extAffichageAncien)
 
   // Forme « promesse » (Chrome MV3 et Firefox) ; null si le service worker ne répond pas ou si l'extension a été rechargée.
@@ -43,7 +47,8 @@
     }
     const prix = document.querySelector('[data-qa-id="adview_price"]');
     const blocs = [...document.querySelectorAll(BLOCS)].map(el => (el.innerText || el.textContent || "").slice(0, 10000)).join("\n").slice(0, 30000);
-    return { url, scripts, criteres, prixTexte: prix ? (prix.innerText || prix.textContent || "").slice(0, 200) : "",
+    // initial : même annonce que le document chargé (comparaison par clé : paramètres ajoutés par replaceState sans effet)
+    return { url, initial: !!cleDe(url) && cleDe(url) === cleDe(URL_DOC), scripts, criteres, prixTexte: prix ? (prix.innerText || prix.textContent || "").slice(0, 200) : "",
       titre: document.title.slice(0, 300), texteVisible: blocs,
       pap: typeof papInstantane === "function" ? papInstantane(document, url) : null }; // PAP : éléments propres à l'annonce
   }
@@ -55,7 +60,30 @@
     fermer: () => { fermee = cleAffichee; ExtPanneau.retirer(); },
     ouvrir: url => { envoyer({ t: "ouvrir", url }); },
     relire: () => { cleAffichee = null; analyser(); },
+    // Autorisation facultative (quartier IRIS, section « Investir ») : ouvre la page des réglages de l'extension, seule à pouvoir la
+    // demander (permissions.request exige un geste de l'utilisateur dans une page de l'extension).
+    autoriser: quoi => { envoyer({ t: "autoriser", quoi }); },
   };
+
+  // Quartier IRIS de l'annonce (position à la rue près, fichier de la commune en v3 avec des quartiers) : une seule requête par
+  // annonce affichée, position arrondie (≈ 100 m) ; sans autorisation, le panneau propose de l'accorder.
+  // envoye : la position arrondie a bien été transmise à l'IGN (pied du panneau).
+  async function quartier(vue, valide, rendre) {
+    const a = vue.annonce, r = vue.marche && vue.marche.resultat, c = vue.marche && vue.marche.commune;
+    const pos = extPosApprox(a);
+    // Rien n'est envoyé si la comparaison est de toute façon impossible (type, prix ou surface manquants, prix aberrant…)
+    if (!pos || !a.type || !r || r.statut !== "ok" || !c || !Array.isArray(c.iris) || !c.iris.length) { vue.quartier = null; return; }
+    vue.quartier = { attente: true };
+    if (rendre) rendre();
+    const q = await envoyer({ t: "iris", pos: { lat: pos.lat, lng: pos.lng } });
+    if (!valide()) return;
+    // Erreur réseau : la requête a pu partir (délai dépassé, erreur HTTP) → déclarée par prudence
+    const envoye = !!q && !["autorisation", "position", "contexte"].includes(q.erreur);
+    if (!q) vue.quartier = { message: "Quartier IRIS : service indisponible, comparaison avec la commune." };
+    else if (q.erreur === "autorisation") vue.quartier = { autorisation: true };
+    else if (q.erreur) vue.quartier = { message: q.message || "Quartier IRIS : service indisponible, comparaison avec la commune.", envoye };
+    else vue.quartier = { resultat: mkVerdictIris(a, c, q.code, q.insee, r), envoye };
+  }
 
   const cleDe = u => { const i = extIdentifier(u); return i ? i.site + ":" + i.id : null; };
   async function analyser() {
@@ -107,7 +135,9 @@
     const pos = extPosApprox(a); // position arrondie (≈ 100 m), seulement si le portail la donne à la rue près : écart annonce / vente DVF
     if (pos) transmis.pos = pos;
     vue.annonce = a; vue.lecture = lu;
-    const histo = await envoyer({ t: "vu", annonce: transmis });
+    vueCourante = vue; opsCourantes = { valide, rendre: () => ExtPanneau.rendre(vue, actions) };
+    // Adaptateur dégradé : compteur local par portail (service worker), rien n'est envoyé ailleurs
+    const histo = await envoyer({ t: "vu", annonce: transmis, ...(lu.degrade ? { degrade: true } : {}) });
     if (!valide()) return;
     vue.histo = histo && !histo.erreur ? histo : { erreur: (histo && histo.erreur) || "stockage indisponible" };
     ExtPanneau.rendre(vue, actions);
@@ -117,11 +147,28 @@
     else if (m.erreur) vue.marche = m;
     else {
       if (m.insee) a.insee = m.insee; // code INSEE validé par geo.api.gouv.fr (ou arrondissement déduit du code postal)
-      vue.marche = { resultat: mkVerdict(a, m.data ? { ...m.data, nom: m.data.nom || m.nom } : null) };
+      const commune = m.data ? { ...m.data, nom: m.data.nom || m.nom } : null;
+      vue.marche = { resultat: mkVerdict(a, commune), commune };
     }
     // Section « Investir » (content/investir.js) : prête une fois la commune identifiée (ou non).
     if (typeof ExtInvestir !== "undefined") ExtInvestir.demarrer(vue, { valide, rendre: () => ExtPanneau.rendre(vue, actions) });
     ExtPanneau.rendre(vue, actions);
+    // Panneau masqué (×) pendant la recherche du quartier : il ne réapparaît pas
+    const rerendre = () => { if (ExtPanneau.hote && ExtPanneau.hote.isConnected) ExtPanneau.rendre(vue, actions); };
+    await quartier(vue, valide, rerendre);
+    if (!valide()) return;
+    rerendre();
+  }
+
+  // Autorisation facultative accordée (ou retirée) dans le menu : l'annonce affichée reprend ce qui en dépend, sans relecture.
+  async function autorisations() {
+    const vue = vueCourante, ops = opsCourantes;
+    if (!vue || !ops || !ops.valide() || !(ExtPanneau.hote && ExtPanneau.hote.isConnected)) return;
+    if (typeof ExtInvestir !== "undefined" && vue.investir && ExtInvestir.ouvert) ExtInvestir.relancer(vue); // section ouverte seulement
+    if (vue.quartier && (vue.quartier.autorisation || vue.quartier.message)) {
+      await quartier(vue, ops.valide, ops.rendre);
+      if (ops.valide()) ops.rendre();
+    }
   }
 
   // Anti-rebond : une analyse 400 ms après le dernier signal de navigation, seulement si l'URL a changé.
@@ -130,7 +177,10 @@
     minuterie = setTimeout(() => { if (location.href !== urlVue) analyser(); }, 400);
   }
   try {
-    api.runtime.onMessage.addListener(msg => { if (msg && msg.t === "url") planifier(); });
+    api.runtime.onMessage.addListener(msg => {
+      if (msg && msg.t === "url") planifier();
+      if (msg && msg.t === "autorisations") autorisations();
+    });
   } catch { /* contexte invalide */ }
   window.addEventListener("popstate", planifier);
   const titre = document.querySelector("head > title");

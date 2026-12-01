@@ -1,8 +1,8 @@
 {
   "nom": {
-    "message": "DPE Finder – annonces immobilières"
+    "message": "DPE Finder – analyse d'annonces immobilières"
   },
   "description": {
-    "message": "Leboncoin, SeLoger, PAP : prix au m² face aux ventes DVF, baisses de prix, ancienneté, republications, rendement. Historique local."
+    "message": "Aide à l'analyse de l'annonce immobilière que vous consultez sur Leboncoin, SeLoger ou PAP : prix vs ventes DVF, historique local."
   }
 }

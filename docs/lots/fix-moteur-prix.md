@@ -280,3 +280,15 @@ Non corrigés (signalés) :
 - La prochaine construction des données (contrôle mensuel : version 3 → 4) publie `modele` ; d'ici là, l'ajustement selon
   l'étiquette ne vient que du rayon (souvent insuffisant) et l'extension n'ajuste pas. Lancer le workflow de données à la main pour
   ne pas attendre.
+
+## Fusion avec main (Investir, péremptions, extension 0.10.0, site #19)
+
+- extension/core/marche.js : quartier IRIS de l'annonce (main, `mkVerdictIris`) conservé avec le modèle v4 et les comptes d'adresses
+  (`mkExtrait`) ; version de l'extrait mis en cache `MK_EXTRAIT_V` 2 → 3 pour relire les extraits sans modèle ; l'ajustement appliqué au
+  quartier est désormais l'écart du modèle v4.
+- Quartier du bien, site et extension : même requête WFS Géoplateforme par point (`INTERSECTS(geometrie,POINT(lat lon))`, couche
+  `STATISTICALUNITS.IRIS:contours_iris`, sans géométrie). Le code n'est pas partagé : côté site `verdictIrisUrl` / `verdictIrisLire`
+  (js/verdict.js, cache IndexedDB) ; côté extension `bg.js` (service worker, autorisation facultative, position arrondie à ≈ 100 m).
+  Différence assumée : la position du site est l'adresse BAN du DPE, celle de l'extension est arrondie.
+- CSP de index.html : data.geopf.fr déjà dans connect-src ; test tests/site-ux-legal.test.js vert ; essai navigateur avec la CSP
+  (fiches Lille et Lyon 3e, Estimer, Commune) sans erreur ni violation.

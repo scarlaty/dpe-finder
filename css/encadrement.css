@@ -30,3 +30,6 @@
   .enc-bloc select, .enc-bloc .inv-retry { min-height:44px; }
   .enc-opt { min-height:44px; align-items:center; }
 }
+.enc-statut-det { margin:6px 0 0; font-size:13px; }
+.enc-statut-det > summary { cursor:pointer; color:var(--muted, #52606d); }
+.enc-applique { margin-top:8px !important; }
