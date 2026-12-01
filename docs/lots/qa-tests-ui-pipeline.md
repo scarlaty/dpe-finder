@@ -1,0 +1,214 @@
+# Tests d'interface, suivi du pipeline et sonde de fraîcheur
+
+Branche `qa/tests-ui-pipeline`. Recommandations du 01/12/2026 (docs/recommandations-2026-12-01.md) : **A13** (tests d'interface ;
+évaluation de l'architecture modules ES + bundler, sans migration) et **A14** (résumé et alerte du pipeline, sonde « fraîcheur »).
+Fichiers non modifiés à dessein : `README.md`, `ROADMAP.md`, `docs/recommandations-2026-12-01.md`, `index.html`,
+`.github/workflows/publier-site.yml` (textes à reporter en fin de note).
+
+## A13 — tests d'interface automatisés
+
+### Suite `scripts/qa/ui.js`
+
+- **Chromium piloté par `playwright-core`** (aucune dépendance du dépôt : `PLAYWRIGHT_CORE` désigne le module, comme
+  `scripts/extension/essai-navigateur.js`). Le site est servi par un **serveur HTTP local** (127.0.0.1, port libre) : les
+  fichiers du dépôt, et `data/communes/` depuis `tests/fixtures/ui/communes/` (meta.json, Lille 59350, Villeneuve-d'Ascq 59009).
+- **Aucune requête vers le réseau** : `context.route("**/*")` intercepte tout ce qui sort de 127.0.0.1. Réponses enregistrées
+  dans `tests/fixtures/ui/reseau.json` (+ corps volumineux dans `corps/`), rejouées par `scripts/qa/reseau.js` : ADEME
+  (DPE, audits), Géoplateforme (géocodage, WFS IRIS), apicarto (cadastre), cadastre.data.gouv.fr, DVF (`mutations3`), geo.api,
+  INSEE (BDM, Melodi), Géorisques, Panoramax, data.gouv.fr / tabular-api, Loyer Conforme, **et le CDN** (Leaflet, proj4 : octets
+  exacts, l'intégrité SRI d'index.html est vérifiée par le navigateur ET par `tests/qa-ui.test.js`). Tuiles et photos : image grise
+  de 1 pixel. Une requête externe sans réponse enregistrée → **échec** (« relancer --enregistrer »), jamais d'accès réseau.
+- **Fixtures réduites** à l'enregistrement (le corps réduit est celui servi dès l'enregistrement, donc identique au rejeu) :
+  résultats ADEME et objets GeoJSON tronqués à 40 (Panoramax : 10), mutations DVF à 30 par section, fichiers d'encadrement de
+  Loyer Conforme limités au territoire de Lille (CSV à champs multilignes géré). Total ≈ 1,7 Mo (70 réponses).
+- **Correspondance** : clé exacte (méthode, hôte, chemin, paramètres triés), sinon réponse « voisine » de même chemin et mêmes noms
+  de paramètres (paramètres dépendant de la date du jour) — signalée en information, pas en échec.
+- **Parcours** (43 vérifications, ≈ 6 s en local) : accueil (titre, date des agrégats en pied de page) ; **recherche autour d'une
+  adresse** (suggestion du géocodeur choisie dans la liste, tableau de résultats, lien partageable) ; **fiche** ouverte depuis le
+  tableau et ses **7 onglets** chargés (Bien, Photos, Marché, Risques, Immeuble, Historique, Travaux) ; **comparateur de biens** ;
+  **Estimer** (Lille, 45 m²) ; **Investir** à Lille (plafond d'encadrement, zone d'après la position, rendement) ; **Commune**
+  (Lille : prix médian, valeur verte, carte des sections) ; **comparateur de communes** (Lille, Villeneuve-d'Ascq) ; **mobile
+  390 × 844** (accueil et fiche par lien direct sans défilement horizontal, titre de la fiche dans la moitié haute de l'écran).
+  Sur chaque parcours : **console sans erreur** (dont « Failed to load resource »), **aucune violation CSP** (écouteur
+  `securitypolicyviolation` injecté avant les scripts de la page), puis aucune requête inconnue.
+- **Pas d'attente fixe** : uniquement des attentes de conditions (`waitForFunction`, `waitForSelector`, 20 s). Contexte neuf (pas
+  de cache localStorage), fuseau Europe/Paris, `serviceWorkers: "block"`. 5 exécutions consécutives vertes en local ; un essai
+  avec des fixtures retirées produit bien les échecs attendus (console, requêtes inconnues, parcours Investir).
+- `UI_CAPTURES=<dossier>` : capture pleine page des parcours en échec (artefact `captures-ui` en CI).
+- `node scripts/qa/ui.js --enregistrer` : interroge réellement les API et le site publié, puis réécrit les fixtures (à relancer quand
+  un parcours, une API ou une version de bibliothèque du CDN change — le test SRI le signale).
+
+Commande locale :
+
+    PLAYWRIGHT_CORE=<…>/node_modules/playwright-core CHROMIUM=<…>/chrome.exe node scripts/qa/ui.js [--visible]
+
+### Workflow `.github/workflows/tests-ui.yml` (pull_request vers main + workflow_dispatch)
+
+| Job | Contenu | Bloquant |
+|---|---|---|
+| `site` | `playwright-core@1.65.1` installé hors dépôt (`$RUNNER_TEMP`), `cli.js install --with-deps chromium`, `node scripts/qa/ui.js` ; captures en artefact si échec | oui |
+| `extension-lint` | `pack.js`, paquet Firefox dézippé, `npx web-ext@10.8.0 lint --warnings-as-errors` | oui |
+| `extension-essai` | `scripts/extension/essai-navigateur.js` dans Chromium | **non** (`continue-on-error`) |
+
+Permissions `contents: read`, `persist-credentials: false`, aucun secret ; `concurrency` annule l'exécution précédente de la même PR.
+
+**Essai de l'extension : réseau autorisé, non bloquant.** Les portails (Leboncoin, SeLoger, PAP) y sont déjà simulés, mais le service
+worker interroge réellement geo.api.gouv.fr, le site publié (`scarlaty.github.io`), tabular-api, Loyer Conforme, data.geopf.fr,
+apicarto et DVF, et plusieurs vérifications portent sur ces données réelles (zone 1 de Lille, vente DVF probable…). Le simuler
+demanderait d'intercepter les requêtes du service worker (expérimental dans Playwright) et de réécrire une bonne part des 75
+vérifications : hors du périmètre « minimal » de ce lot. Données publiques, lecture seule, aucun secret : réseau accepté, mais job
+non bloquant pour qu'une panne d'un service tiers ne bloque pas une PR. Une instabilité du script lui-même a été corrigée (clic sur le
+sommaire « Investir » pendant que le panneau se redessine : `Node is detached from document` ; relecture du panneau et nouvel essai).
+Deux exécutions locales consécutives : 75/75.
+
+**web-ext lint.** Exécutable localement (`npx web-ext@10.8.0`, ≈ 1 min au premier téléchargement). Sur `extension/` : 0 erreur,
+2 avertissements — `BACKGROUND_SERVICE_WORKER_IGNORED` (attendu : le dossier source porte les clés des deux navigateurs ; le paquet
+Firefox de `pack.js`, celui déposé sur AMO, n'a plus `service_worker`) et `KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION`
+(`data_collection_permissions` lu par Firefox pour Android depuis la 142 seulement) → corrigé : `browser_specific_settings.gecko_android.strict_min_version = "142.0"`
+(retiré du manifeste Chrome par `pack.js`, assertion ajoutée à `tests/extension.test.js`). Le paquet Firefox passe ensuite
+`--warnings-as-errors` : 0 erreur, 0 avertissement, 0 remarque.
+
+### Architecture : modules ES + bundler — évaluation (pas de migration)
+
+État mesuré (01/12/2026) :
+
+| Mesure | Valeur |
+|---|---|
+| Scripts classiques de `js/` chargés par index.html | 35 (+ js/fraicheur.js), 13 204 lignes, 882 Ko non minifiés |
+| Plus gros fichiers | investir.js 94 Ko, estimer.js 72 Ko, commune.js 65 Ko, comparateur-communes.js 60 Ko |
+| Lignes de plus de 300 caractères | 97 (investir.js : 22) |
+| Portée globale partagée | protégée par `tests/globaux.test.js` (concaténation compilée, noms de premier niveau uniques) |
+| Copies dans l'extension | `extension/lib/` : 5 fichiers, 58 Ko, produits par `scripts/extension/sync.js` (1 copie intégrale + 4 fichiers d'extraits par nom de déclaration, fondés sur une convention d'indentation) |
+| Tests Node qui chargent `js/*.js` | 38 fichiers, 64 `require("../js/…")` (exports CommonJS gardés par `typeof module`) |
+
+Contraintes :
+
+1. **file://** : un `<script type="module">` n'est pas chargé depuis `file://` (origine `null`, requête de module soumise à CORS dans
+   Chromium et Firefox). Le site ouvert par double-clic cesserait de fonctionner avec des modules **non assemblés**. Un **bundle**
+   esbuild au format `iife` (script classique unique) reste compatible file:// — mais seulement **après** une étape de construction :
+   la propriété actuelle « aucun outil, on ouvre index.html » disparaît pour le développement (`npm run build` ou `--watch`).
+2. **Extension** : les content scripts MV3 déclarés dans le manifeste ne peuvent pas être des modules, et Firefox charge
+   `background.scripts` en scripts classiques : il faut des bundles par contexte (content, arrière-plan, menu). En contrepartie,
+   esbuild **remplacerait `sync.js`** (extraits textuels fragiles) par des `import` des mêmes sources : c'est le principal gain.
+3. **Tests** : Node 22 charge un module ES par `require()` (sans top-level await) ; la plupart des 64 `require` resteraient valides,
+   les vérifications `vm.Script` de `globaux.test.js` deviendraient sans objet.
+4. **Effets de bord au chargement** : plusieurs fichiers s'initialisent à l'évaluation (detail.js remplit `#dTabs`, search.js
+   `buildHead()`, router.js écoute `DOMContentLoaded`) dans l'ordre d'index.html ; avec des modules, l'ordre devient celui du graphe
+   d'imports : il faudrait des fonctions `init()` explicites.
+
+Coût estimé (une personne connaissant le code) :
+
+| Étape | Charge |
+|---|---|
+| package.json + esbuild (dépendance de développement), scripts build/watch, étapes CI (tests.yml, publier-site.yml) | 0,5 j |
+| 35 fichiers en modules : `import` / `export` explicites des noms partagés (plusieurs centaines de références globales croisées), `init()` des effets de bord | 3 à 5 j |
+| Extension : bundles par contexte à la place de `sync.js`, manifeste, essai réel Chrome + Firefox | 1 à 2 j |
+| Tests et documentation (README, FORMAT, CONTRIBUTING du mode file://) | 0,5 à 1 j |
+| **Total** | **≈ 5 à 8,5 jours-personne**, risque de régression couvert désormais par `scripts/qa/ui.js` |
+
+Gains : plus de collision de noms globaux, minification et élagage (ordre de grandeur : 882 Ko → 350 à 450 Ko minifiés, ≈ 100 Ko
+compressés, à mesurer), empreintes de version (A8), fin des extraits de `sync.js`.
+
+**Recommandation : ne pas migrer maintenant.** Ordre proposé :
+1. **A8 sans modules** (≈ 0,5 j, compatible file://) : `defer` sur les scripts locaux ; empreintes `?v=<sha court>` ajoutées par
+   `publier-site.yml` à l'assemblage de `_site` ; même logique pour le précalcul de l'encadrement.
+2. **Bundle de publication seulement** (≈ 0,5 à 1 j) : esbuild concatène et minifie les scripts classiques **dans l'ordre
+   d'index.html** en un seul fichier pour `_site` (aucun changement sémantique ; le dépôt reste ouvrable en file://). Capture
+   l'essentiel du gain de performance.
+3. **Modules ES** seulement si le partage site ↔ extension grandit (nouveaux extraits dans `sync.js`) ou si l'équipe s'agrandit ;
+   la suite d'interface sert alors de filet. En attendant, scinder opportunément les fichiers de plus de 60 Ko et les lignes longues.
+
+## A14 — pipeline des données par commune
+
+### Résumé de job (`$GITHUB_STEP_SUMMARY`) — `scripts/communes/resume.js`
+
+- **Par groupe** (job `build` de la matrice) : sortie de `build.js` recopiée dans `build.log` (`tee`, `set -o pipefail` : le code
+  de sortie reste celui de build.js) ; étape `if: always()` : durée (horodatage avant / après), issue de l'étape, **départements en
+  échec** lus dans le récapitulatif (`ÉCHEC <dep> : <erreur>`) → résumé du job + `resume-groupe-<id>.json` (artefact `resume-<id>`,
+  7 jours).
+- **Job `resume`** (après tous les groupes, `if: always()` dès que le plan a réussi) : tableau unique Groupe / Départements /
+  Durée / Issue / Départements en échec, puis la liste des départements en échec. Groupe annulé ou expiré sans résumé : signalé.
+- **Job `publier`** (après le garde-fou, aussi quand il refuse la publication) : version du format (et attendue si différente,
+  répartition des versions des fichiers), date de génération, période DVF, communes (meta.json / fichiers), départements, **ventes**
+  retenues (appartements, maisons), **% des ventes rattachées à un IRIS** dans les communes découpées, part des IRIS publiés.
+- Texte issu des journaux échappé (`|`, `<`, `>`, retours à la ligne) avant d'entrer dans le tableau Markdown.
+
+### Alerte : issue créée si l'exécution planifiée échoue
+
+- Job `alerte` : `needs` de tous les jobs, `if: always() && github.event_name == 'schedule' && (failure ou cancelled parmi les needs)`.
+  Un lancement manuel en échec n'ouvre pas d'issue (suivi par la personne qui l'a lancé).
+- **Déduplication** : liste des issues ouvertes (`gh issue list --state open --limit 500`, pas l'index de recherche qui peut avoir du
+  retard) filtrée sur le **titre exact** « Données DVF par commune : échec du contrôle mensuel » → si elle existe, **commentaire**
+  avec le lien de l'exécution ; sinon `gh issue create`. Pas d'étiquette (une étiquette absente ferait échouer `gh issue create`).
+- **Permissions** : le workflow reste `contents: read` ; seul `alerte` reçoit `issues: write` (et rien d'autre ; `publier` garde
+  seul `contents: write`). Pas de checkout dans ce job ; le corps de l'issue ne contient que des valeurs de GitHub (URL de
+  l'exécution, résultats des jobs) passées par l'environnement, jamais interpolées dans le script. Prérequis : Issues activées sur
+  le dépôt (sinon le job échoue, visible dans l'exécution).
+- Non essayé en ligne (consigne : aucun workflow lancé) ; YAML relu et chargé avec js-yaml (structure, `needs`, permissions).
+
+## Sonde « fraîcheur » — `js/fraicheur.js` (non chargé par index.html : à intégrer)
+
+- `fraicheurDiagnostic(meta, maintenant, { versionAttendue, maxJours })` (pure) → `{ etat: "inconnu" | "ok" | "alerte", ageJours,
+  alertes: [{ code: "perime" | "version" | "illisible", message }] }`. Seuil : **plus de 45 jours** depuis `genere` (jours entiers,
+  UTC ; horloge en retard → 0) ; version : `meta.v` ≠ `FRAICHEUR_VERSION_ATTENDUE` (= 4, **égalité avec `FORMAT_VERSION` de
+  `scripts/communes/agregats.js` vérifiée par le test**) ; date impossible (31/02) → « illisible ». meta.json absent (file://,
+  développement, hors ligne) : rien.
+- `fraicheurInit()` (DOM) : lit `data/communes/meta.json` (`cache: "no-cache"`) au `DOMContentLoaded` et insère une seule fois
+  `<p id="fraicheur" class="hint warn" role="status">` en tête du pied de page `#pied`.
+- Tests : `tests/fraicheur.test.js` (seuil 45/46 jours, versions, dates illisibles, absence de fichier, DOM factice sans doublon,
+  aucun nom global en conflit avec les scripts d'index.html). Suite d'interface : vérifie l'avertissement dès que index.html charge
+  le module (ou avec `UI_AVEC_FRAICHEUR=1`, qui sert index.html avec la ligne ajoutée — essayé : avertissement affiché, la meta
+  publiée aujourd'hui étant en **v3** alors que le code attend la v4).
+- État en ligne au 01/12/2026 : `meta.json` publié `{"v":3,"genere":"2026-12-01"}` → la sonde afficherait aujourd'hui
+  l'avertissement de version jusqu'à la publication des données v4 (cohérent avec le Suivi : « Données v4 … en cours »).
+
+**Ligne à ajouter dans index.html** (bloc des scripts en fin de `<body>`, juste après `js/router.js`) :
+
+```html
+<script src="js/router.js"></script>
+<script src="js/fraicheur.js"></script>
+```
+
+(Aucune modification de la CSP : même origine.) Amélioration possible ensuite : `piedInit` (router.js) et `fraicheurInit` lisent
+tous deux meta.json ; les réunir en une seule lecture.
+
+## Tests et vérifications
+
+- `node --test tests/*.test.js` : **673/673** (nouveaux : `tests/qa-ui.test.js`, `tests/fraicheur.test.js`,
+  `tests/communes-resume.test.js` ; assertion `gecko_android` dans `tests/extension.test.js`). `node scripts/extension/sync.js --check` : à jour.
+- `node scripts/qa/ui.js` (Chromium 1243 local, playwright-core 1.66) : 44/44 vérifications, 5 exécutions consécutives ; avec
+  `UI_AVEC_FRAICHEUR=1` : 45/45. Serveur et navigateur fermés en fin d'exécution (`finally`).
+- `scripts/extension/essai-navigateur.js` : 75/75 (deux exécutions) après correction de l'instabilité.
+- `web-ext lint` du paquet Firefox : 0 / 0 / 0 avec `--warnings-as-errors`.
+- Chemins et variables compatibles ubuntu-latest : `path.join`, `$RUNNER_TEMP`, aucun chemin Windows ; sans `CHROMIUM`, playwright-core
+  utilise le navigateur qu'il a installé.
+
+## Textes à reporter
+
+### docs/recommandations-2026-12-01.md
+
+- Ligne **A13** → statut : `✅ tests d'interface (scripts/qa/ui.js, tests-ui.yml, PR #…) · ⬜ modules ES + esbuild : évalués, non migrés (voir docs/lots/qa-tests-ui-pipeline.md)`.
+- Ligne **A14** → statut : `✅ résumé de job et alerte par issue (donnees-communes.yml), sonde de fraîcheur js/fraicheur.js (PR #…) · ⏸ ligne <script> à ajouter dans index.html`.
+- Suivi, « Actions de l'utilisateur » : remplacer la ligne `npx web-ext lint -s extension, captures des magasins` par
+  `Captures des magasins (extension/STORE.md) | #18 | Utilisateur` (le lint du paquet Firefox est désormais fait en CI, sans avertissement).
+- Suivi, constats ouverts : remplacer la dernière ligne par
+  `| Performance (defer, empreintes de version, précalcul de l'encadrement) ; modules ES + esbuild (évalués : 5 à 8,5 j, recommandation : A8 sans modules puis bundle de publication seulement) | A8, A13 | ⬜ |`
+  et ajouter `| Essai réel de l'extension en CI : réseau réel vers les API publiques, job non bloquant ; alerte du pipeline non essayée en ligne (premier échec planifié à surveiller) ; sonde de fraîcheur à brancher dans index.html | A13, A14 | ⬜ |`.
+- Notes de lot (phrase d'introduction du Suivi) : ajouter `[tests d'interface et pipeline](lots/qa-tests-ui-pipeline.md)`.
+
+### README.md (section développement / tests)
+
+> **Tests d'interface** : `PLAYWRIGHT_CORE=<chemin de playwright-core> [CHROMIUM=<exécutable>] node scripts/qa/ui.js` — Chromium,
+> site servi en local, réseau entièrement simulé par les fixtures `tests/fixtures/ui/` (réenregistrement :
+> `node scripts/qa/ui.js --enregistrer`). Lancés sur chaque PR par `.github/workflows/tests-ui.yml`, avec `web-ext lint` du paquet
+> Firefox et l'essai réel de l'extension (non bloquant).
+>
+> **Données par commune** : chaque exécution de « Données DVF par commune » publie un résumé (durée et départements en échec par
+> groupe, communes, ventes, part des ventes rattachées à un IRIS, version du format) ; un échec du contrôle mensuel planifié ouvre
+> (ou commente) l'issue « Données DVF par commune : échec du contrôle mensuel ». Le site avertit en pied de page si les agrégats
+> ont plus de 45 jours ou ne sont pas au format attendu (`js/fraicheur.js`).
+
+### ROADMAP.md
+
+- `A13 — tests d'interface : fait (Playwright, réseau simulé, CI). Modules ES + esbuild : évalué, reporté (A8 sans modules d'abord).`
+- `A14 — résumé de job, alerte par issue, sonde de fraîcheur : fait (sonde à brancher dans index.html).`

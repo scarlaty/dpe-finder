@@ -1,0 +1,96 @@
+name: Tests d'interface
+
+# Tests navigateur (A13) sur chaque pull request vers main, en complément des tests Node (tests.yml) :
+#  - site : parcours clés dans Chromium (scripts/qa/ui.js), servi en HTTP local, réseau entièrement simulé (fixtures
+#    tests/fixtures/ui/, aucune requête vers ADEME, IGN, DVF, INSEE… ni vers le CDN) : bloquant ;
+#  - extension : web-ext lint du paquet Firefox (celui déposé sur AMO), avertissements compris : bloquant ;
+#  - extension : essai réel dans Chromium (scripts/extension/essai-navigateur.js). Les portails sont simulés, mais le service worker
+#    interroge réellement des API publiques (geo.api.gouv.fr, site publié, data.gouv.fr, Loyer Conforme, IGN, DVF) : NON bloquant
+#    (continue-on-error), pour qu'une panne d'un service tiers ne bloque pas une PR ; son résultat reste visible dans l'exécution.
+# Aucun secret n'est utilisé ; jeton en lecture seule, non conservé par checkout.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-ui-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLAYWRIGHT_CORE_VERSION: "1.65.1"   # version fixe : navigateur téléchargé correspondant
+  WEB_EXT_VERSION: "10.8.0"
+
+jobs:
+  site:
+    name: Site (Chromium, réseau simulé)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: playwright-core et Chromium
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" "playwright-core@$PLAYWRIGHT_CORE_VERSION"
+          echo "PLAYWRIGHT_CORE=$RUNNER_TEMP/pw/node_modules/playwright-core" >> "$GITHUB_ENV"
+          node "$RUNNER_TEMP/pw/node_modules/playwright-core/cli.js" install --with-deps chromium
+      - name: Parcours du site
+        env:
+          UI_CAPTURES: ${{ runner.temp }}/captures-ui
+        run: node scripts/qa/ui.js
+      - name: Captures des parcours en échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-ui
+          path: ${{ runner.temp }}/captures-ui
+          retention-days: 7
+          if-no-files-found: ignore
+
+  extension-lint:
+    name: Extension (web-ext lint, paquet Firefox)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Le dossier extension/ porte les clés des deux navigateurs (background.service_worker pour Chrome : avertissement de web-ext) ;
+      # le paquet Firefox de pack.js est celui qui est déposé sur AMO.
+      - name: Paquet Firefox
+        run: |
+          node scripts/extension/pack.js
+          mkdir -p "$RUNNER_TEMP/ext-firefox"
+          unzip -q dist/extension-firefox.zip -d "$RUNNER_TEMP/ext-firefox"
+      - name: web-ext lint
+        run: npx --yes "web-ext@$WEB_EXT_VERSION" lint --source-dir "$RUNNER_TEMP/ext-firefox" --warnings-as-errors
+
+  extension-essai:
+    name: Extension (essai réel, API publiques — non bloquant)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: playwright-core et Chromium
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" "playwright-core@$PLAYWRIGHT_CORE_VERSION"
+          echo "PLAYWRIGHT_CORE=$RUNNER_TEMP/pw/node_modules/playwright-core" >> "$GITHUB_ENV"
+          node "$RUNNER_TEMP/pw/node_modules/playwright-core/cli.js" install --with-deps chromium
+      - name: Essai de l'extension
+        run: node scripts/extension/essai-navigateur.js

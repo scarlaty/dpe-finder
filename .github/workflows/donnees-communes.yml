@@ -8,6 +8,11 @@ name: Données DVF par commune
 # après 60 jours sans activité du dépôt). Le contrôle compare les fichiers geo-dvf (ETag / date / taille) à la signature stockée dans
 # meta.json de la dernière archive ; la reconstruction complète n'a lieu que s'ils ont changé, si la version du format (meta.json, v ;
 # FORMAT_VERSION de scripts/communes/agregats.js) a changé, ou en lancement manuel.
+#
+# Suivi (A14) : résumé de job ($GITHUB_STEP_SUMMARY, scripts/communes/resume.js) — durée, issue et départements en échec de chaque
+# groupe, puis communes, ventes, part des ventes rattachées à un IRIS et version du format publiés. Si l'exécution PLANIFIÉE échoue,
+# le job « alerte » ouvre une issue « Données DVF par commune : échec du contrôle mensuel » (ou la commente si elle est déjà ouverte :
+# pas de doublon) ; il est le seul à recevoir issues: write.
 on:
   schedule:
     - cron: "0 4 1 * *"   # le 1er de chaque mois à 04:00 UTC
@@ -98,10 +103,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Début du groupe
+        run: echo "DEBUT_GROUPE=$(date +%s)" >> "$GITHUB_ENV"
       - name: Générer les agrégats (un département en échec fait échouer le job)
+        id: gen
         env:
           DEPS: ${{ matrix.g.deps }}
-        run: node scripts/communes/build.js --deps "$DEPS" --out data/communes
+        run: |
+          set -o pipefail
+          node scripts/communes/build.js --deps "$DEPS" --out data/communes 2>&1 | tee build.log
+      - name: Résumé du groupe (durée, issue, départements en échec)
+        if: always()
+        env:
+          DEPS: ${{ matrix.g.deps }}
+          GROUPE: ${{ matrix.g.id }}
+          ISSUE: ${{ steps.gen.outcome }}
+        run: |
+          mkdir -p resume
+          node scripts/communes/resume.js groupe "$GROUPE" "$DEPS" "${DEBUT_GROUPE:-$(date +%s)}" "$(date +%s)" "$ISSUE" build.log \
+            "resume/resume-groupe-$GROUPE.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resume-${{ matrix.g.id }}
+          path: resume/
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Archiver la partie
         run: tar -czf partie.tar.gz -C data communes
       - uses: actions/upload-artifact@v4
@@ -168,6 +195,10 @@ jobs:
           else
             node scripts/communes/garde.js data/communes/meta.json $opts
           fi
+      - name: Résumé des données (communes, ventes, % IRIS, version)
+        # Aussi quand le garde-fou refuse la publication : le résumé montre ce qui aurait été publié.
+        if: always() && hashFiles('data/communes/meta.json') != ''
+        run: node scripts/communes/resume.js donnees data/communes >> "$GITHUB_STEP_SUMMARY"
       - name: Publier une archive versionnée, puis supprimer les anciennes
         run: |
           ASSET="communes-$(date -u +%Y%m%d-%H%M).tar.gz"
@@ -195,3 +226,55 @@ jobs:
           for ancien in $(bash scripts/communes/archive.sh liste | grep -E '^communes-[0-9]{8}-[0-9]{4}\.tar\.gz$' | grep -vx "$ASSET"); do
             gh release delete-asset donnees-communes "$ancien" --yes || echo "::warning::suppression de $ancien impossible"
           done
+
+  resume:
+    name: Résumé des groupes
+    needs: [plan, build]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: resume-*
+          path: resumes
+      - name: Tableau des groupes (durée, issue, départements en échec)
+        run: node scripts/communes/resume.js groupes resumes >> "$GITHUB_STEP_SUMMARY"
+
+  alerte:
+    name: Alerte (issue) si l'exécution planifiée échoue
+    needs: [verifier, plan, build, publier, resume]
+    # Exécution planifiée seulement : un lancement manuel en échec est suivi par la personne qui l'a lancé.
+    if: always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write             # créer ou commenter l'issue d'alerte, rien d'autre (aucun accès en écriture au code ni aux releases)
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITRE: "Données DVF par commune : échec du contrôle mensuel"
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RESULTATS: "verifier=${{ needs.verifier.result }}, plan=${{ needs.plan.result }}, build=${{ needs.build.result }}, publier=${{ needs.publier.result }}"
+    steps:
+      # Pas de checkout : seules des valeurs fixes ou fournies par GitHub (URL, résultats des jobs) entrent dans le texte de l'issue.
+      - name: Créer l'issue, ou commenter celle déjà ouverte (déduplication par titre exact)
+        run: |
+          corps=$(printf '%s\n\n%s\n\n%s\n' \
+            "L'exécution planifiée du $(date -u +%Y-%m-%d) a échoué : $RUN_URL" \
+            "Résultats des jobs : $RESULTATS." \
+            "Le site reste publié avec l'archive précédente (aucune donnée partielle n'est publiée). Durées, départements en échec et données : résumé de l'exécution. Relancer à la main (Actions → Données DVF par commune → Run workflow, éventuellement avec les seuls départements en échec), puis fermer cette issue.")
+          # Liste des issues ouvertes (pas l'index de recherche, qui peut avoir du retard) filtrée sur le titre exact.
+          num=$(gh issue list --state open --limit 500 --json number,title --jq 'map(select(.title == env.TITRE)) | .[0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body "$corps"
+            echo "Issue #$num déjà ouverte : commentée (pas de doublon)."
+          else
+            gh issue create --title "$TITRE" --body "$corps"
+          fi

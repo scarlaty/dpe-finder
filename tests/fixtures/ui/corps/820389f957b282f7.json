@@ -1,0 +1,1533 @@
+{
+  "observations" : [ {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "100",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 32946.27886
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "200",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 82171.16711
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "211",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 48621.8066
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "212_222",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 7882.1134
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "221",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 25667.24711
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "300",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 2498.93471
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "_T",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 117616.38068
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "100",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 34263.79979
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "200",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 84143.3524
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "211",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 46367.10188
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "212_222",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 11707.39244
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "221",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 26068.85808
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "300",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 2626.07852
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "_T",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 121033.23071
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "100",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 35749.70851
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "200",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 90769.06925
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "211",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 47891.12438
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "212_222",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 17421.55698
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "221",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 25456.38789
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "300",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 2839.73082
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "_T",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-COM-59350",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 129358.50858
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "100",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 590583.28482
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "200",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 458360.12217
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "211",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 220578.06673
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "212_222",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 22457.88395
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "221",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 215324.1715
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "300",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 18097.50763
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "_T",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 1067040.91461
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "100",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 603415.1109
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "200",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 482424.12523
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "211",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 219919.18138
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "212_222",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 29395.15585
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "221",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 233109.78801
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "300",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 16789.85793
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "_T",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 1102629.09407
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "100",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 626596.69227
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "200",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 514097.61313
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "211",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 231951.45221
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "212_222",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 43871.70333
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "221",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 238274.45759
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "300",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 17149.27701
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "_T",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-DEP-59",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 1157843.58241
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "100",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 1.63114845664E7
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "200",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 1.125881041841E7
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "211",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 6453950.72331
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "212_222",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 687547.03594
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "221",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 4117312.65916
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "300",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 698602.56585
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "_T",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2012",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 2.826889755067E7
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "100",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 1.695174721005E7
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "200",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 1.185904368751E7
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "211",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 6635605.38807
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "212_222",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 868891.53223
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "221",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 4354546.76721
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "300",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 668954.6329
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "_T",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2017",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 2.947974553046E7
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "100",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 1.79448605967E7
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "200",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 1.258424886225E7
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "211",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 6728651.58326
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "212_222",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 1309147.78654
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "221",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 4546449.49246
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "300",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 691037.42424
+      }
+    }
+  }, {
+    "attributes" : {
+      "OBS_STATUS" : "A"
+    },
+    "dimensions" : {
+      "CARS" : "_T",
+      "BUILD_END" : "_T",
+      "NRG_SRC" : "_T",
+      "TDW" : "_T",
+      "TSH" : "_T",
+      "CARPARK" : "_T",
+      "RP_MEASURE" : "DWELLINGS",
+      "GEO" : "2026-FRANCE-F",
+      "NOR" : "_T",
+      "FREQ" : "A",
+      "TIME_PERIOD" : "2023",
+      "OCS" : "DW_MAIN",
+      "L_STAY" : "_T"
+    },
+    "measures" : {
+      "OBS_VALUE_NIVEAU" : {
+        "value" : 3.122014688319E7
+      }
+    }
+  } ],
+  "identifier" : "DS_RP_LOGEMENT_PRINC",
+  "paging" : {
+    "first" : "https://api.insee.fr/melodi/data/DS_RP_LOGEMENT_PRINC?GEO=COM-59350&GEO=DEP-59&GEO=FRANCE-F&RP_MEASURE=DWELLINGS&OCS=DW_MAIN&TDW=_T&CARS=_T&BUILD_END=_T&NRG_SRC=_T&CARPARK=_T&NOR=_T&L_STAY=_T&maxResult=1000&page=1"
+  },
+  "publisher" : {
+    "id" : "INSEE",
+    "label" : [ {
+      "content" : "Institut national de la statistique et des etudes economiques (INSEE)",
+      "lang" : "fr"
+    }, {
+      "content" : "National Institute of Statistics and Economic Studies",
+      "lang" : "en"
+    } ]
+  },
+  "title" : {
+    "en" : "Housings  - Main indicators",
+    "fr" : "Logements - Principaux indicateurs (dossier complet)"
+  }
+}

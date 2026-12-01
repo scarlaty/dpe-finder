@@ -422,6 +422,8 @@ test("manifeste MV3 valide : champs requis, fichiers présents, Chrome et Firefo
   const g = manifest.browser_specific_settings.gecko;
   assert.match(g.id, /@/); assert.equal(g.strict_min_version, "140.0");
   assert.deepEqual(g.data_collection_permissions.required, ["websiteContent"]);
+  // Firefox pour Android ne lit data_collection_permissions qu'à partir de la 142 (avertissement de web-ext lint sinon)
+  assert.equal(manifest.browser_specific_settings.gecko_android.strict_min_version, "142.0");
   const fichiers = [manifest.background.service_worker, ...manifest.background.scripts, ...manifest.content_scripts.flatMap(c => c.js),
     manifest.action.default_popup, ...Object.values(manifest.icons), ...Object.values(manifest.action.default_icon)];
   for (const f of fichiers) assert.ok(fs.existsSync(path.join(EXT, f)), f);

@@ -1,0 +1,993 @@
+territoire,territoire_nom,millesime,date_debut,date_fin,zonage,zone,zone_nom,quartier_code,quartier_nom,type_logement,nombre_pieces,nombre_pieces_libelle,epoque_construction,annee_construction_min,annee_construction_max,meuble,loyer_reference,loyer_reference_majore,loyer_reference_minore,arrete_date,arrete_numero,source_url
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,false,17.8,21.4,12.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,false,16.5,19.8,11.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,false,16.4,19.7,11.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,false,16.5,19.8,11.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,false,13.9,16.7,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.5,15,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,false,13.6,16.3,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,false,14.1,16.9,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,false,11.6,13.9,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,false,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,false,11.7,14,8.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,false,12.4,14.9,8.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,8.9,10.7,6.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,10.4,12.5,7.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,false,16.9,20.3,11.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,false,15.9,19.1,11.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,false,15.4,18.5,10.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,false,16.3,19.6,11.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,false,13.2,15.8,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.7,15.2,8.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,false,12.4,14.9,8.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,false,13.5,16.2,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,false,11.3,13.6,7.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,false,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,false,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,false,11.5,13.8,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.5,11.4,6.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9.5,11.4,6.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,false,17.4,20.9,12.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,false,13.7,16.4,9.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,false,15.7,18.8,11,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,false,15.3,18.4,10.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,false,12.9,15.5,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,false,12.6,15.1,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,false,12.6,15.1,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,false,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,false,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,false,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,false,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,8.8,10.6,6.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,9.7,11.6,6.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,false,15.8,19,11.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,false,15.4,18.5,10.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,false,14.1,16.9,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,false,14.6,17.5,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,false,12.9,15.5,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,false,11.6,13.9,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,false,11.5,13.8,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,false,12.2,14.6,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,false,10.4,12.5,7.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,false,9.6,11.5,6.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,false,9.6,11.5,6.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,false,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,false,8.7,10.4,6.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,8.7,10.4,6.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,8.8,10.6,6.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,false,9.8,11.8,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,true,18.7,22.4,13.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,true,17.3,20.8,12.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,true,17.2,20.6,12,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,true,17.3,20.8,12.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,true,14.6,17.5,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,true,13.1,15.7,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,true,14.3,17.2,10,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,true,14.8,17.8,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,true,12.2,14.6,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,true,11.4,13.7,8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,true,12.3,14.8,8.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,true,13,15.6,9.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,true,9.9,11.9,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,9.3,11.2,6.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,true,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,true,17.7,21.2,12.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,true,16.7,20,11.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,true,16.2,19.4,11.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,true,17.1,20.5,12,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,true,13.9,16.7,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,true,13.3,16,9.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,true,13,15.6,9.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,true,14.2,17,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,true,11.9,14.3,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,true,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,true,11.1,13.3,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,true,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,9.9,11.9,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,true,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,true,18.3,22,12.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,true,14.4,17.3,10.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,true,16.5,19.8,11.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,true,16.1,19.3,11.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,true,13.5,16.2,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,true,12.7,15.2,8.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,true,13.2,15.8,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,true,13.2,15.8,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,true,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,true,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,true,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,true,11.1,13.3,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,true,9.9,11.9,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,9.2,11,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,true,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,true,16.6,19.9,11.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,true,16.2,19.4,11.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,true,14.8,17.8,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,true,15.3,18.4,10.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,true,13.5,16.2,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,true,12.2,14.6,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,true,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,true,12.8,15.4,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,true,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,true,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,true,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,true,11.1,13.3,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,true,9.1,10.9,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,9.1,10.9,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,9.2,11,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2020,2020-03-01,2020-12-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,true,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,false,17.9,21.5,12.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,false,16.6,19.9,11.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,false,16.5,19.8,11.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,false,17.1,20.5,12,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,false,14.1,16.9,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.4,14.9,8.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,false,13.8,16.6,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,false,14.4,17.3,10.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,false,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,false,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,false,11.9,14.3,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,false,12.4,14.9,8.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.6,11.5,6.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9.3,11.2,6.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,false,17.5,21,12.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,false,16.2,19.4,11.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,false,15.5,18.6,10.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,false,16,19.2,11.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,false,13.4,16.1,9.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,false,13.3,16,9.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,false,12.6,15.1,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,false,13.7,16.4,9.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,false,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,false,11.1,13.3,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,false,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,false,11.5,13.8,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.6,11.5,6.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9.7,11.6,6.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,9.3,11.2,6.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,false,17.5,21,12.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,false,14.2,17,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,false,15.6,18.7,10.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,false,15.3,18.4,10.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,false,13,15.6,9.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.2,14.6,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,false,13.1,15.7,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,false,12.8,15.4,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,false,10.5,12.6,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,false,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,false,10.4,12.5,7.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,false,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.9,11.9,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9.2,11,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,9.9,11.9,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,false,16.2,19.4,11.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,false,15.9,19.1,11.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,false,14.1,16.9,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,false,14.6,17.5,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,false,12.9,15.5,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,false,11.5,13.8,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,false,11.7,14,8.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,false,12.3,14.8,8.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,false,10.5,12.6,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,false,9.7,11.6,6.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,false,9.5,11.4,6.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,false,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,false,8.8,10.6,6.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9,10.8,6.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,8.7,10.4,6.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,true,19,22.8,13.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,true,17.6,21.1,12.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,true,17.5,21,12.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,true,18.1,21.7,12.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,true,14.9,17.9,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,true,13.1,15.7,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,true,14.6,17.5,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,true,15.3,18.4,10.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,true,12.8,15.4,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,true,11.7,14,8.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,true,12.6,15.1,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,true,13.1,15.7,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,9.9,11.9,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,true,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,true,18.6,22.3,13,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,true,17.2,20.6,12,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,true,16.4,19.7,11.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,true,17,20.4,11.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,true,14.2,17,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,true,14.1,16.9,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,true,13.4,16.1,9.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,true,14.5,17.4,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,true,11.9,14.3,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,true,11.8,14.2,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,true,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,true,12.2,14.6,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,9.9,11.9,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,true,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,true,18.6,22.3,13,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,true,15.1,18.1,10.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,true,16.5,19.8,11.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,true,16.2,19.4,11.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,true,13.8,16.6,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,true,12.9,15.5,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,true,13.9,16.7,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,true,13.6,16.3,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,true,11.1,13.3,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,true,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,true,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,true,11.4,13.7,8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10.5,12.6,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,9.8,11.8,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,10.5,12.6,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,true,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,true,17.2,20.6,12,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,true,16.9,20.3,11.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,true,14.9,17.9,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,true,15.5,18.6,10.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,true,13.7,16.4,9.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,true,12.2,14.6,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,true,12.4,14.9,8.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,true,13,15.6,9.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,true,11.1,13.3,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,true,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,true,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,true,11.3,13.6,7.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,true,9.3,11.2,6.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,9.5,11.4,6.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,9.2,11,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2021,2021-01-01,2022-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,true,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,false,18.1,21.7,12.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,false,17.1,20.5,12,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,false,16.3,19.6,11.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,false,17.2,20.6,12,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,false,14.4,17.3,10.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.7,15.2,8.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,false,13.8,16.6,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,false,14.7,17.6,10.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,false,12.5,15,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,false,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,false,11.9,14.3,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,false,12.7,15.2,8.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.7,11.6,6.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9.7,11.6,6.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,false,18.3,22,12.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,false,16.7,20,11.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,false,15.8,19,11.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,false,16.3,19.6,11.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,false,13.8,16.6,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,false,13.8,16.6,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,false,12.7,15.2,8.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,false,13.8,16.6,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,false,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,false,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,false,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,false,11.7,14,8.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.7,11.6,6.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,false,17.6,21.1,12.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,false,14.2,17,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,false,15.4,18.5,10.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,false,15.4,18.5,10.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,false,13.2,15.8,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.2,14.6,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,false,13.5,16.2,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,false,13.2,15.8,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,false,11.6,13.9,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,false,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,false,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,false,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,false,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.5,12.6,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,false,17.1,20.5,12,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,false,16.4,19.7,11.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,false,13.7,16.4,9.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,false,15.1,18.1,10.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,false,13.2,15.8,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,false,11.6,13.9,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,false,11.5,13.8,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,false,12.4,14.9,8.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,false,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,false,9.9,11.9,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,false,9.9,11.9,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,false,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,false,8.9,10.7,6.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,8.9,10.7,6.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,true,19.2,23,13.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,true,18.1,21.7,12.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,true,17.3,20.8,12.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,true,18.2,21.8,12.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,true,15.3,18.4,10.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,true,13.5,16.2,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,true,14.6,17.5,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,true,15.6,18.7,10.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,true,13.3,16,9.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,true,11.3,13.6,7.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,true,12.6,15.1,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,true,13.5,16.2,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,true,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,true,19.4,23.3,13.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,true,17.7,21.2,12.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,true,16.7,20,11.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,true,17.3,20.8,12.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,true,14.6,17.5,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,true,14.6,17.5,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,true,13.5,16.2,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,true,14.6,17.5,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,true,11.6,13.9,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,true,11.9,14.3,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,true,11.6,13.9,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,true,12.4,14.9,8.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,true,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,true,18.7,22.4,13.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,true,15.1,18.1,10.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,true,16.3,19.6,11.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,true,16.3,19.6,11.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,true,14,16.8,9.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,true,12.9,15.5,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,true,14.3,17.2,10,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,true,14,16.8,9.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,true,12.3,14.8,8.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,true,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,true,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,true,11.9,14.3,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,true,11.1,13.3,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,true,18.1,21.7,12.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,true,17.4,20.9,12.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,true,14.5,17.4,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,true,16,19.2,11.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,true,14,16.8,9.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,true,12.3,14.8,8.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,true,12.2,14.6,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,true,13.1,15.7,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,true,11.3,13.6,7.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,true,10.5,12.6,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,true,10.5,12.6,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,true,11.6,13.9,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,true,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2022,2022-04-01,2023-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,true,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,false,18.1,21.7,12.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,false,16.7,20,11.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,false,16.5,19.8,11.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,false,17.5,21,12.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,false,14.6,17.5,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,false,13.3,16,9.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,false,13.8,16.6,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,false,14.7,17.6,10.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,false,12.5,15,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,false,11.4,13.7,8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,false,12.4,14.9,8.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,false,13,15.6,9.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.9,11.9,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9.9,11.9,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,false,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,false,18.2,21.8,12.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,false,16.7,20,11.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,false,16.2,19.4,11.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,false,16.5,19.8,11.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,false,13.8,16.6,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,false,13.4,16.1,9.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,false,12.8,15.4,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,false,14,16.8,9.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,false,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,false,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,false,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,false,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.8,11.8,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,10.4,12.5,7.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,9.7,11.6,6.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,false,17.6,21.1,12.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,false,15,18,10.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,false,15.2,18.2,10.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,false,15.8,19,11.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,false,13.3,16,9.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.6,15.1,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,false,13.4,16.1,9.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,false,13.3,16,9.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,false,11.8,14.2,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,false,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,false,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,false,11.4,13.7,8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.7,11.6,6.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9.6,11.5,6.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,false,17.7,21.2,12.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,false,16.5,19.8,11.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,false,14,16.8,9.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,false,15.2,18.2,10.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,false,13.3,16,9.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,false,11.6,13.9,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,false,11.4,13.7,8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,false,12.6,15.1,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,false,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,false,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,false,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,false,11.1,13.3,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,false,8.9,10.7,6.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9.7,11.6,6.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,9.1,10.9,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.4,12.5,7.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,true,19.2,23,13.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,true,17.7,21.2,12.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,true,17.5,21,12.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,true,18.6,22.3,13,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,true,15.5,18.6,10.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,true,14.1,16.9,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,true,14.6,17.5,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,true,15.6,18.7,10.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,true,13.3,16,9.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,true,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,true,13.1,15.7,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,true,13.8,16.6,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10.5,12.6,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10.5,12.6,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,true,11.7,14,8.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,true,19.3,23.2,13.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,true,17.7,21.2,12.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,true,17.2,20.6,12,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,true,17.5,21,12.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,true,14.6,17.5,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,true,14.2,17,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,true,13.6,16.3,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,true,14.8,17.8,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,true,11.7,14,8.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,true,11.9,14.3,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,true,11.9,14.3,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,true,12.8,15.4,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10.4,12.5,7.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,true,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,true,18.7,22.4,13.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,true,15.9,19.1,11.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,true,16.1,19.3,11.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,true,16.7,20,11.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,true,14.1,16.9,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,true,13.4,16.1,9.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,true,14.2,17,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,true,14.1,16.9,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,true,12.5,15,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,true,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,true,11.4,13.7,8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,true,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,true,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,true,18.8,22.6,13.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,true,17.5,21,12.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,true,14.8,17.8,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,true,16.1,19.3,11.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,true,14.1,16.9,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,true,12.3,14.8,8.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,true,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,true,13.4,16.1,9.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,true,11.6,13.9,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,true,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,true,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,true,11.8,14.2,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,true,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,9.6,11.5,6.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2023,2023-04-01,2024-03-31,lille-2020,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,true,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,false,18.8,22.6,13.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,false,17.2,20.6,12,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,false,17,20.4,11.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,false,17.8,21.4,12.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,false,14.5,17.4,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,false,13.9,16.6,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,false,14,16.9,9.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,false,14.9,17.9,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,false,12.2,14.7,8.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,false,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,false,11.9,14.3,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,false,12.7,15.2,8.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,false,10.7,12.9,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,10.4,12.5,7.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,false,12.4,14.9,8.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,false,18,21.6,12.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,false,16.9,20.3,11.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,false,16.1,19.3,11.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,false,17,20.4,11.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,false,14.3,17.2,10,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,false,13.8,16.6,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,false,13.3,16,9.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,false,13.9,16.7,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,false,11.5,13.8,8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,false,11.3,13.6,7.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,false,11.3,13.6,7.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,false,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,false,10.5,12.6,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,10.2,12.3,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,false,12,14.4,8.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,false,17.5,21,12.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,false,16.6,19.9,11.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,false,15.4,18.5,10.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,false,16,19.2,11.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,false,13.7,16.4,9.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.5,15,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,false,12.6,15.1,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,false,13.3,16,9.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,false,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,false,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,false,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,false,11.3,13.6,7.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.8,11.8,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,false,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,false,16.9,20.3,11.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,false,14.5,17.4,10.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,false,13.5,16.2,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,false,15,18,10.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,false,12.4,14.9,8.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.2,14.6,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,false,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,false,12.7,15.2,8.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,false,10.6,12.8,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,false,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,false,9.7,11.6,6.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,false,11.1,13.3,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.2,11,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,9.2,11,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.1,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,avant 1946,,1945,false,14.7,17.6,10.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,1946-1970,1946,1970,false,12.3,14.8,8.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,1971-1990,1971,1990,false,11.8,14.2,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,après 1990,1991,,false,13.8,16.6,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,avant 1946,,1945,false,12,14.4,8.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,1946-1970,1946,1970,false,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,1971-1990,1971,1990,false,10.1,12.1,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,après 1990,1991,,false,12,14.4,8.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,avant 1946,,1945,false,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,1946-1970,1946,1970,false,9.1,10.9,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,1971-1990,1971,1990,false,8.9,10.7,6.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,après 1990,1991,,false,10.5,12.6,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,avant 1946,,1945,false,7.8,9.4,5.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,8.5,10.2,6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,8.2,9.8,5.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,après 1990,1991,,false,9.2,11,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,true,20,24,14,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,true,18.3,22,12.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,true,18.1,21.7,12.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,true,19,22.8,13.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,true,15.4,18.5,10.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,true,14.8,17.8,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,true,14.9,17.9,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,true,15.9,19.1,11.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,true,13,15.6,9.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,true,12.9,15.5,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,true,12.7,15.2,8.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,true,13.5,16.2,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,true,11.4,13.7,8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,11.1,13.3,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,11.7,14,8.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,true,13.2,15.8,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,true,19.2,23,13.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,true,18,21.6,12.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,true,17.1,20.5,12,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,true,18.1,21.7,12.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,true,15.2,18.2,10.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,true,14.7,17.6,10.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,true,14.2,17,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,true,14.8,17.8,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,true,12.2,14.6,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,true,12,14.4,8.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,true,12,14.4,8.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,true,12.9,15.5,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,true,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,11.9,14.3,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,true,12.8,15.4,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,true,18.6,22.3,13,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,true,17.7,21.2,12.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,true,16.4,19.7,11.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,true,17,20.4,11.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,true,14.6,17.5,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,true,13.3,16,9.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,true,13.4,16.1,9.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,true,14.2,17,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,true,11.7,14,8.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,true,11.4,13.7,8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,true,11.4,13.7,8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,true,12,14.4,8.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10.4,12.5,7.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,true,11.7,14,8.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,true,18,21.6,12.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,true,15.4,18.5,10.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,true,14.4,17.3,10.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,true,16,19.2,11.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,true,13.2,15.8,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,true,13,15.6,9.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,true,11.7,14,8.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,true,13.5,16.2,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,true,11.3,13.6,7.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,true,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,true,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,true,11.8,14.2,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,true,9.8,11.8,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,9.8,11.8,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,true,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,avant 1946,,1945,true,15.7,18.8,11,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,1946-1970,1946,1970,true,13.1,15.7,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,1971-1990,1971,1990,true,12.6,15.1,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,après 1990,1991,,true,14.7,17.6,10.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,avant 1946,,1945,true,12.8,15.4,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,1946-1970,1946,1970,true,11.5,13.8,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,1971-1990,1971,1990,true,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,après 1990,1991,,true,12.8,15.4,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,avant 1946,,1945,true,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,1946-1970,1946,1970,true,9.7,11.6,6.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,1971-1990,1971,1990,true,9.5,11.4,6.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,après 1990,1991,,true,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,avant 1946,,1945,true,8.3,10,5.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,9.1,10.9,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,8.7,10.4,6.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2024,2024-04-01,2025-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,après 1990,1991,,true,9.8,11.8,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,false,19.1,22.9,13.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,false,17.7,21.2,12.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,false,17.1,20.5,12,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,false,18,21.6,12.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,false,14.8,17.8,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,false,14.1,16.9,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,false,14.3,17.2,10,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,false,15,18,10.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,false,12.4,14.9,8.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,false,12.2,14.6,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,false,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,false,12.9,15.5,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,false,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,false,12.3,14.8,8.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,false,18,21.6,12.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,false,17.4,20.9,12.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,false,16.1,19.3,11.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,false,17.3,20.8,12.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,false,14.5,17.4,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,false,13.8,16.6,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,false,13.5,16.2,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,false,14.1,16.9,9.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,false,11.7,14,8.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,false,11.3,13.6,7.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,false,11.6,13.9,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,false,12.2,14.6,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,false,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,10.6,12.7,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,false,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,false,17.5,21,12.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,false,16.8,20.2,11.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,false,15.3,18.4,10.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,false,16.3,19.6,11.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,false,14,16.8,9.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.5,15,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,false,12.6,15.1,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,false,13.3,16,9.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,false,11.3,13.6,7.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,false,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,false,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,false,11.4,13.7,8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.8,11.8,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,false,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,false,17.1,20.5,12,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,false,14.6,17.5,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,false,13.9,16.7,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,false,15.5,18.6,10.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,false,12.5,15,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.2,14.6,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,false,11.3,13.6,7.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,false,12.7,15.2,8.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,false,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,false,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,false,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,false,11.2,13.4,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.2,11,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.7,12.8,7.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,avant 1946,,1945,false,14.4,17.3,10.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,1946-1970,1946,1970,false,12.5,15,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,1971-1990,1971,1990,false,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,après 1990,1991,,false,13.9,16.7,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,avant 1946,,1945,false,12,14.4,8.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,1946-1970,1946,1970,false,10.8,13,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,1971-1990,1971,1990,false,10.2,12.2,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,après 1990,1991,,false,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,avant 1946,,1945,false,9.6,11.5,6.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,1946-1970,1946,1970,false,9.1,10.9,6.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,1971-1990,1971,1990,false,8.9,10.7,6.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,après 1990,1991,,false,10.5,12.6,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,avant 1946,,1945,false,8.1,9.7,5.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,8.7,10.4,6.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,8.2,9.8,5.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,après 1990,1991,,false,9.3,11.2,6.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,true,20.5,24.6,14.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,true,19,22.8,13.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,true,18.4,22.1,12.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,true,19.4,23.3,13.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,true,15.9,19.1,11.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,true,15.2,18.2,10.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,true,15.4,18.5,10.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,true,16.1,19.3,11.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,true,13.3,16,9.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,true,13.1,15.7,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,true,13,15.6,9.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,true,13.9,16.7,9.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,true,11.6,13.9,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,11.8,14.2,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,true,13.2,15.8,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,true,19.4,23.3,13.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,true,18.7,22.4,13.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,true,17.3,20.8,12.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,true,18.6,22.3,13,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,true,15.6,18.7,10.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,true,14.8,17.8,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,true,14.5,17.4,10.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,true,15.2,18.2,10.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,true,12.6,15.1,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,true,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,true,12.5,15,8.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,true,13.1,15.7,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,true,11.4,13.7,8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,11.4,13.7,8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,true,13,15.6,9.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,true,18.8,22.6,13.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,true,18.1,21.7,12.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,true,16.4,19.7,11.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,true,17.5,21,12.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,true,15.1,18.1,10.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,true,13.4,16.1,9.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,true,13.5,16.2,9.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,true,14.3,17.2,10,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,true,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,true,11.5,13.8,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,true,11.6,13.9,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,true,12.3,14.8,8.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10.5,12.6,7.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,11.1,13.3,7.8,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,true,12,14.4,8.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,true,18.4,22.1,12.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,true,15.7,18.8,11,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,true,14.9,17.9,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,true,16.7,20,11.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,true,13.4,16.1,9.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,true,13.1,15.7,9.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,true,12.1,14.5,8.5,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,true,13.7,16.4,9.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,true,11.8,14.2,8.3,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,true,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,true,10.9,13.1,7.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,true,12,14.4,8.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,true,9.9,11.9,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,10.1,12.1,7.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,true,11.5,13.8,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,avant 1946,,1945,true,15.5,18.6,10.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,1946-1970,1946,1970,true,13.4,16.1,9.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,1971-1990,1971,1990,true,13,15.6,9.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,après 1990,1991,,true,14.9,17.9,10.4,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,avant 1946,,1945,true,12.9,15.5,9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,1946-1970,1946,1970,true,11.6,13.9,8.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,1971-1990,1971,1990,true,11,13.2,7.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,après 1990,1991,,true,13,15.6,9.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,avant 1946,,1945,true,10.3,12.4,7.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,1946-1970,1946,1970,true,9.8,11.8,6.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,1971-1990,1971,1990,true,9.6,11.5,6.7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,après 1990,1991,,true,11.3,13.6,7.9,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,avant 1946,,1945,true,8.7,10.4,6.1,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,9.4,11.3,6.6,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,8.8,10.6,6.2,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2025,2025-04-01,2026-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,après 1990,1991,,true,10,12,7,,,https://encadrement-loyers.lille.fr/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,false,19.9,23.9,13.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,false,18.4,22.1,12.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,false,17.5,21,12.3,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,false,18.6,22.3,13,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,false,15.6,18.7,10.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,false,14.6,17.5,10.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,false,14.9,17.9,10.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,false,15.3,18.4,10.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,false,12.6,15.1,8.8,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,false,12.4,14.9,8.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,false,12.5,15,8.8,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,false,13.4,16.1,9.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,false,10.9,13.1,7.6,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,10.5,12.6,7.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,11,13.2,7.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,false,12.4,14.9,8.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,false,18.1,21.7,12.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,false,17.4,20.9,12.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,false,16.6,19.9,11.6,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,false,17.9,21.5,12.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,false,14.8,17.8,10.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,false,13.9,16.7,9.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,false,13.8,16.6,9.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,false,14.2,17,9.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,false,11.7,14,8.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,false,11.8,14.2,8.3,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,false,12,14.4,8.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,false,12.5,15,8.8,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,false,10.6,12.7,7.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,10.5,12.6,7.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,10.7,12.8,7.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,false,12.4,14.9,8.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,false,17.4,20.9,12.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,false,17.1,20.5,12,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,false,16,19.2,11.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,false,16.7,20,11.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,false,14.5,17.4,10.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.5,15,8.8,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,false,12.9,15.5,9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,false,13.6,16.3,9.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,false,11.5,13.8,8.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,false,10.9,13.1,7.6,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,false,11,13.2,7.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,false,11.8,14.2,8.3,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,false,10.1,12.1,7.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,10.5,12.6,7.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,10.5,12.6,7.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,false,11.6,13.9,8.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,false,17.1,20.5,12,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,false,15,18,10.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,false,14.6,17.5,10.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,false,16,19.2,11.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,false,13.1,15.7,9.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,false,12.2,14.6,8.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,false,11.6,13.9,8.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,false,12.9,15.5,9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,false,11.4,13.7,8,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,false,10.2,12.2,7.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,false,10.5,12.6,7.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,false,11.3,13.6,7.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,false,9.5,11.4,6.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,9.7,11.6,6.8,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,9.8,11.8,6.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,false,10.8,13,7.6,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,avant 1946,,1945,false,14.2,17,9.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,1946-1970,1946,1970,false,12.9,15.5,9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,1971-1990,1971,1990,false,12.9,15.5,9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,après 1990,1991,,false,13.9,16.7,9.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,avant 1946,,1945,false,12.2,14.6,8.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,1946-1970,1946,1970,false,11,13.2,7.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,1971-1990,1971,1990,false,10.7,12.8,7.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,après 1990,1991,,false,12.3,14.8,8.6,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,avant 1946,,1945,false,9.9,11.9,6.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,1946-1970,1946,1970,false,9.6,11.5,6.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,1971-1990,1971,1990,false,9.4,11.3,6.6,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,après 1990,1991,,false,10.7,12.8,7.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,avant 1946,,1945,false,8.4,10.1,5.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,1946-1970,1946,1970,false,8.9,10.7,6.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,1971-1990,1971,1990,false,8.4,10.1,5.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,après 1990,1991,,false,9.4,11.3,6.6,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,avant 1946,,1945,true,21.5,25.8,15.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,1946-1970,1946,1970,true,19.9,23.9,13.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,1971-1990,1971,1990,true,18.9,22.7,13.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,1,1 pièce,après 1990,1991,,true,20.1,24.1,14.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,avant 1946,,1945,true,16.8,20.2,11.8,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,1946-1970,1946,1970,true,15.8,19,11.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,1971-1990,1971,1990,true,16.1,19.3,11.3,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,2,2 pièces,après 1990,1991,,true,16.5,19.8,11.6,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,avant 1946,,1945,true,13.6,16.3,9.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,1946-1970,1946,1970,true,13.4,16.1,9.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,1971-1990,1971,1990,true,13.5,16.2,9.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,3,3 pièces,après 1990,1991,,true,14.5,17.4,10.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,avant 1946,,1945,true,11.8,14.2,8.3,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,11.3,13.6,7.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,11.9,14.3,8.3,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,1,Zone 1,,,tous,4,4 pièces et plus,après 1990,1991,,true,13.4,16.1,9.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,avant 1946,,1945,true,19.5,23.4,13.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,1946-1970,1946,1970,true,18.8,22.6,13.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,1971-1990,1971,1990,true,17.9,21.5,12.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,1,1 pièce,après 1990,1991,,true,19.3,23.2,13.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,avant 1946,,1945,true,16,19.2,11.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,1946-1970,1946,1970,true,15,18,10.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,1971-1990,1971,1990,true,14.9,17.9,10.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,2,2 pièces,après 1990,1991,,true,15.3,18.4,10.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,avant 1946,,1945,true,12.6,15.1,8.8,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,1946-1970,1946,1970,true,12.7,15.2,8.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,1971-1990,1971,1990,true,13,15.6,9.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,3,3 pièces,après 1990,1991,,true,13.5,16.2,9.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,avant 1946,,1945,true,11.4,13.7,8,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,11.3,13.6,7.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,11.6,13.9,8.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,2,Zone 2,,,tous,4,4 pièces et plus,après 1990,1991,,true,13.4,16.1,9.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,avant 1946,,1945,true,18.8,22.6,13.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,1946-1970,1946,1970,true,18.5,22.2,13,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,1971-1990,1971,1990,true,17.3,20.8,12.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,1,1 pièce,après 1990,1991,,true,18,21.6,12.6,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,avant 1946,,1945,true,15.7,18.8,11,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,1946-1970,1946,1970,true,13.5,16.2,9.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,1971-1990,1971,1990,true,13.9,16.7,9.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,2,2 pièces,après 1990,1991,,true,14.7,17.6,10.3,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,avant 1946,,1945,true,12.4,14.9,8.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,1946-1970,1946,1970,true,11.8,14.2,8.3,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,1971-1990,1971,1990,true,11.9,14.3,8.3,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,3,3 pièces,après 1990,1991,,true,12.7,15.2,8.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10.9,13.1,7.6,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,11.3,13.6,7.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,11.3,13.6,7.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,3,Zone 3,,,tous,4,4 pièces et plus,après 1990,1991,,true,12.5,15,8.8,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,avant 1946,,1945,true,18.5,22.2,13,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,1946-1970,1946,1970,true,16.2,19.4,11.3,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,1971-1990,1971,1990,true,15.8,19,11.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,1,1 pièce,après 1990,1991,,true,17.3,20.8,12.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,avant 1946,,1945,true,14.1,16.9,9.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,1946-1970,1946,1970,true,13.2,15.8,9.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,1971-1990,1971,1990,true,12.5,15,8.8,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,2,2 pièces,après 1990,1991,,true,13.9,16.7,9.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,avant 1946,,1945,true,12.3,14.8,8.6,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,1946-1970,1946,1970,true,11,13.2,7.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,1971-1990,1971,1990,true,11.3,13.6,7.9,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,3,3 pièces,après 1990,1991,,true,12.2,14.6,8.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,avant 1946,,1945,true,10.3,12.4,7.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,10.5,12.6,7.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,10.6,12.7,7.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,4,Zone 4,,,tous,4,4 pièces et plus,après 1990,1991,,true,11.7,14,8.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,avant 1946,,1945,true,15.3,18.4,10.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,1946-1970,1946,1970,true,13.9,16.7,9.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,1971-1990,1971,1990,true,13.9,16.7,9.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,1,1 pièce,après 1990,1991,,true,15,18,10.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,avant 1946,,1945,true,13.2,15.8,9.2,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,1946-1970,1946,1970,true,11.9,14.3,8.3,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,1971-1990,1971,1990,true,11.6,13.9,8.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,2,2 pièces,après 1990,1991,,true,13.3,16,9.3,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,avant 1946,,1945,true,10.7,12.8,7.5,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,1946-1970,1946,1970,true,10.4,12.5,7.3,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,1971-1990,1971,1990,true,10.2,12.2,7.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,3,3 pièces,après 1990,1991,,true,11.6,13.9,8.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,avant 1946,,1945,true,9.1,10.9,6.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,1946-1970,1946,1970,true,9.6,11.5,6.7,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,1971-1990,1971,1990,true,9.1,10.9,6.4,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
+lille,"Lille, Hellemmes & Lomme",2026,2026-04-01,2027-03-31,lille-2024,5,Zone 5,,,tous,4,4 pièces et plus,après 1990,1991,,true,10.2,12.2,7.1,2026-02-10,,https://geo.lille.fr/adws/app/73b58927-0a4a-11f0-bf8e-fbc6d9897e06/
