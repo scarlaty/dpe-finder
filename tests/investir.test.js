@@ -25,7 +25,7 @@ test("invParseQuery : lecture et validation", () => {
   const s = I.invParseQuery("insee=69383&adresse=1%20rue%20X&type=m&surf=45,5&pieces=3&prix=200000&frais=2.5&travaux=10000&charges=1200&taxe=900&etiq=g");
   assert.deepEqual(s, { insee: "69383", adresse: "1 rue X", type: "M", surf: 45.5, pieces: 3, prix: 200000, frais: 2.5, travaux: 10000, charges: 1200, taxe: 900, etiq: "G",
     // lot 7 : encadrement et financement (valeurs par défaut)
-    lat: null, lon: null, epoque: "", meuble: false, zone: "", encl: false,
+    lat: null, lon: null, epoque: "", meuble: false, zone: "", ignenc: false, precup: 70, terrain: null, mobilier: null,
     apport: null, taux: 3.5, duree: 20, assur: 0.3, vac: 1, gest: 0, pno: null, chnr: null, tmi: 30, rev: null });
   const v = I.invParseQuery("insee=abc&type=Z&surf=-3&pieces=99&prix=0&frais=80&etiq=Z");
   assert.equal(v.insee, ""); assert.equal(v.type, "A"); assert.equal(v.surf, null); assert.equal(v.pieces, null);
@@ -130,10 +130,10 @@ test("rendement net : charges de copropriété totales et taxe retirées du loye
   assert.ok(r.net < r.brut);
 });
 
-test("mentions : brut sur loyer charges comprises, net avec charges totales, pas de consigne inversée", () => {
+test("mentions : brut sur loyer charges comprises (approximation) ou hors charges, pas de consigne inversée", () => {
   const t = I.INV_MENTIONS.join(" ");
-  assert.match(t, /brut calculé sur le loyer charges comprises/i);
-  assert.match(t, /charges de copropriété totales/i);
+  assert.match(t, /brut calculé sur le loyer charges comprises \(approximation\)/i);
+  assert.match(I.invMentions(true).join(" "), /loyer retenu hors charges/);
   assert.ok(!/retirer celles que vous ne récupérez pas/.test(t));
 });
 

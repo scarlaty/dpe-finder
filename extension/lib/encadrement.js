@@ -11,11 +11,18 @@ const ENC_TIMEOUT_CORPS = 120000; // délai de lecture du corps : le CSV de 6 Mo
 const ENC_TTL_VIDE = 864e5;       // « aucune géométrie » (ex. Grenoble) : marqueur gardé un jour
 const ENC_STATUT = {
   verifie_le: "2026-12-01",
-  texte: "L'expérimentation de l'encadrement des loyers (article 140 de la loi ELAN) devait prendre fin les 23 et 24 novembre 2026. "
-    + "Le Parlement a définitivement adopté le 19 novembre 2026 sa prolongation pour deux ans (jusqu'en novembre 2028), à périmètre constant ; "
-    + "la promulgation au Journal officiel n'était pas confirmée au 1er décembre 2026.",
-  source: "https://lcp.fr/actualites/encadrement-des-loyers-l-assemblee-prolonge-l-experimentation-du-dispositif-au-terme-d",
+  resume: "Expérimentation prolongée jusqu'en novembre 2028 (loi n° 2026-1072 du 21 novembre 2026)",
+  texte: "L'expérimentation de l'encadrement des loyers (article 140 de la loi ELAN du 23 novembre 2018) devait prendre fin en novembre 2026. "
+    + "La loi n° 2026-1072 du 21 novembre 2026 pour retrouver la confiance et l'équilibre dans les rapports locatifs (Journal officiel du 22 novembre 2026) "
+    + "porte sa durée de huit à dix ans, soit jusqu'en novembre 2028, sans étendre la liste des territoires ; elle permet aussi à une commune ou à "
+    + "son intercommunalité de demander la fin anticipée du dispositif et porte à un an le délai de contestation du complément de loyer.",
+  source: "https://www.dalloz-actualite.fr/sites/dalloz-actualite.fr/files/resources/2026/11/joe_20261122_0273_0001.pdf",
 };
+const ENC_STATUT_MAX_JOURS = 30;
+function encStatutAge(today, S = ENC_STATUT) {
+  const d = Date.parse(encIso(today) + "T00:00:00Z") - Date.parse(S.verifie_le + "T00:00:00Z");
+  return Math.round(d / 864e5);
+}
 function encIso(d) {
   if (typeof d === "string" && /^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 10);
   const x = d instanceof Date ? d : new Date();
@@ -237,4 +244,4 @@ async function encContexteAvec(src, { insee, lat, lon, date }) {
   return { commune, arrete, etat, rows, zones, zoneAuto, zonageErr, horsZonage, partielle, zonageDispo };
 }
 
-if (typeof module !== "undefined") module.exports = { ENC_BASE, ENC_SOURCE_PAGE, ENC_ATTRIBUTION, ENC_TTL, ENC_TIMEOUT, ENC_TIMEOUT_CORPS, ENC_TTL_VIDE, ENC_STATUT, encIso, encParseCsv, encNum, encListe, encCommune, encPartielle, encUrlSure, encArrete, encIntervalle, encEpoquesPossibles, encPiecesCle, encPiecesSurface, encTypeCle, encDansAnneau, encDansPolygone, encPip, encBbox, encZoneAuPoint, encZonesAdmissibles, encZoneAuto, encTypeAvertissement, encLignes, encValeurs, encPlafond, encCalcul, encValiderCsv, ENC_COLS, encFiltrerLoyers, encFiltrerZonage, encContexteAvec };
+if (typeof module !== "undefined") module.exports = { ENC_BASE, ENC_SOURCE_PAGE, ENC_ATTRIBUTION, ENC_TTL, ENC_TIMEOUT, ENC_TIMEOUT_CORPS, ENC_TTL_VIDE, ENC_STATUT, ENC_STATUT_MAX_JOURS, encStatutAge, encIso, encParseCsv, encNum, encListe, encCommune, encPartielle, encUrlSure, encArrete, encIntervalle, encEpoquesPossibles, encPiecesCle, encPiecesSurface, encTypeCle, encDansAnneau, encDansPolygone, encPip, encBbox, encZoneAuPoint, encZonesAdmissibles, encZoneAuto, encTypeAvertissement, encLignes, encValeurs, encPlafond, encCalcul, encValiderCsv, ENC_COLS, encFiltrerLoyers, encFiltrerZonage, encContexteAvec };

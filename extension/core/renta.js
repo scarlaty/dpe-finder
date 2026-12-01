@@ -11,7 +11,7 @@ const rtLib = typeof module !== "undefined" && typeof require === "function"
   : null;
 // Navigateur : déclarations globales des scripts chargés avant celui-ci (lib/investir.js, lib/encadrement.js, core/annonce.js).
 const RT = rtLib || {
-  INV_FRAIS_DEFAUT, INV_FIN_DEFAUT, invNum, invNormLoyer, invLoyer, invFiabilite, invRendements, invFinancement, invLoyerHC, invCashFlow,
+  INV_FRAIS_DEFAUT, INV_FIN_DEFAUT, INV_PART_RECUP, invNum, invNormLoyer, invLoyer, invFiabilite, invRendements, invFinancement, invLoyerHC, invCashFlow, invCalcul,
   invHash, encListe, encPiecesCle, encPiecesSurface, encEpoquesPossibles, encCalcul, encTypeAvertissement, encUrlSure, EXT_SITE_URL, extDateFr,
 };
 
@@ -21,7 +21,7 @@ const RT_BORNES = { apport: [0, 1e8], taux: [0, 20], duree: [1, 40], charges: [0
 
 const RT_MENTIONS = [
   "Simulation simplifiée, pas un conseil en investissement ni un conseil fiscal.",
-  "Loyer d'annonce charges comprises estimé par modèle statistique (Carte des loyers), pas un loyer signé ; état du bien non pris en compte.",
+  "Loyer d'annonce charges comprises estimé par modèle statistique (Carte des loyers), pas un loyer signé ; état du bien non pris en compte. Loyer retenu : hors charges (charges récupérables estimées), plafonné par l'encadrement s'il y a lieu.",
   "Prix d'achat : prix affiché par l'annonce (souvent honoraires d'agence inclus), plus les frais de notaire.",
 ];
 
@@ -43,26 +43,29 @@ function rtHypotheses(h) {
 }
 
 // Calcul principal. annonce : modèle (prix, surface) ; loyerRow : ligne de la Carte des loyers (brute ou normalisée) ou null ;
-// hyp : hypothèses saisies. Mêmes formules et mêmes enchaînements que l'onglet Investir du site (invCalcul sans plafond, puis
-// financement et cash-flow avant impôt de renderFin), sans travaux, assurance PNO, charges non récupérables ni gestion.
-// → { hyp, loyerRef, loyer, fiabilite, rend, rendBas, rendHaut, fin, lhc, cf }.
-function rtCalcul(annonce, loyerRow, hyp) {
-  const a = annonce || {}, h = rtHypotheses(hyp);
+// hyp : hypothèses saisies ; opts : { enc (résultat de rtEncadrement), ignorer (bool : « ignorer l'encadrement ») }.
+// Même fonction que l'onglet Investir du site (invCalcul : loyer charges comprises → hors charges → plafonné par l'encadrement,
+// le bas de la fourchette si la zone ou l'époque est inconnue), puis financement et cash-flow avant impôt de renderFin, sans travaux,
+// assurance PNO, charges non récupérables saisies ni gestion (part récupérable des charges : défaut du site).
+// → { hyp, loyerRef, loyerCC, loyer (retenu, hors charges sauf approximation), enc, fiabilite, rend, rendBas, rendHaut, fin, lhc, cf }.
+function rtCalcul(annonce, loyerRow, hyp, opts) {
+  const a = annonce || {}, h = rtHypotheses(hyp), o = opts && typeof opts === "object" ? opts : {};
   const l = loyerRow && loyerRow.m2 != null ? loyerRow : RT.invNormLoyer(loyerRow);
-  const out = { hyp: h, loyerRef: l || null, loyer: null, fiabilite: [], rend: null, rendBas: null, rendHaut: null, fin: null, lhc: null, cf: null };
-  if (!l) return out;
+  const e = o.enc && o.enc.statut === "ok" && o.enc.plafondBas != null ? { plafond: o.enc.plafond, plafondBas: o.enc.plafondBas, plafondHaut: o.enc.plafondHaut } : null;
+  const out = { hyp: h, loyerRef: l || null, loyerCC: null, loyer: null, enc: null, fiabilite: [], rend: null, rendBas: null, rendHaut: null, fin: null, lhc: null, cf: null };
+  if (!l) return out; // sans loyer d'annonce, le panneau ne retient pas le plafond seul (affiché à part)
   out.fiabilite = RT.invFiabilite(l);
-  out.loyer = RT.invLoyer(a.surface, l);
-  if (!out.loyer || !(RT.invNum(a.prix) > 0)) return out;
-  const base = { prix: a.prix, frais: h.frais, travaux: null, charges: h.charges, taxe: h.taxe };
-  out.rend = RT.invRendements({ ...base, loyer: out.loyer.mensuel });
-  if (out.loyer.bas != null) out.rendBas = RT.invRendements({ ...base, loyer: out.loyer.bas });
-  if (out.loyer.haut != null) out.rendHaut = RT.invRendements({ ...base, loyer: out.loyer.haut });
+  const S = { surf: RT.invNum(a.surface), prix: RT.invNum(a.prix) > 0 ? RT.invNum(a.prix) : null, frais: h.frais, travaux: null, charges: h.charges, chnr: null,
+    taxe: h.taxe, precup: RT.INV_PART_RECUP.defaut, ignenc: !!o.ignorer, type: a.type === "maison" ? "M" : "A" };
+  const c = RT.invCalcul(S, l, null, e);
+  Object.assign(out, { loyerCC: c.loyerCC, loyer: c.loyer, enc: c.enc });
+  if (!c.loyer || S.prix == null) return out;
+  Object.assign(out, { rend: c.rend, rendBas: c.rendBas, rendHaut: c.rendHaut });
   if (!out.rend) return out;
   out.fin = RT.invFinancement({ cout: out.rend.cout, apport: h.apport, taux: h.taux, duree: h.duree, assur: h.assur });
-  out.lhc = RT.invLoyerHC(out.loyer.mensuel, h.charges, null);
-  if (out.fin && out.lhc) out.cf = RT.invCashFlow({ loyer: out.lhc.mensuel, vacance: h.vac, gestion: h.gest, pno: null, chargesNR: out.lhc.chargesNR,
-    taxe: h.taxe, credit: out.fin.total });
+  out.lhc = { mensuel: c.loyer.mensuel, chargesNR: c.loyer.chargesNR, approx: c.loyer.approx, base: c.loyer.base, recup: c.loyer.hc ? c.loyer.recupAn : null };
+  if (out.fin) out.cf = RT.invCashFlow({ loyer: out.lhc.mensuel, vacance: h.vac, gestion: h.gest, pno: null, chargesNR: out.lhc.chargesNR,
+    taxe: h.taxe, credit: out.fin.total, recup: out.lhc.recup });
   return out;
 }
 
@@ -136,7 +139,7 @@ function rtEncadrement(ctx, a, choix) {
 
 // Lien vers l'onglet Investir du site, prérempli (invHash du site, relu par invParseQuery). Coordonnées transmises seulement si
 // elles sont précises (rue ou adresse) ; elles restent dans le fragment de l'URL (après #), jamais envoyé à un serveur.
-function rtLienInvestir(annonce, hyp, enc) {
+function rtLienInvestir(annonce, hyp, enc, ignorer) {
   const a = annonce || {}, h = rtHypotheses(hyp), e = enc && enc.statut === "ok" ? enc : null;
   if (!a.insee) return null;
   const s = {
@@ -146,7 +149,7 @@ function rtLienInvestir(annonce, hyp, enc) {
     prix: a.prix > 0 ? a.prix : null, frais: h.frais, etiq: a.dpe || "",
     // zone choisie dans le panneau : la position n'est pas transmise (le site retiendrait sinon la zone trouvée par la position)
     lat: a.geoPrecis && Number.isFinite(a.lat) && !(e && e.zoneChoisie) ? a.lat : null, lon: a.geoPrecis && Number.isFinite(a.lng) && !(e && e.zoneChoisie) ? a.lng : null,
-    epoque: e && e.epoqueSource !== "fourchette" ? e.epoque : "", zone: e ? e.zoneChoisie : "", meuble: !!(e && e.meuble),
+    epoque: e && e.epoqueSource !== "fourchette" ? e.epoque : "", zone: e ? e.zoneChoisie : "", meuble: !!(e && e.meuble), ignenc: !!ignorer,
     apport: h.apport > 0 ? h.apport : null, taux: h.taux, duree: h.duree, charges: h.charges, taxe: h.taxe,
   };
   return RT.EXT_SITE_URL + RT.invHash(s);

@@ -24,13 +24,29 @@ const ENC_ABC_JEU = "656715871172d08f8f680063";
 const ENC_ABC_TABULAR = "https://tabular-api.data.gouv.fr/api/resources";
 
 // Statut juridique du dispositif (à revoir à chaque évolution législative).
+// Revérifié le 01/12/2026 dans le Journal officiel : loi n° 2026-1072 du 21 novembre 2026 (NOR VLOX2535066L), JO n° 273 du
+// 22 novembre 2026, texte 1 ; article 1er : durée de l'expérimentation de l'article 140 de la loi ELAN portée de huit à dix ans.
+// Un test (tests/encadrement.test.js) échoue 30 jours après verifie_le : revérifier alors le statut juridique.
 const ENC_STATUT = {
   verifie_le: "2026-12-01",
-  texte: "L'expérimentation de l'encadrement des loyers (article 140 de la loi ELAN) devait prendre fin les 23 et 24 novembre 2026. "
-    + "Le Parlement a définitivement adopté le 19 novembre 2026 sa prolongation pour deux ans (jusqu'en novembre 2028), à périmètre constant ; "
-    + "la promulgation au Journal officiel n'était pas confirmée au 1er décembre 2026.",
-  source: "https://lcp.fr/actualites/encadrement-des-loyers-l-assemblee-prolonge-l-experimentation-du-dispositif-au-terme-d",
+  resume: "Expérimentation prolongée jusqu'en novembre 2028 (loi n° 2026-1072 du 21 novembre 2026)",
+  texte: "L'expérimentation de l'encadrement des loyers (article 140 de la loi ELAN du 23 novembre 2018) devait prendre fin en novembre 2026. "
+    + "La loi n° 2026-1072 du 21 novembre 2026 pour retrouver la confiance et l'équilibre dans les rapports locatifs (Journal officiel du 22 novembre 2026) "
+    + "porte sa durée de huit à dix ans, soit jusqu'en novembre 2028, sans étendre la liste des territoires ; elle permet aussi à une commune ou à "
+    + "son intercommunalité de demander la fin anticipée du dispositif et porte à un an le délai de contestation du complément de loyer.",
+  source: "https://www.dalloz-actualite.fr/sites/dalloz-actualite.fr/files/resources/2026/11/joe_20261122_0273_0001.pdf",
 };
+// Âge maximal (jours) de la vérification du statut avant que le test de péremption n'échoue.
+const ENC_STATUT_MAX_JOURS = 30;
+// Jours écoulés depuis la vérification du statut (date locale du jour par défaut).
+function encStatutAge(today, S = ENC_STATUT) {
+  const d = Date.parse(encIso(today) + "T00:00:00Z") - Date.parse(S.verifie_le + "T00:00:00Z");
+  return Math.round(d / 864e5);
+}
+// Statut juridique replié (details/summary) : résumé visible, texte complet et source à la demande.
+function encStatutHtml(S = ENC_STATUT) {
+  return `<details class="enc-statut-det"><summary>Statut juridique : ${encEsc(S.resume)}</summary><p class="hint">${encEsc(S.texte)} Vérifié le ${encDateFr(S.verifie_le)} (<a href="${encEsc(S.source)}" target="_blank" rel="noopener">Journal officiel, copie publiée par Dalloz Actualité</a>).</p></details>`;
+}
 
 // Communes à arrondissements : le zonage A/B/C est publié pour la commune entière.
 const ENC_ARR_PARENT = [[75101, 75120, "75056"], [69381, 69389, "69123"], [13201, 13216, "13055"]];
@@ -434,8 +450,8 @@ async function encAbc(insee) {
 
 // Monte le bloc dans el et renvoie { maj(params), contexte() }.
 // params : { insee, lat, lon, surf, type, pieces, piecesEstimees, epoque, epoquesPossibles (indices), meuble, zone,
-//            titre, compact (fiche), avecOption (case « utiliser le plafond »), utiliser (bool), lien(res) → URL }.
-// onChange(etat) : { plafond|null, plafondBas, plafondHaut, utiliser, epoque, meuble, zone, pieces, actif } ou null hors territoire.
+//            titre, compact (fiche), avecOption (case « ignorer l'encadrement »), ignorer (bool), lien(res) → URL }.
+// onChange(etat) : { plafond|null, plafondBas, plafondHaut, ignorer, epoque, meuble, zone, pieces, actif } ou null hors territoire.
 function encBloc(el, params, onChange) {
   if (!el) return { maj() {}, contexte: () => null };
   const P = { ...params };
@@ -490,7 +506,7 @@ function encBloc(el, params, onChange) {
         const src = encUrlSure(ctx.arrete && ctx.arrete.source_url);
         el.innerHTML = `<p class="hint enc-hors">Encadrement des loyers : la commune n'est encadrée qu'en partie et l'adresse est hors du périmètre (${encEsc(ctx.commune.territoire_nom)}).${src ? ` <a href="${encEsc(src)}" target="_blank" rel="noopener">Arrêté et source officielle</a>.` : ""} Source : ${encEsc(ENC_ATTRIBUTION)}.</p>`;
       } else el.innerHTML = P.compact ? "" : `<p class="hint enc-hors">Commune hors des territoires d'encadrement des loyers (source : ${encEsc(ENC_ATTRIBUTION)}).</p>`;
-      P.utiliser = false;
+      P.ignorer = false;
       notifier(null);
       return;
     }
@@ -561,14 +577,17 @@ function encBloc(el, params, onChange) {
       out += `<p class="hint">Valeurs en €/m² de surface habitable, <b>hors charges</b>, ${res.crit.meuble ? "location meublée" : "location non meublée"}, ${res.crit.pieces === 4 ? "4 pièces et plus" : res.crit.pieces + " pièce" + (res.crit.pieces > 1 ? "s" : "")}, construction ${encEsc(res.crit.epoque)}${res.crit.type !== "tous" ? `, ${encEsc(res.crit.type)}` : ""}. Un complément de loyer peut s'ajouter au plafond pour des caractéristiques exceptionnelles de localisation ou de confort (justifiées dans le bail, contestables par le locataire).</p>`;
       etat = { plafond: res.plafond, plafondBas: res.plafondBas, plafondHaut: res.plafondHaut, majore: v.majore, etat: ctx.etat, partielle: !!ctx.partielle && !ctx.zoneAuto };
     }
-    const option = P.avecOption && etat && etat.plafond != null
-      ? `<label class="chk enc-opt"><input type="checkbox" id="${uid}-use"${P.utiliser ? " checked" : ""}> Utiliser le plafond de l'encadrement (${encEur(etat.plafond)} hors charges) comme loyer dans le calcul du rendement et du cash-flow</label>`
-      : P.avecOption && etat && etat.plafond == null ? `<p class="hint">Le plafond ne peut servir de loyer qu'une fois la zone connue (adresse ou choix de zone).</p>` : "";
+    const plafondCalc = etat && (etat.plafond != null || etat.plafondBas != null);
+    const option = P.avecOption && plafondCalc
+      ? `<p class="hint enc-applique">${P.ignorer ? "Encadrement ignoré dans le calcul du rendement et du cash-flow, à votre demande : le loyer estimé est retenu même s'il dépasse le plafond légal."
+          : `Le calcul du rendement et du cash-flow retient le loyer estimé hors charges, plafonné à ${etat.plafond != null ? encEur(etat.plafond) : `${encEur(etat.plafondBas)}, bas de la fourchette (par prudence, tant que la zone n'est pas connue)`}.`}</p>
+        <label class="chk enc-opt"><input type="checkbox" id="${uid}-use"${P.ignorer ? " checked" : ""}> Ignorer l'encadrement dans le calcul (loyer estimé, même au-dessus du plafond légal)</label>`
+      : "";
     const lien = typeof P.lien === "function" ? P.lien({ ...P, plafond: etat && etat.plafond }) : "";
     corps().innerHTML = `${statut}<p>${zoneTxt}</p>${ctl}<div class="enc-res">${out}</div>${option}
-      ${lien ? `<p><a href="${encEsc(lien)}">${etat && etat.plafond != null ? "Simuler l'investissement avec ce plafond" : "Simuler l'investissement"}</a></p>` : ""}
-      <p class="hint enc-statut">Indicatif : seul l'arrêté préfectoral fait foi. ${encEsc(ENC_STATUT.texte)} (vérifié le ${encDateFr(ENC_STATUT.verifie_le)}, <a href="${encEsc(ENC_STATUT.source)}" target="_blank" rel="noopener">source</a>).
-      Données : <a href="${ENC_SOURCE_PAGE}" target="_blank" rel="noopener">${encEsc(ENC_ATTRIBUTION)}</a>.</p>`;
+      ${lien ? `<p><a href="${encEsc(lien)}">${plafondCalc ? "Simuler l'investissement (loyer plafonné)" : "Simuler l'investissement"}</a></p>` : ""}
+      <p class="hint enc-statut">Indicatif : seul l'arrêté préfectoral fait foi. Données : <a href="${ENC_SOURCE_PAGE}" target="_blank" rel="noopener">${encEsc(ENC_ATTRIBUTION)}</a>.</p>
+      ${encStatutHtml()}`;
     annonce(resume);
     const $c = id => el.querySelector("#" + uid + "-" + id);
     const lier = (id, fn) => { const x = $c(id); if (x) x.addEventListener("change", () => { fn(x); rendre(); }); };
@@ -577,12 +596,12 @@ function encBloc(el, params, onChange) {
     lier("pc", x => { P.pieces = x.value ? Number(x.value) : null; P.piecesEstimees = false; });
     lier("zn", x => { P.zone = x.value; });
     const use = $c("use");
-    if (use) use.addEventListener("change", () => { P.utiliser = use.checked; notifier(etatSortie(etat)); });
+    if (use) use.addEventListener("change", () => { P.ignorer = use.checked; rendre(); });
     if (focus) { const f = document.getElementById(focus); if (f && el.contains(f)) try { f.focus({ preventScroll: true }); } catch { /* non focalisable */ } }
     notifier(etatSortie(etat));
   }
   // État publié : chargement = true tant que le contexte n'est pas connu (aucun plafond utilisable).
-  const etatSortie = (etat, chargement = false) => ({ ...(etat || { plafond: null }), chargement, utiliser: !!P.utiliser, epoque: P.epoque || "",
+  const etatSortie = (etat, chargement = false) => ({ ...(etat || { plafond: null }), chargement, ignorer: !!P.ignorer, epoque: P.epoque || "",
     meuble: !!P.meuble, zone: ctx && ctx.zoneAuto ? "" : P.zone || "", pieces: P.pieces, actif: !!etat, territoire: ctx && ctx.arrete ? ctx.arrete.territoire_nom : "" });
 
   charger();
@@ -643,7 +662,7 @@ function encRenderFiche({ r, ll, el } = {}) {
         insee, lat, lon, surf, type, pieces, piecesEstimees: pieces != null, epoquesPossibles: possibles, meuble: false, compact: true,
         lien: p => typeof invHash === "function" ? invHash({
           insee, adresse: r.adresse_ban || "", type, surf, pieces: p.piecesEstimees ? null : encPiecesCle(p.pieces), etiq: /^[A-G]$/.test(String(r.etiquette_dpe || "")) ? r.etiquette_dpe : "",
-          lat: Number.isFinite(lat) ? lat : null, lon: Number.isFinite(lon) ? lon : null, epoque: p.epoque || "", meuble: !!p.meuble, zone: p.zone || "", encl: p.plafond != null,
+          lat: Number.isFinite(lat) ? lat : null, lon: Number.isFinite(lon) ? lon : null, epoque: p.epoque || "", meuble: !!p.meuble, zone: p.zone || "",
         }) : "",
       });
     });
@@ -652,7 +671,7 @@ function encRenderFiche({ r, ll, el } = {}) {
 
 if (typeof module !== "undefined") {
   module.exports = {
-    ENC_STATUT, ENC_ATTRIBUTION, ENC_ABC_TEXTE, encIso, encParseCsv, encCommune, encArrete, encIntervalle, encConstructionDpe, encEpoquesPossibles,
+    ENC_STATUT, ENC_STATUT_MAX_JOURS, encStatutAge, encStatutHtml, ENC_ATTRIBUTION, ENC_ABC_TEXTE, encIso, encParseCsv, encCommune, encArrete, encIntervalle, encConstructionDpe, encEpoquesPossibles,
     encPartielle, encUrlSure, encZonesAdmissibles, encZoneAuto, encTypeAvertissement, encParamsMaj, encPiecesCle, encPiecesSurface, encTypeCle, encDansAnneau, encPip, encZoneAuPoint, encLignes, encValeurs, encPlafond, encCalcul,
     encAbcLibelle, encAbcLigne, encAbcInsee, encListe,
     ENC_COLS, encValiderCsv, encFiltrerLoyers, encFiltrerZonage, encContexteAvec,
