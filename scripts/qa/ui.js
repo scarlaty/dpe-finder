@@ -6,13 +6,15 @@
 //
 //   PLAYWRIGHT_CORE=<module playwright-core> [CHROMIUM=<exécutable>] node scripts/qa/ui.js [--visible] [--enregistrer]
 //   UI_CAPTURES=<dossier> : captures d'écran des parcours en échec.
-//   UI_AVEC_FRAICHEUR=1 : index.html servi avec js/fraicheur.js (essai de la sonde de fraîcheur avant son ajout à index.html).
 //   --enregistrer : interroge réellement les API (ADEME, Géoplateforme, DVF, geo.api, INSEE, Loyer Conforme, data.gouv.fr…) et
 //                   le site publié (data/communes), puis réécrit les fixtures. À relancer quand un parcours ou une API change.
 //
-// Parcours vérifiés : recherche autour d'une adresse, fiche et ses 7 onglets, Estimer, Investir à Lille (encadrement des loyers),
-// Commune, comparateur de communes, comparateur de biens, mobile 390 × 844 ; sur chaque page : console sans erreur, aucune violation
-// de la politique de sécurité du contenu (CSP), aucune requête externe inconnue.
+// Parcours vérifiés : accueil (sonde de fraîcheur, bandeau « J'ai une annonce », menu Outils pro), recherche autour d'une adresse,
+// fiche et ses 7 onglets (mode simple / détaillé), Estimer, Investir à Lille (extrait d'encadrement du site, puis repli sur Loyer
+// Conforme quand l'extrait est absent), Commune (Outils pro → Passoires), comparateur de communes, comparateur de biens, mobile
+// 390 × 844 ; sur chaque page : console sans erreur (hors erreur explicitement attendue), aucune violation de la politique de
+// sécurité du contenu (CSP), aucune requête externe inconnue. Extraits d'encadrement : générés à la volée par
+// scripts/encadrement/extraits.js depuis les fixtures Loyer Conforme (réduites au territoire de Lille).
 "use strict";
 const fs = require("node:fs");
 const http = require("node:http");
@@ -26,7 +28,6 @@ const SITE_PUBLIE = "https://scarlaty.github.io/dpe-finder/"; // source des donn
 const ENREGISTRER = process.argv.includes("--enregistrer");
 const VISIBLE = process.argv.includes("--visible");
 const CAPTURES = process.env.UI_CAPTURES || "";
-const AVEC_FRAICHEUR = process.env.UI_AVEC_FRAICHEUR === "1";
 const INDEX_HTML = fs.readFileSync(path.join(RACINE, "index.html"), "utf8");
 const DELAI = ENREGISTRER ? 60000 : 20000; // attente maximale d'un état de la page (jamais de pause fixe pour « laisser charger »)
 
@@ -72,13 +73,47 @@ const approchees = new Set();  // requêtes servies par une réponse voisine (pa
 const sansCors = new Set();    // fetch / XHR dont la réponse enregistrée n'avait pas d'en-tête CORS : échec en fin de suite
 const CORS = { "access-control-allow-origin": "*" }; // images simulées seulement ; les réponses rejouent l'en-tête CORS enregistré
 
-async function gererRequete(route, base) {
+// Extraits d'encadrement des loyers (data/encadrement/index.json, <territoire>.json, NOTICE.txt) construits par
+// scripts/encadrement/extraits.js (construire, mêmes fonctions que la publication) à partir des réponses Loyer Conforme des fixtures
+// (réduites au territoire de Lille, d'où un minimum d'un territoire), datés du jour : l'index n'est jamais « trop vieux » (45 jours).
+// Mode --enregistrer : fichiers source téléchargés et ajoutés aux fixtures s'ils n'y sont pas encore.
+const SOURCE_ENC = "https://loyerconforme.com/open-data/encadrement-des-loyers/";
+let extraitsP = null;
+function extraitsEncadrement() {
+  if (!extraitsP) extraitsP = (async () => {
+    const X = require("../encadrement/extraits.js");
+    const textes = {};
+    for (const nom of [...Object.keys(X.ENTETES), "zonages.geojson"]) {
+      const u = SOURCE_ENC + nom;
+      let t = R.chercher(magasin.entrees, "GET", u);
+      if ((!t || !t.exacte) && ENREGISTRER) {
+        const r = await fetch(u);
+        if (!r.ok) throw new Error(`Loyer Conforme : HTTP ${r.status} pour ${nom}`);
+        R.ajouterEntree(FX, magasin, { m: "GET", u, s: r.status, t: r.headers.get("content-type") || "text/plain", acao: r.headers.get("access-control-allow-origin") || undefined,
+          corps: Buffer.from(await r.arrayBuffer()) });
+        t = R.chercher(magasin.entrees, "GET", u);
+      }
+      if (!t || !t.exacte) throw new Error(`fixture Loyer Conforme absente : ${nom} (node scripts/qa/ui.js --enregistrer)`);
+      textes[nom] = R.corpsEntree(FX, t.entree).toString("utf8");
+    }
+    const { index, fichiers } = X.construire(textes, { date: new Date(), genereLe: new Date().toISOString(), limites: { ...X.LIMITES, territoiresMin: 1 } });
+    return { ...fichiers, "index.json": JSON.stringify(index), "NOTICE.txt": X.notice(index) };
+  })();
+  return extraitsP;
+}
+
+async function gererRequete(route, base, opts = {}) {
   const req = route.request(), url = req.url(), origine = base.replace(/\/$/, "");
+  if (opts.vues) opts.vues.add(url.startsWith(base) ? new URL(url).pathname : url.split("?")[0]);
   if (url.startsWith(base)) {
-    // UI_AVEC_FRAICHEUR=1 : index.html servi avec js/fraicheur.js (essai de l'intégration avant modification du fichier).
-    if (AVEC_FRAICHEUR && /^\/(index\.html)?$/.test(new URL(url).pathname) && !INDEX_HTML.includes('src="js/fraicheur.js"')) {
-      return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8",
-        body: INDEX_HTML.replace('<script src="js/router.js"></script>', '<script src="js/router.js"></script>\n<script src="js/fraicheur.js"></script>') });
+    // Extraits d'encadrement (publiés avec le site par publier-site.yml) : générés à la volée depuis les fixtures Loyer Conforme ;
+    // absents (404) dans le contexte « repli sur la source ».
+    const ex = new URL(url).pathname.match(/^\/data\/encadrement\/([^/]+)$/);
+    if (ex) {
+      if (opts.sansExtraits) return route.fulfill({ status: 404, contentType: "text/plain", body: "absent" });
+      const fichiers = await extraitsEncadrement();
+      if (!Object.hasOwn(fichiers, ex[1])) return route.fulfill({ status: 404, contentType: "text/plain", body: "absent" });
+      return route.fulfill({ status: 200, contentType: /\.json$/.test(ex[1]) ? "application/json; charset=utf-8" : "text/plain; charset=utf-8", body: fichiers[ex[1]] });
     }
     // Données par commune : enregistrées depuis le site publié (mode --enregistrer), sinon servies par le serveur local.
     const m = ENREGISTRER && new URL(url).pathname.match(/^\/data\/communes\/(.+\.json)$/);
@@ -156,15 +191,17 @@ async function auRepos(journal) {
 }
 
 // Exécute un parcours : exception → KO ; puis console et CSP de la page. Capture d'écran dès qu'une vérification a échoué.
-async function parcours(nom, page, journal, fn) {
+// tolerer : erreurs de console attendues (expressions régulières), par exemple la 404 d'un extrait volontairement absent.
+async function parcours(nom, page, journal, fn, { tolerer = [] } = {}) {
   const avant = journal.lu, koAvant = ko.length; // depuis la dernière lecture : rien ne se perd entre deux parcours
   try { await fn(); }
   catch (e) { verifier(false, `${nom} : déroulement`, e.message.split("\n")[0]); }
   await auRepos(journal);
   const csp = await violationsCsp(page);
-  const erreurs = journal.slice(avant);
+  const toutes = journal.slice(avant), erreurs = toutes.filter(x => !tolerer.some(re => re.test(x)));
   journal.lu = journal.length;
-  verifier(!erreurs.length, `${nom} : console sans erreur`, erreurs.join(" | "));
+  if (tolerer.length) verifier(toutes.length > erreurs.length, `${nom} : erreur attendue bien produite (${tolerer.join(", ")})`);
+  verifier(!erreurs.length, `${nom} : console sans erreur${tolerer.length ? " (hors erreur attendue)" : ""}`, erreurs.join(" | "));
   verifier(!csp.length, `${nom} : aucune violation CSP`, csp.join(" | "));
   if (ko.length > koAvant) await capture(page, nom.replace(/[^\w-]+/g, "_"));
   await page.evaluate(() => { window.__csp = []; }).catch(() => {});
@@ -176,13 +213,14 @@ async function finContexte(nom, page, journal) {
   verifier(!tardives.length, `${nom} : aucune erreur tardive avant fermeture`, tardives.join(" | "));
 }
 
-async function nouveauContexte(browser, base, options = {}) {
+// opts : { sansExtraits (data/encadrement/* en 404), vues (Set des URL demandées, sans paramètres) }.
+async function nouveauContexte(browser, base, options = {}, opts = {}) {
   const ctx = await browser.newContext({ locale: "fr-FR", timezoneId: "Europe/Paris", serviceWorkers: "block", ...options });
   await ctx.addInitScript(() => {
     window.__csp = [];
     document.addEventListener("securitypolicyviolation", e => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
   });
-  await ctx.route("**/*", route => gererRequete(route, base).catch(e => { console.log(`   (route) ${e.message}`); return route.abort().catch(() => {}); }));
+  await ctx.route("**/*", route => gererRequete(route, base, opts).catch(e => { console.log(`   (route) ${e.message}`); return route.abort().catch(() => {}); }));
   return ctx;
 }
 
@@ -194,7 +232,8 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
   const browser = await chromium.launch({ headless: !VISIBLE, ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
   let numero = "", numero2 = "";
   try {
-    const ctx = await nouveauContexte(browser, base, { viewport: { width: 1280, height: 900 } });
+    const vues = new Set();
+    const ctx = await nouveauContexte(browser, base, { viewport: { width: 1280, height: 900 } }, { vues });
     const page = await ctx.newPage();
     const journal = [];
     surveiller(page, journal);
@@ -206,15 +245,32 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       verifier(await page.title() === "Retrouver un DPE — DPE Finder", "accueil : titre de la page", await page.title());
       await attendre(page, () => /mis à jour le \d\d\/\d\d\/\d{4}/.test(document.getElementById("piedMaj")?.textContent || ""));
       verifier(true, "pied de page : date des agrégats par commune (meta.json)");
-      // Sonde de fraîcheur (js/fraicheur.js), vérifiée dès qu'elle est chargée par index.html : avertissement attendu selon meta.json.
-      if (AVEC_FRAICHEUR || INDEX_HTML.includes('src="js/fraicheur.js"')) {
+      // Sonde de fraîcheur (js/fraicheur.js) : avertissement attendu selon meta.json (calculé avec la même fonction, même horloge).
+      verifier(/<script src="js\/fraicheur\.js" defer><\/script>/.test(INDEX_HTML), "index.html charge js/fraicheur.js");
+      {
         const { fraicheurDiagnostic } = require("../../js/fraicheur.js");
         const meta = JSON.parse(fs.readFileSync(path.join(FX, "communes", "meta.json"), "utf8"));
         const attendu = fraicheurDiagnostic(meta, new Date()).alertes.length > 0;
         if (attendu) await page.waitForSelector("#fraicheur", { timeout: DELAI });
         const affiche = await page.$("#fraicheur") !== null;
-        verifier(affiche === attendu, `sonde de fraîcheur : avertissement ${attendu ? "affiché" : "absent"} (meta.json v${meta.v}, ${meta.genere})`);
+        verifier(affiche === attendu, `sonde de fraîcheur : avertissement ${attendu ? "affiché" : "absent"} (meta.json v${meta.v}, ${meta.genere}${meta.verifie ? `, contrôlé ${meta.verifie}` : ""})`);
       }
+      // Bandeau du parcours « J'ai une annonce » : étape 1, puis bouton « trouver le DPE » une fois l'annonce collée.
+      await attendre(page, () => { const b = document.getElementById("parcours"); return b && !b.hidden && /étape 1 sur 4/.test(b.innerText); });
+      verifier(/Coller une annonce/.test(await texte(page, "#parcours")), "bandeau de parcours : étape 1, invitation à coller une annonce");
+      await page.fill("#annonce", "Appartement T2 de 45 m² à Lille, DPE D, 210 000 €");
+      await attendre(page, () => /Étape suivante : trouver le DPE/.test(document.getElementById("parcours")?.innerText || ""));
+      verifier(true, "bandeau de parcours : annonce collée → « trouver le DPE »");
+      await page.fill("#annonce", "");
+      await attendre(page, () => /Coller une annonce/.test(document.getElementById("parcours")?.innerText || ""));
+      // Menu « Outils pro » : bouton de divulgation, Prospection et Passoires.
+      verifier(await page.getAttribute("#proMenuBtn", "aria-expanded") === "false" && await page.isHidden("#proMenu"), "Outils pro : menu fermé par défaut");
+      await page.click("#proMenuBtn");
+      const menu = await texte(page, "#proMenu");
+      verifier(await page.getAttribute("#proMenuBtn", "aria-expanded") === "true" && await page.isVisible("#proMenu") && /Prospection/.test(menu) && /Passoires/.test(menu),
+        "Outils pro : menu ouvert (Prospection, Passoires), aria-expanded", menu.slice(0, 200));
+      await page.click("#proMenuBtn");
+      verifier(await page.isHidden("#proMenu"), "Outils pro : menu refermé");
       await page.click("#f-geo summary");
       await page.fill("#f-adr", ADRESSE);
       await page.waitForSelector("#f-adrList li[role=option]", { timeout: DELAI });
@@ -253,6 +309,19 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
           verifier(false, `onglet « ${o} » affiché et chargé`, (await texte(page, `#dp-${o}`)).slice(0, 300) || e.message);
         }
       }
+      // Mode simple (défaut) / détaillé, onglet Marché : blocs « Détails » repliés, puis tous dépliés, puis repliés de nouveau.
+      await page.click("#dt-marche");
+      await attendre(page, () => document.querySelectorAll("#dp-marche details.mdet").length > 0);
+      const etat = () => page.evaluate(() => ({ detail: document.body.dataset.detail || "", presse: document.querySelector("#dp-marche .mdet-bascule")?.getAttribute("aria-pressed"),
+        ouverts: [...document.querySelectorAll("#dp-marche details.mdet")].filter(d => d.open).length, total: document.querySelectorAll("#dp-marche details.mdet").length }));
+      const e0 = await etat();
+      verifier(e0.detail === "" && e0.presse === "false" && e0.ouverts === 0, "mode simple par défaut : blocs « Détails » repliés", JSON.stringify(e0));
+      await page.click("#dp-marche .mdet-bascule");
+      const e1 = await etat();
+      verifier(e1.detail === "1" && e1.presse === "true" && e1.ouverts === e1.total, `mode détaillé : ${e1.total} blocs dépliés, bouton pressé`, JSON.stringify(e1));
+      await page.click("#dp-marche .mdet-bascule");
+      const e2 = await etat();
+      verifier(e2.detail === "" && e2.presse === "false" && e2.ouverts === 0, "retour au mode simple", JSON.stringify(e2));
     });
 
     // 3. Comparateur de biens (2 fiches rechargées par numéro).
@@ -280,6 +349,10 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       const enc = await texte(page, "#invEnc"), out = await texte(page, "#invOut");
       verifier(/Plafond/.test(enc) && /Zone|zone/.test(enc), "Investir : plafond d'encadrement et zone", enc.slice(0, 400));
       verifier(/[Rr]endement brut/.test(out) && /€/.test(out), "Investir : loyer et rendement", out.slice(0, 400));
+      // Extrait d'encadrement publié avec le site lu en priorité : ni loyers-reference.csv (6 Mo) ni zonages.geojson à la source.
+      verifier(vues.has("/data/encadrement/index.json") && vues.has("/data/encadrement/lille.json"), "Investir : extrait d'encadrement du site lu (index.json, lille.json)");
+      verifier(![...vues].some(u => /loyers-reference\.csv|zonages\.geojson/.test(u)), "Investir : gros fichiers de Loyer Conforme non téléchargés",
+        [...vues].filter(u => /loyerconforme/.test(u)).join(" | "));
     });
 
     // 6. Commune : Lille.
@@ -291,6 +364,12 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       verifier(/Prix au m² par section cadastrale|section cadastrale/i.test(t), "Commune : carte par section cadastrale", t.slice(0, 300));
       verifier(/Lille — DPE Finder|Lille/.test(await page.title()), "Commune : nom dans le titre de la page", await page.title());
       verifier(true, "Commune : marché de Lille affiché");
+      // Outils pro → Passoires : bloc replié de la vue Commune ouvert et amené à l'écran.
+      verifier(!(await page.$eval("#comPassoiresDet", d => d.open)), "Commune : bloc « Outils pro : passoires » replié par défaut");
+      await page.click("#proMenuBtn");
+      await page.click("#proMenu a[data-pro='passoires']");
+      await attendre(page, () => document.getElementById("comPassoiresDet")?.open === true && /Lille/.test(document.getElementById("comView")?.innerText || ""));
+      verifier(await page.isHidden("#proMenu"), "Outils pro → Passoires : bloc ouvert dans la vue Commune, menu refermé");
     });
 
     // 7. Comparateur de communes : Lille et Villeneuve-d'Ascq.
@@ -322,6 +401,25 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
     });
     await finContexte("mobile", pm, journalM);
     await ctxM.close();
+
+    // 9. Extrait d'encadrement absent (site publié sans extraits : source injoignable à la publication) → repli sur Loyer Conforme.
+    //    La 404 de data/encadrement/index.json est attendue et seule tolérée.
+    const vuesR = new Set();
+    const ctxR = await nouveauContexte(browser, base, { viewport: { width: 1280, height: 900 } }, { sansExtraits: true, vues: vuesR });
+    const pr = await ctxR.newPage();
+    const journalR = [];
+    surveiller(pr, journalR);
+    await parcours("Investir sans extrait (repli sur la source)", pr, journalR, async () => {
+      const q = new URLSearchParams({ insee: LILLE.insee, surf: "45", prix: "210000", lat: LILLE.lat, lon: LILLE.lon });
+      await pr.goto(base + "index.html#/investir?" + q);
+      await attendre(pr, () => /Plafond/.test(document.getElementById("invEnc")?.innerText || "") && /[Rr]endement/.test(document.getElementById("invOut")?.innerText || ""));
+      const enc = await texte(pr, "#invEnc");
+      verifier(/Plafond/.test(enc) && /Zone|zone/.test(enc), "repli : plafond d'encadrement et zone lus à la source", enc.slice(0, 300));
+      verifier([...vuesR].some(u => /loyers-reference\.csv$/.test(u)) && !vuesR.has("/data/encadrement/lille.json"),
+        "repli : loyers-reference.csv de Loyer Conforme téléchargé, aucun extrait lu", [...vuesR].filter(u => /encadrement/.test(u)).join(" | "));
+    }, { tolerer: [/Failed to load resource: the server responded with a status of 404 .*\/data\/encadrement\/index\.json/] });
+    await finContexte("repli", pr, journalR);
+    await ctxR.close();
   } finally {
     await browser.close();
     srv.close();

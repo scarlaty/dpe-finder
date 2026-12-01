@@ -68,7 +68,12 @@ jobs:
             0)
               mkdir -p _site/data
               tar -xzf archive/communes.tar.gz -C _site/data
-              echo "Données ajoutées : $(find _site/data/communes -name '*.json' | wc -l) fichiers, $(du -sh _site/data | cut -f1)" ;;
+              echo "Données ajoutées : $(find _site/data/communes -name '*.json' | wc -l) fichiers, $(du -sh _site/data | cut -f1)"
+              # Date du dernier contrôle mensuel réussi (asset meta.json de la release, même génération) : sonde de fraîcheur
+              # (js/fraicheur.js). Facultatif : un échec n'empêche pas la publication.
+              rcm=0; bash scripts/communes/archive.sh meta meta-release || rcm=$?
+              if [ $rcm -eq 0 ]; then node scripts/communes/verifie.js reporter _site/data/communes/meta.json meta-release/meta.json || echo "::warning::date du dernier contrôle non reportée"
+              else echo "::warning::meta.json de la release indisponible (code $rcm) : date du dernier contrôle non publiée"; fi ;;
             3) echo "Pas d'archive donnees-communes : site publié sans données par commune." ;;
             *) echo "::error::téléchargement de l'archive impossible (code $rc) : on ne publie pas un site sans données par erreur"; exit 1 ;;
           esac

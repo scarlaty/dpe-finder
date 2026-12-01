@@ -157,52 +157,56 @@ compressés, à mesurer), empreintes de version (A8), fin des extraits de `sync.
   le dépôt (sinon le job échoue, visible dans l'exécution).
 - Non essayé en ligne (consigne : aucun workflow lancé) ; YAML relu et chargé avec js-yaml (structure, `needs`, permissions).
 
-## Sonde « fraîcheur » — `js/fraicheur.js` (non chargé par index.html : à intégrer)
+## Sonde « fraîcheur » — `js/fraicheur.js` (chargée par index.html)
 
 - `fraicheurDiagnostic(meta, maintenant, { versionAttendue, maxJours, maxJoursGenere })` (pure) → `{ etat: "inconnu" | "ok" |
   "alerte", reference: "verifie" | "genere" | null, ageJours, alertes: [{ code: "perime" | "version" | "illisible", message }] }`.
-- **Écart à la demande (45 jours depuis `genere`), après revue (M2)** : `genere` ne change qu'à une reconstruction, qui n'a lieu que
-  si geo-dvf change (≈ 2 fois par an) ou si le format change. Un seuil de 45 jours sur `genere` afficherait « la mise à jour n'a pas
-  abouti » la plupart de l'année alors que le contrôle mensuel réussit. D'où deux références :
-  - **`verifie`** (date du dernier contrôle mensuel réussi) si meta.json la porte : seuil de **45 jours** (un contrôle du 1er manqué) ;
-  - sinon **`genere`** : seuil de **240 jours** (cadence semestrielle de geo-dvf + un contrôle + marge).
-  Aujourd'hui le pipeline ne publie pas `verifie` avec le site : seule la règle des 240 jours joue. Pour activer la règle des
-  45 jours (suite proposée, hors de ce lot car elle touche `publier-site.yml`) : (1) job `verifier` de donnees-communes.yml, quand
-  rien n'a changé : ajouter `verifie` (date du jour) au meta.json de la release (`gh release upload … --clobber`, donc
-  `contents: write` pour ce job) ; job `publier` : `verifie` = `genere` ; (2) `publier-site.yml` : après extraction de l'archive,
-  remplacer `_site/data/communes/meta.json` par l'asset meta.json de la release s'il a le même `genere`.
-- Version : `meta.v` ≠ `FRAICHEUR_VERSION_ATTENDUE` (= 4, **égalité avec `FORMAT_VERSION` de `scripts/communes/agregats.js`
-  vérifiée par le test**). Dates en jours entiers UTC (horloge en retard → 0) ; date impossible (31/02) → « illisible » ;
-  `verifie` illisible → repli sur `genere`. meta.json absent (file://, développement, hors ligne) : rien.
-- `fraicheurInit()` (DOM) : lit `data/communes/meta.json` (`cache: "no-cache"`) au `DOMContentLoaded` et insère une seule fois
-  `<p id="fraicheur" class="hint warn" role="status">` en tête du pied de page `#pied`.
-- Tests : `tests/fraicheur.test.js` (seuil 45/46 jours, versions, dates illisibles, absence de fichier, DOM factice sans doublon,
-  aucun nom global en conflit avec les scripts d'index.html). Suite d'interface : vérifie l'avertissement dès que index.html charge
-  le module (ou avec `UI_AVEC_FRAICHEUR=1`, qui sert index.html avec la ligne ajoutée — essayé : avertissement affiché, la meta
-  publiée aujourd'hui étant en **v3** alors que le code attend la v4).
-- État en ligne au 01/12/2026 : `meta.json` publié `{"v":3,"genere":"2026-12-01"}` → la sonde afficherait aujourd'hui
-  l'avertissement de version jusqu'à la publication des données v4 (cohérent avec le Suivi : « Données v4 … en cours »).
+- **Écart à la demande initiale (45 jours depuis `genere`), après revue (M2)** : `genere` ne change qu'à une reconstruction (geo-dvf
+  modifié, ≈ 2 fois par an, ou format changé). Deux références :
+  - **`verifie`** (date du dernier contrôle mensuel réussi) : seuil de **45 jours** (un contrôle du 1er manqué) ;
+  - à défaut, **`genere`** : seuil de **240 jours** (cadence semestrielle de geo-dvf + un contrôle + marge).
+- Version : `meta.v` ≠ `FRAICHEUR_VERSION_ATTENDUE` (= 4, égalité avec `FORMAT_VERSION` vérifiée par le test). Dates en jours
+  entiers UTC ; date impossible → « illisible » ; `verifie` illisible → repli sur `genere`. meta.json absent : rien.
+- `fraicheurInit()` (DOM) : lit `data/communes/meta.json` (`cache: "no-cache"`) et insère une seule fois
+  `<p id="fraicheur" class="hint warn" role="status">` en tête du pied de page `#pied`. Exécutée au chargement du script (`defer` :
+  document déjà analysé), sinon au `DOMContentLoaded`.
+- **Intégration** : `<script src="js/fraicheur.js" defer></script>` juste après `js/router.js` dans index.html (tous les scripts
+  sont en `defer`, imposé par `tests/chargement.test.js` ; même origine : CSP inchangée ; empreinte `?v=` ajoutée à la publication
+  par `scripts/site/empreintes.js` comme pour les autres scripts). Avec les données en ligne (v4, générées le 01/12/2026) : silencieuse.
+  Amélioration possible : `piedInit` (router.js) et `fraicheurInit` lisent tous deux meta.json ; les réunir en une seule lecture.
 
-**Ligne à ajouter dans index.html** (bloc des scripts en fin de `<body>`, juste après `js/router.js`) :
+### Publication de `meta.verifie` — `scripts/communes/verifie.js`
 
-```html
-<script src="js/router.js"></script>
-<script src="js/fraicheur.js"></script>
-```
-
-(Aucune modification de la CSP : même origine.) Amélioration possible ensuite : `piedInit` (router.js) et `fraicheurInit` lisent
-tous deux meta.json ; les réunir en une seule lecture.
+- `marquer <meta.json> [date]` : `verifie` = date du jour (UTC). Appelé (1) par le job `verifier` de donnees-communes.yml quand le
+  contrôle mensuel réussit **sans rien de neuf** (`changed == 'false'`) : asset `meta.json` de la release remplacé
+  (`gh release upload --clobber` ; ce job reçoit `contents: write`, rien d'autre ; l'archive n'est pas touchée) ; (2) par le job
+  `publier`, juste avant de créer l'archive (meta de l'archive et asset meta.json : `verifie` = jour de la publication).
+- `reporter <meta du site> <meta de la release>` : dans publier-site.yml, après l'extraction de l'archive, `verifie` de l'asset est
+  reporté dans `_site/data/communes/meta.json` **seulement** pour la même génération (même `genere` et même `v`), date valide, pas
+  antérieure à `genere` et plus récente que celle déjà présente. Facultatif : asset absent ou illisible → `::warning::`, publication
+  inchangée. « Publier le site » est déclenché à la fin de « Données DVF par commune » (workflow_run, succès) : la date du contrôle
+  arrive donc en ligne le jour même ; publier-site a aussi son propre cron mensuel (le 2), qui reporte la même date.
+- Effet : un contrôle mensuel qui échoue (ou n'a plus lieu) est signalé sur le site au bout de 45 jours ; l'issue d'alerte du
+  workflow le signale dès le premier échec.
+- Tests : `tests/communes-verifie.test.js` (marquer, reporter et ses refus, ligne de commande, lecture par la sonde, présence des
+  étapes dans les deux workflows).
 
 ## Tests et vérifications
 
-- `node --test tests/*.test.js` : **676/676** (nouveaux : `tests/qa-ui.test.js`, `tests/fraicheur.test.js`,
-  `tests/communes-resume.test.js` ; assertion `gecko_android` dans `tests/extension.test.js`). `node scripts/extension/sync.js --check` : à jour.
-- `node scripts/qa/ui.js` (Chromium 1243 local, playwright-core 1.66) : 48/48 vérifications, 5 exécutions consécutives après
-  réenregistrement ; avec `UI_AVEC_FRAICHEUR=1` : 49/49. Serveur et navigateur fermés en fin d'exécution (`finally`).
+- Fusion de main (avance rapide : main contenait déjà la branche) : PR #22 (defer, empreintes, extraits d'encadrement), #23, #24.
+- `node --test tests/*.test.js` : **711/711** (1 test en ligne ignoré, préexistant : `DPEF_VERIF_SRI=1`). `node scripts/extension/sync.js --check` : à jour.
+- `node scripts/qa/ui.js` (Chromium 1243 local, playwright-core 1.66) : **68/68**, 5 exécutions consécutives après réenregistrement
+  complet (données v4 en ligne, nouveaux appels). Ajouts : extrait d'encadrement lu (`index.json`, `lille.json`) sans télécharger
+  `loyers-reference.csv` ni `zonages.geojson` ; contexte « extrait absent » : 404 de `data/encadrement/index.json` tolérée
+  explicitement (et exigée), repli sur la source vérifié ; bandeau « J'ai une annonce » (étape 1, puis « trouver le DPE ») ; menu
+  Outils pro (fermé, ouvert avec aria-expanded, refermé ; Passoires ouvre le bloc de la vue Commune) ; mode simple par défaut,
+  mode détaillé (blocs « Détails » de l'onglet Marché dépliés), retour ; sonde de fraîcheur silencieuse (meta v4).
+- Extraits servis par la suite : `construire` de `scripts/encadrement/extraits.js` (mêmes fonctions que la publication) appliqué aux
+  fixtures Loyer Conforme, datés du jour (l'index n'atteint jamais les 45 jours du navigateur), minimum d'un territoire (fixtures
+  réduites à Lille).
 - `scripts/extension/essai-navigateur.js` : 75/75 (deux exécutions) après correction de l'instabilité.
 - `web-ext lint` du paquet Firefox : 0 / 0 / 0 avec `--warnings-as-errors`.
-- Chemins et variables compatibles ubuntu-latest : `path.join`, `$RUNNER_TEMP`, aucun chemin Windows ; sans `CHROMIUM`, playwright-core
-  utilise le navigateur qu'il a installé.
+- YAML (3 workflows) chargé avec js-yaml et relu ; étape modifiée de publier-site.yml vérifiée par `bash -n`.
 
 ## Revue indépendante
 
@@ -239,12 +243,12 @@ dépôt (boucle locale seulement) ; quelques `verifier(true, …)` sont des jalo
 ### docs/recommandations-2026-12-01.md
 
 - Ligne **A13** → statut : `✅ tests d'interface (scripts/qa/ui.js, tests-ui.yml, PR #…) · ⬜ modules ES + esbuild : évalués, non migrés (voir docs/lots/qa-tests-ui-pipeline.md)`.
-- Ligne **A14** → statut : `✅ résumé de job et alerte par issue (donnees-communes.yml), sonde de fraîcheur js/fraicheur.js (PR #…) · ⏸ ligne <script> à ajouter dans index.html`.
+- Ligne **A14** → statut : `✅ résumé de job et alerte par issue (donnees-communes.yml), sonde de fraîcheur js/fraicheur.js branchée, date du dernier contrôle meta.verifie publiée (PR #…)`.
 - Suivi, « Actions de l'utilisateur » : remplacer la ligne `npx web-ext lint -s extension, captures des magasins` par
   `Captures des magasins (extension/STORE.md) | #18 | Utilisateur` (le lint du paquet Firefox est désormais fait en CI, sans avertissement).
 - Suivi, constats ouverts : remplacer la dernière ligne par
   `| Performance (defer, empreintes de version, précalcul de l'encadrement) ; modules ES + esbuild (évalués : 5 à 8,5 j, recommandation : A8 sans modules puis bundle de publication seulement) | A8, A13 | ⬜ |`
-  et ajouter `| Essai réel de l'extension en CI : réseau réel vers les API publiques, job non bloquant ; alerte du pipeline non essayée en ligne (premier échec planifié à surveiller) ; sonde de fraîcheur à brancher dans index.html | A13, A14 | ⬜ |`.
+  et ajouter `| Essai réel de l'extension en CI : réseau réel vers les API publiques, job non bloquant ; alerte du pipeline non essayée en ligne (premier échec planifié à surveiller) | A13, A14 | ⬜ |`.
 - Notes de lot (phrase d'introduction du Suivi) : ajouter `[tests d'interface et pipeline](lots/qa-tests-ui-pipeline.md)`.
 
 ### README.md (section développement / tests)
@@ -262,4 +266,4 @@ dépôt (boucle locale seulement) ; quelques `verifier(true, …)` sont des jalo
 ### ROADMAP.md
 
 - `A13 — tests d'interface : fait (Playwright, réseau simulé, CI). Modules ES + esbuild : évalué, reporté (A8 sans modules d'abord).`
-- `A14 — résumé de job, alerte par issue, sonde de fraîcheur : fait (sonde à brancher dans index.html).`
+- `A14 — résumé de job, alerte par issue, sonde de fraîcheur : fait (sonde branchée, meta.verifie publiée).`

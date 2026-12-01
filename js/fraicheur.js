@@ -9,7 +9,7 @@
 //    mensuel et marge), pour ne pas annoncer une panne alors que le contrôle mensuel a réussi sans rien trouver de neuf.
 // Fichier absent ou illisible (développement, file://, hors ligne) : aucun avertissement (le pied de page n'affiche rien non plus).
 // Fonctions pures préfixées fraicheur… (tests/fraicheur.test.js) ; partie DOM protégée par typeof document.
-// Intégration : <script src="js/fraicheur.js"></script> après js/router.js dans index.html (voir docs/lots/qa-tests-ui-pipeline.md).
+// Chargé par index.html (defer, après js/router.js) ; `verifie` est écrit par scripts/communes/verifie.js (donnees-communes.yml, publier-site.yml).
 
 // Version du format attendue : doit rester égale à FORMAT_VERSION de scripts/communes/agregats.js (vérifié par le test).
 const FRAICHEUR_VERSION_ATTENDUE = 4;

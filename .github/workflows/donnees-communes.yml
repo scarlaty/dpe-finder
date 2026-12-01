@@ -40,6 +40,8 @@ jobs:
     name: Les sources DVF ont-elles changé ?
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write           # seulement pour remplacer l'asset meta.json de la release (date du dernier contrôle, ci-dessous)
     outputs:
       changed: ${{ steps.v.outputs.changed }}
     steps:
@@ -63,6 +65,16 @@ jobs:
             3) echo "Pas d'archive précédente."; node scripts/communes/verifier-maj.js absent.json ;;
             *) echo "::error::lecture de la release impossible (code $rc)"; exit 1 ;;
           esac
+      # Contrôle réussi sans rien de neuf : la date du contrôle (verifie) avance dans l'asset meta.json de la release ; « Publier le
+      # site » (déclenché à la fin de ce workflow) la reporte dans le meta.json publié (sonde de fraîcheur du site, 45 jours).
+      # L'archive n'est pas touchée. Un échec ici fait échouer le contrôle (alerte), comme un contrôle impossible.
+      - name: Date du dernier contrôle réussi (meta.json de la release)
+        if: steps.v.outputs.changed == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/communes/verifie.js marquer precedent/meta.json
+          gh release upload donnees-communes precedent/meta.json --clobber
 
   plan:
     name: Découpage en groupes de départements
@@ -205,6 +217,8 @@ jobs:
         run: node scripts/communes/resume.js donnees data/communes >> "$GITHUB_STEP_SUMMARY"
       - name: Publier une archive versionnée, puis supprimer les anciennes
         run: |
+          # Date du contrôle (verifie) = jour de la publication : lue par la sonde de fraîcheur du site
+          node scripts/communes/verifie.js marquer data/communes/meta.json
           ASSET="communes-$(date -u +%Y%m%d-%H%M).tar.gz"
           tar -czf "$ASSET" -C data communes
           ls -l "$ASSET"

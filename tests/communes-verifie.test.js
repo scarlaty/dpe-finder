@@ -1,0 +1,57 @@
+// Date du dernier contrôle réussi des données par commune (scripts/communes/verifie.js) et sa lecture par la sonde de fraîcheur.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
+const V = require("../scripts/communes/verifie.js");
+const F = require("../js/fraicheur.js");
+
+const SCRIPT = path.join(__dirname, "..", "scripts", "communes", "verifie.js");
+const RACINE = path.join(__dirname, "..");
+
+test("marquer : verifie ajouté ou avancé, autres champs intacts ; date invalide refusée", () => {
+  const m = { v: 4, genere: "2026-06-01", communes: 3, source: { a: 1 } };
+  assert.deepEqual(V.marquer(m, "2026-12-01"), { ...m, verifie: "2026-12-01" });
+  assert.deepEqual(m.verifie, undefined, "pas de mutation");
+  assert.throws(() => V.marquer(m, "2026-02-30"), /invalide/);
+  assert.throws(() => V.marquer(null, "2026-12-01"), /illisible/);
+});
+
+test("reporter : seulement pour la même génération (genere, v), date plausible et plus récente", () => {
+  const site = { v: 4, genere: "2026-06-01", verifie: "2026-06-01" };
+  assert.equal(V.reporter(site, { v: 4, genere: "2026-06-01", verifie: "2026-12-01" }).verifie, "2026-12-01");
+  assert.equal(V.reporter(site, { v: 4, genere: "2026-11-01", verifie: "2026-12-01" }), site, "autre génération");
+  assert.equal(V.reporter(site, { v: 3, genere: "2026-06-01", verifie: "2026-12-01" }), site, "autre version");
+  assert.equal(V.reporter(site, { v: 4, genere: "2026-06-01", verifie: "2026-05-01" }), site, "avant la génération");
+  assert.equal(V.reporter(site, { v: 4, genere: "2026-06-01", verifie: "demain" }), site);
+  assert.equal(V.reporter(site, { v: 4, genere: "2026-06-01" }), site);
+  assert.equal(V.reporter(site, null), site);
+  assert.equal(V.reporter(null, { v: 4 }), null);
+});
+
+test("ligne de commande : marquer puis reporter ; fichiers absents ou illisibles : publication jamais bloquée", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dpef-verifie-"));
+  try {
+    const rel = path.join(dir, "release.json"), site = path.join(dir, "site.json");
+    fs.writeFileSync(rel, JSON.stringify({ v: 4, genere: "2026-06-01" }));
+    fs.writeFileSync(site, JSON.stringify({ v: 4, genere: "2026-06-01" }));
+    execFileSync(process.execPath, [SCRIPT, "marquer", rel, "2026-12-01"]);
+    execFileSync(process.execPath, [SCRIPT, "reporter", site, rel]);
+    assert.equal(JSON.parse(fs.readFileSync(site, "utf8")).verifie, "2026-12-01");
+    assert.match(execFileSync(process.execPath, [SCRIPT, "reporter", site, path.join(dir, "absent.json")], { encoding: "utf8" }), /inchangé/);
+    // La sonde du site lit cette date : contrôle du 01/12 → silencieuse le 15/01, avertit le 16/01 (45 jours).
+    const meta = JSON.parse(fs.readFileSync(site, "utf8"));
+    assert.equal(F.fraicheurDiagnostic(meta, new Date("2027-01-15T12:00:00Z")).etat, "ok");
+    assert.equal(F.fraicheurDiagnostic(meta, new Date("2027-01-16T12:00:00Z")).alertes[0].code, "perime");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("workflows : verifie marqué au contrôle mensuel (rien de neuf) et à la publication, reporté par « Publier le site »", () => {
+  const d = fs.readFileSync(path.join(RACINE, ".github/workflows/donnees-communes.yml"), "utf8");
+  assert.match(d, /if: steps\.v\.outputs\.changed == 'false'[\s\S]*?verifie\.js marquer precedent\/meta\.json[\s\S]*?gh release upload donnees-communes precedent\/meta\.json --clobber/);
+  assert.match(d, /verifie\.js marquer data\/communes\/meta\.json/);
+  const p = fs.readFileSync(path.join(RACINE, ".github/workflows/publier-site.yml"), "utf8");
+  assert.match(p, /archive\.sh meta meta-release[\s\S]*?verifie\.js reporter _site\/data\/communes\/meta\.json meta-release\/meta\.json/);
+});
