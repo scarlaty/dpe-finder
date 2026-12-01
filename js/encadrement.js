@@ -34,7 +34,8 @@ const ENC_STATUT = {
     + "La loi n° 2026-1072 du 21 novembre 2026 pour retrouver la confiance et l'équilibre dans les rapports locatifs (Journal officiel du 22 novembre 2026) "
     + "porte sa durée de huit à dix ans, soit jusqu'en novembre 2028, sans étendre la liste des territoires ; elle permet aussi à une commune ou à "
     + "son intercommunalité de demander la fin anticipée du dispositif et porte à un an le délai de contestation du complément de loyer.",
-  source: "https://www.dalloz-actualite.fr/sites/dalloz-actualite.fr/files/resources/2026/11/joe_20261122_0273_0001.pdf",
+  // Légifrance, JORF n° 0273 du 22/11/2026, texte 1 (NOR VLOX2535066L), art. 1er : « huit » → « dix » ; relu le 01/12/2026.
+  source: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000055119241",
 };
 // Âge maximal (jours) de la vérification du statut avant que le test de péremption n'échoue.
 const ENC_STATUT_MAX_JOURS = 30;
@@ -45,7 +46,7 @@ function encStatutAge(today, S = ENC_STATUT) {
 }
 // Statut juridique replié (details/summary) : résumé visible, texte complet et source à la demande.
 function encStatutHtml(S = ENC_STATUT) {
-  return `<details class="enc-statut-det"><summary>Statut juridique : ${encEsc(S.resume)}</summary><p class="hint">${encEsc(S.texte)} Vérifié le ${encDateFr(S.verifie_le)} (<a href="${encEsc(S.source)}" target="_blank" rel="noopener">Journal officiel, copie publiée par Dalloz Actualité</a>).</p></details>`;
+  return `<details class="enc-statut-det"><summary>Statut juridique : ${encEsc(S.resume)}</summary><p class="hint">${encEsc(S.texte)} Vérifié le ${encDateFr(S.verifie_le)} (<a href="${encEsc(S.source)}" target="_blank" rel="noopener">Journal officiel sur Légifrance</a>).</p></details>`;
 }
 
 // Communes à arrondissements : le zonage A/B/C est publié pour la commune entière.
@@ -311,8 +312,12 @@ function encCalculLarge(ctx, p) {
   const epoques = encListe(ctx.arrete.epoques_construction);
   if (p.epoque && epoques.includes(p.epoque)) return { ...encCalcul(ctx, { ...p, pieces }), piecesEstimees, epoqueFourchette: false };
   if (!epoques.length) return { manque: ["epoque"] };
-  const tous = epoques.map(e => encCalcul(ctx, { ...p, pieces, epoque: e })), rs = tous.filter(r => r.valeurs);
-  if (!rs.length) return { manque: [], vide: true, zone: tous[0].zone, zoneSource: tous[0].zoneSource, crit: tous[0].crit, piecesEstimees, epoqueFourchette: true };
+  // Époques compatibles avec la date de construction du DPE (fiche) : la fourchette se limite à celles-ci (au moins deux, sinon
+  // l'époque est déjà fixée par l'appelant) ; à défaut, toutes les époques de l'arrêté.
+  const possibles = Array.isArray(p.epoquesPossibles) ? epoques.filter(e => p.epoquesPossibles.includes(e)) : [];
+  const parmi = possibles.length > 1 ? possibles : epoques, epoquesRestreintes = parmi !== epoques ? parmi : null;
+  const tous = parmi.map(e => encCalcul(ctx, { ...p, pieces, epoque: e })), rs = tous.filter(r => r.valeurs);
+  if (!rs.length) return { manque: [], vide: true, zone: tous[0].zone, zoneSource: tous[0].zoneSource, crit: tous[0].crit, piecesEstimees, epoqueFourchette: true, epoquesRestreintes };
   const bornes = (f, g) => { const a = rs.map(f).filter(Number.isFinite), b = rs.map(g).filter(Number.isFinite); return a.length && b.length ? [Math.min(...a), Math.max(...b)] : [null, null]; };
   const bas = x => Array.isArray(x) ? x[0] : x, haut = x => Array.isArray(x) ? x[1] : x;
   const val = k => { const [l, h] = bornes(r => bas(r.valeurs[k]), r => haut(r.valeurs[k])); return l != null && l === h ? l : [l, h]; };
@@ -321,7 +326,7 @@ function encCalculLarge(ctx, p) {
   const [pb, ph] = bornes(r => r.plafond ?? r.plafondBas, r => r.plafond ?? r.plafondHaut);
   const unique = pb != null && Math.abs(pb - ph) < 0.005;
   return { valeurs, zone: rs[0].zone, zoneSource: rs[0].zoneSource, crit: { ...rs[0].crit, epoque: "" },
-    plafond: unique ? pb : null, plafondBas: unique ? null : pb, plafondHaut: unique ? null : ph, piecesEstimees, epoqueFourchette: true };
+    plafond: unique ? pb : null, plafondBas: unique ? null : pb, plafondHaut: unique ? null : ph, piecesEstimees, epoqueFourchette: true, epoquesRestreintes };
 }
 
 // Zonage A/B/C : libellé normalisé (« Abis » → « A bis »), ou "" si inconnu.
@@ -413,12 +418,77 @@ function encFiltrerZonage(g, territoire, zonage) {
   return ((g && g.features) || []).filter(f => f && f.properties && f.properties.territoire === territoire && f.properties.zonage === zonage)
     .map(f => ({ type: "Feature", properties: f.properties, geometry: f.geometry }));
 }
-// Lignes de loyers d'un territoire et d'un millésime (colonnes utiles seulement).
+// Extraits précalculés publiés avec le site (scripts/encadrement/extraits.js, workflow de publication ; même origine, CSP « self ») :
+// data/encadrement/index.json + <territoire>.json (lignes de loyers des millésimes utiles, unités des zonages ; ODbL, NOTICE.txt).
+// Lus en priorité : le navigateur évite loyers-reference.csv (6 Mo) et zonages.geojson (1,6 Mo). Repli sur la source Loyer Conforme
+// si l'extrait est absent (file://, site servi sans données, millésime non précalculé), illisible, trop vieux (plus de 45 jours :
+// rafraîchissement mensuel arrêté) ou incohérent avec la source (nombre de lignes ≠ nb_loyers d'arretes.csv, lu en direct : millésime
+// complété ou republié depuis la génération). Un zonage vide dans l'extrait (Grenoble) est relu à la source, comme avant.
+const ENC_LOCAL = "data/encadrement/";
+const ENC_LOCAL_FORMAT = 1;
+const ENC_LOCAL_DELAI_INDEX = 5000;
+const ENC_LOCAL_DELAI = 15000;
+const ENC_LOCAL_AGE_MAX = 45; // jours
+// Extrait de territoire valide (pur) : format connu, bon territoire, colonnes identiques à ENC_COLS.
+function encExtraitValide(doc, territoire) {
+  return !!doc && doc.format === ENC_LOCAL_FORMAT && doc.territoire === territoire && Array.isArray(doc.colonnes)
+    && doc.colonnes.join(",") === ENC_COLS.join(",") && !!doc.loyers && typeof doc.loyers === "object" && !!doc.zonages && typeof doc.zonages === "object";
+}
+const encPropre = (o, k) => !!o && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k);
+// Lignes d'un millésime d'un extrait (objets indexés par ENC_COLS, comme encFiltrerLoyers) ; null si le millésime n'y est pas ou si
+// leur nombre diffère de nbLoyers (colonne nb_loyers de l'arrêté, lue à la source ; inconnue → null, par prudence).
+function encExtraitLoyers(doc, millesime, nbLoyers) {
+  const l = doc && encPropre(doc.loyers, String(millesime)) ? doc.loyers[String(millesime)] : null;
+  if (!Array.isArray(l) || !l.length || !l.every(r => Array.isArray(r) && r.length === ENC_COLS.length)) return null;
+  if (encNum(nbLoyers) !== l.length) return null;
+  return l.map(r => Object.fromEntries(ENC_COLS.map((k, i) => [k, r[i] == null ? "" : String(r[i])])));
+}
+// Unités d'un zonage d'un extrait ; null si le zonage n'y est pas ou s'il est vide (relu à la source : géométries ajoutées depuis).
+function encExtraitZonage(doc, zonage) {
+  const z = doc && encPropre(doc.zonages, String(zonage)) ? doc.zonages[String(zonage)] : null;
+  return Array.isArray(z) && z.length ? z : null;
+}
+// URL (relative à la page) de l'extrait d'un territoire d'après l'index ; null si absent, suspect ou index de plus de 45 jours.
+function encExtraitUrl(index, territoire, today) {
+  const e = index && index.format === ENC_LOCAL_FORMAT && encPropre(index.territoires, territoire) ? index.territoires[territoire] : null;
+  if (!e || !/^[a-z0-9-]+\.json$/.test(String(e.fichier || ""))) return null;
+  const gen = /^\d{4}-\d{2}-\d{2}/.test(String(index.genere_le || "")) ? Date.parse(String(index.genere_le).slice(0, 10) + "T00:00:00Z") : NaN;
+  const age = (Date.parse(encIso(today) + "T00:00:00Z") - gen) / 864e5;
+  if (!(age <= ENC_LOCAL_AGE_MAX)) return null;
+  return ENC_LOCAL + e.fichier + (/^[0-9a-f]{6,64}$/.test(String(e.empreinte || "")) ? "?v=" + e.empreinte : "");
+}
+// JSON de même origine : null en file:// (fetch interdit), hors navigateur, sur une réponse HTTP d'erreur ou un contenu illisible
+// (réponse définitive, mémorisée) ; rejette sur une erreur réseau ou un délai dépassé (non mémorisé : nouvel essai au prochain bien).
+async function encLocalJson(url, delai) {
+  if (typeof location === "undefined" || !/^https?:$/.test(location.protocol) || typeof fetch !== "function") return null;
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), delai);
+  try {
+    const r = await fetch(url, { signal: ctl.signal });
+    if (!r.ok) return null;
+    try { return await r.json(); } catch (e) { if (e && e.name === "AbortError") throw e; return null; }
+  } finally { clearTimeout(t); }
+}
+// Index et extraits mémorisés pour la session (au plus une requête 404 si le site est publié sans extraits).
+const encLocalIndex = () => encMemo("extrait-index", () => encLocalJson(ENC_LOCAL + "index.json", ENC_LOCAL_DELAI_INDEX));
+const encLocalTerritoire = territoire => encMemo("extrait-territoire|" + territoire, async () => {
+  const url = encExtraitUrl(await encLocalIndex(), territoire);
+  const doc = url ? await encLocalJson(url, ENC_LOCAL_DELAI) : null;
+  return encExtraitValide(doc, territoire) ? doc : null;
+});
+const encLocalOuNull = territoire => encLocalTerritoire(territoire).catch(() => null);
+// nb_loyers de l'arrêté d'un territoire et d'un millésime (arretes.csv, déjà chargé par encContexteAvec) ; null si inconnu.
+const encNbLoyers = async (territoire, millesime) => {
+  const a = (await encArretes().catch(() => [])).find(x => x.territoire === territoire && String(x.millesime) === String(millesime));
+  return a ? a.nb_loyers : null;
+};
+// Lignes de loyers d'un territoire et d'un millésime (colonnes utiles seulement) : extrait publié avec le site, sinon la source.
 const encLoyers = (territoire, millesime) => encMemo(`loyers|${territoire}|${millesime}`, () => encFiltrat(encCacheCle("loyers", territoire, millesime), async () =>
-  encFiltrerLoyers(encParseCsv(await encGrosLoyers()), territoire, millesime))); // analysé puis abandonné : seul le filtrat est conservé
-// Unités du zonage (géométries) d'un territoire.
+  encExtraitLoyers(await encLocalOuNull(territoire), millesime, await encNbLoyers(territoire, millesime))
+  || encFiltrerLoyers(encParseCsv(await encGrosLoyers()), territoire, millesime))); // analysé puis abandonné : seul le filtrat est conservé
+// Unités du zonage (géométries) d'un territoire : extrait publié avec le site, sinon la source.
 const encZonage = (territoire, zonage) => encMemo(`zonage|${territoire}|${zonage}`, () => encFiltrat(encCacheCle("zonage", territoire, zonage), async () =>
-  encFiltrerZonage(JSON.parse(await encGrosZonages()), territoire, zonage), ENC_TTL_VIDE)); // aucune géométrie (Grenoble) : marqueur d'un jour, pour ne pas analyser 1,6 Mo à chaque session
+  encExtraitZonage(await encLocalOuNull(territoire), zonage)
+  || encFiltrerZonage(JSON.parse(await encGrosZonages()), territoire, zonage), ENC_TTL_VIDE)); // aucune géométrie (Grenoble) : marqueur d'un jour, pour ne pas analyser 1,6 Mo à chaque session
 
 // Contexte d'encadrement d'une commune : { hors: true } hors territoire encadré, sinon
 // { commune, arrete, etat, rows, zones, zoneAuto, zonageErr }. lon/lat facultatifs (point-dans-polygone).
@@ -602,7 +672,7 @@ function encBloc(el, params, onChange) {
           : `<p class="enc-plafond">Plafond mensuel hors charges : <b>${encEur(res.plafondBas)} à ${encEur(res.plafondHaut)}</b> <span class="hint">selon ${selon}</span></p>`;
         resume = res.plafond != null ? `Plafond de l'encadrement : ${encEur(res.plafond)} hors charges par mois.` : `Plafond de l'encadrement : de ${encEur(res.plafondBas)} à ${encEur(res.plafondHaut)} hors charges par mois selon ${selon}.`;
       } else { out += `<p class="hint">Saisissez la surface pour calculer le plafond mensuel.</p>`; resume = `Loyer de référence majoré : ${rg(v.majore)}.`; }
-      out += `<p class="hint">Valeurs en €/m² de surface habitable, <b>hors charges</b>, ${res.crit.meuble ? "location meublée" : "location non meublée"}, ${res.crit.pieces === 4 ? "4 pièces et plus" : res.crit.pieces + " pièce" + (res.crit.pieces > 1 ? "s" : "")}${res.piecesEstimees && !P.compact ? " (estimé d'après la surface : précisez le champ « Pièces »)" : ""}, ${res.epoqueFourchette ? "toutes époques de construction (choisissez l'époque pour une valeur unique)" : `construction ${encEsc(res.crit.epoque)}`}${res.crit.type !== "tous" ? `, ${encEsc(res.crit.type)}` : ""}. Un complément de loyer peut s'ajouter au plafond pour des caractéristiques exceptionnelles de localisation ou de confort (justifiées dans le bail, contestables par le locataire).</p>`;
+      out += `<p class="hint">Valeurs en €/m² de surface habitable, <b>hors charges</b>, ${res.crit.meuble ? "location meublée" : "location non meublée"}, ${res.crit.pieces === 4 ? "4 pièces et plus" : res.crit.pieces + " pièce" + (res.crit.pieces > 1 ? "s" : "")}${res.piecesEstimees && !P.compact ? " (estimé d'après la surface : précisez le champ « Pièces »)" : ""}, ${res.epoqueFourchette ? (res.epoquesRestreintes ? `construction ${res.epoquesRestreintes.map(encEsc).join(" ou ")} (époques possibles d'après le DPE ; choisissez l'époque pour une valeur unique)` : "toutes époques de construction (choisissez l'époque pour une valeur unique)") : `construction ${encEsc(res.crit.epoque)}`}${res.crit.type !== "tous" ? `, ${encEsc(res.crit.type)}` : ""}. Un complément de loyer peut s'ajouter au plafond pour des caractéristiques exceptionnelles de localisation ou de confort (justifiées dans le bail, contestables par le locataire).</p>`;
       etat = { plafond: res.plafond, plafondBas: res.plafondBas, plafondHaut: res.plafondHaut, majore: v.majore, etat: ctx.etat, partielle: !!ctx.partielle && !ctx.zoneAuto,
         epoqueFourchette: !!res.epoqueFourchette, piecesEstimees: !!res.piecesEstimees && !P.compact };
     }
@@ -704,5 +774,6 @@ if (typeof module !== "undefined") {
     encPartielle, encUrlSure, encZonesAdmissibles, encZoneAuto, encTypeAvertissement, encParamsMaj, encPiecesCle, encPiecesSurface, encTypeCle, encDansAnneau, encPip, encZoneAuPoint, encLignes, encValeurs, encPlafond, encCalcul,
     encAbcLibelle, encAbcLigne, encAbcInsee, encListe,
     encCalculLarge, ENC_COLS, encValiderCsv, encFiltrerLoyers, encFiltrerZonage, encContexteAvec,
+    ENC_LOCAL, encExtraitValide, encExtraitLoyers, encExtraitZonage, encExtraitUrl, encLoyers, encZonage, encMem,
   };
 }

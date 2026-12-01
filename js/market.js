@@ -423,7 +423,7 @@ function renderMarket({ token, r, ll, R, typeLabel, idx, index, idxErr, all, com
     if (uc && uc.valeur != null) html += `<div class="kpis kpis-1">${mkKpiEstimation(uc, surf, R)}</div>`;
   }
   if (uc && uc.valeur != null && surf) html += `<section id="mkVerdict" class="vdcard" aria-labelledby="mkVdTitle"></section>`;
-  html += `<section id="mkReperes" class="vdcard vdreperes" aria-label="Prix du quartier et de la commune"></section>`;
+  html += `<section id="mkReperes" class="vdcard vdreperes" aria-label="Prix du quartier et de la commune" hidden></section>`;
 
   if (depSales.length) {
     const n = depSales.length;
@@ -497,7 +497,7 @@ function renderMarket({ token, r, ll, R, typeLabel, idx, index, idxErr, all, com
   const rep = $("#mkReperes");
   if (rep && typeof verdictReperes === "function")
     verdictReperes({ insee: r.code_insee_ban, ll, type: typeLabel === "Maison" ? "M" : "A", el: rep, replier: true, actif: () => token === marketToken && rep.isConnected })
-      .catch(err => { console.error("#mkReperes", err); rep.innerHTML = ""; });
+      .catch(err => { console.error("#mkReperes", err); rep.innerHTML = ""; rep.hidden = true; });
   if (uc && uc.valeur != null && surf)
     annexe("#mkVerdict", typeof verdictFicheMarche === "function" ? verdictFicheMarche : null, { r, ll, R, ventes:u.ventes, calc:uc, numero:r.numero_dpe });
 }

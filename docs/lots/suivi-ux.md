@@ -68,15 +68,27 @@ Aucun BLOQUANT. Corrigé après revue :
   des articles de noms de résidence (« Le Belvédère »), indiscernables sans liste de noms.
 - Noms de résidence d'un seul mot (« Bellevue », « Saint-Exupéry ») masqués (en cas de doute, masquer).
 
-- `js/passoires.js` (hors périmètre de ce lot) affiche et exporte encore le complément **brut** (`pasComplement`) : à brancher sur
-  `complementParts` (noms de clients possibles dans la liste des passoires).
 - Un nom accompagné d'un mot d'adresse (« Apt Dupont ») ou à élision (« D'Amico », « L'Hermite ») passe encore ; le filtre reste
   heuristique.
 
 Contre-vérification : MAJEUR résolu, aucune régression bloquante ; corrigés ensuite : apostrophe typographique (« L’Ermitage » gardé,
 testé), blocs « Détails » remis au mode à chaque nouvelle fiche, lien Passoires depuis la commune affichée sans entrée d'historique en
 double, doublon dans la liste de mots.
-- `js/estimer.js` (hors périmètre) garde un marqueur `#1f6feb` en dur et n'a pas de bascule « Mode détaillé ».
+
+## Fusion de main (PR #20, #22, #23)
+
+- Conflits `js/market.js` / `js/verdict.js` résolus en gardant les deux apports : région des repères masquée si vide (n5) **et**
+  repli « Détails » du tableau quartier IRIS / commune (titre et nom du quartier visibles). En mode simple, la réserve « corrélation
+  observée, pas un effet causal » reste visible sous la case « Appliquer l'ajustement » (le reste de la méthode est replié).
+- Passoires (`js/passoires.js`) : tableau et export CSV branchés sur `complementParts` (noms de clients et références écartés) ; testé.
+  La clé de déduplication garde les valeurs brutes (jamais affichée).
+- `js/estimer.js` : marqueur en variable CSS (`cssVar("--carte")`). Bascule « Mode détaillé » **non ajoutée** à Estimer : il faudrait
+  y reprendre la carte « estimation retenue » (ajustée) de la fiche pour ne pas laisser deux fourchettes ; à faire dans un lot Estimer.
+- Scripts en `defer` : les initialisations du lot passent par `DOMContentLoaded` (après tous les scripts différés) ou par des appels
+  `typeof …` à l'exécution ; essai réel identique (aucune erreur ; seul un 404 attendu sur `data/encadrement/index.json`, extrait non
+  généré en local, repli sur la source).
+- Constat préexistant sur main (non lié au lot) : vue Estimer en 390 px, un tableau à colonnes numériques déborde (≈ 320 px de
+  défilement horizontal de la page).
 
 ## Texte à reporter
 

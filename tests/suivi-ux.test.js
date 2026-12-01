@@ -59,6 +59,15 @@ test("compléments d'adresse : noms propres seuls écartés (faux négatifs), in
   assert.equal(R.rulesNomPropreSeul(""), false);
 });
 
+test("compléments : Passoires (tableau et export CSV) nettoyées par complementParts", () => {
+  const P = require("../js/passoires.js");
+  const r = { complement_adresse_logement: "Apt 2", complement_adresse_batiment: "DEBAERE 080125", nom_residence: "DUPONT", numero_etage_appartement: 3 };
+  assert.equal(P.pasComplement(r), "Apt 2 · étage 3");
+  assert.equal(P.pasComplement({ complement_adresse_logement: "M. et Mme MARTIN", numero_etage_appartement: 0 }), "");
+  const col = P.pasCsvColumns().find(c => c.h === "Complément");
+  assert.equal(col.get(r), "Apt 2 · étage 3");
+});
+
 test("compléments : favoris (tableau comparatif) nettoyés comme la fiche quand rules.js est chargé", () => {
   const src = lire("js/favoris.js");
   assert.match(src, /typeof complementParts === "function" \? complementParts\(r\)/);
@@ -75,7 +84,7 @@ test("période : une seule fonction (js/rules.js) pour le pied de page et la vue
 
 test("couleurs : plus de #1f6feb / #667085 en dur dans les graphiques et marqueurs (variables CSS)", () => {
   // Repli littéral toléré seulement dans cssVar("--…", "#…") (variable CSS absente, ex. page sans feuille de style).
-  for (const f of ["js/commune.js", "js/detail.js", "js/search.js", "css/technique.css"])
+  for (const f of ["js/commune.js", "js/detail.js", "js/search.js", "js/estimer.js", "css/technique.css"])
     assert.ok(!/#1f6feb|#667085/i.test(lire(f).replace(/cssVar\("--[a-z-]+", "#[0-9a-f]{6}"\)/gi, "")), f);
   assert.ok(!/#1f6feb/i.test(lire("css/app.css").replace(/\/\*[\s\S]*?\*\//g, "").replace(/--carte:#1f6feb;/, "")), "app.css hors définition de --carte");
   assert.match(lire("css/app.css"), /--carte:#1f6feb;/);
@@ -143,6 +152,7 @@ test("verdict : ajustement et repères repliés sur la fiche seulement (vue Esti
     assert.ok(rep.indexOf('id="x"') > 0 && rep.indexOf('id="x"') < rep.indexOf("<details"), "case « Appliquer » visible avant les détails");
     assert.ok(rep.indexOf("vdadjkpi") > rep.indexOf("<details"), "estimation ajustée repliée (reprise par la carte principale)");
     assert.match(rep, /<summary>Détails de l'ajustement \(source, estimation ajustée, méthode\)<\/summary>/);
+    assert.ok(/vdreserve[^]*Corrélation observée/.test(rep.split("<details")[0]), "réserve « corrélation » visible en mode simple");
     assert.ok(/<details[\s\S]*Écart de prix au m²/.test(rep));
     const D = { nom: "Lille", v: 3, types: { A: { tout: { n: 100, med: 4000, p25: 3500, p75: 4600, medNow: 4100 } } }, iris: null, periode: { debut: "2021-01-01", fin: "2025-12-31" } };
     const r1 = VD.verdictReperesHtml({ data: D, type: "A", replier: true });

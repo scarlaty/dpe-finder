@@ -462,11 +462,11 @@ function estSkeleton() {
       <div id="estPrintHead" class="estprint"></div>
       <div id="estSummary" role="status" aria-live="polite"></div>
       <div id="estAdj" class="vdadj"></div>
-      <section id="estReperes" class="vdcard vdreperes" aria-label="Prix du quartier et de la commune"></section>
+      <section id="estReperes" class="vdcard vdreperes" aria-label="Prix du quartier et de la commune" hidden></section>
       <section id="estVerdict" class="vdcard estnp" aria-labelledby="estVdTitle"><h3 id="estVdTitle">Verdict d'annonce</h3><div id="estVdRes" aria-live="polite"></div></section>
       <div id="estMap" class="estnp" role="region" aria-label="Carte des ventes comparables"></div>
       <h3>Comparables</h3>
-      <p class="hint estnp">Décochez une vente pour l'écarter, cochez une vente atypique (⚠) pour la reprendre : l'estimation se recalcule aussitôt. Les ${EST_MAX_COMPARABLES} ventes de plus fort poids sont listées ; les autres ventes pondérées comptent dans le calcul.</p>
+      <p class="hint estnp">Décochez une vente pour l'écarter, cochez une vente atypique (⚠) pour la reprendre : l'estimation se recalcule aussitôt. Les ${EST_MAX_COMPARABLES} ventes de plus fort poids sont listées, ainsi que les ventes atypiques plus lointaines ; les autres ventes pondérées comptent dans le calcul.</p>
       <div class="estctl estnp"><button type="button" class="sec" id="estAll">Rétablir la sélection par défaut</button></div>
       <div class="tbl"><table id="estTable"><caption class="sr">Ventes comparables, à cocher pour les retenir dans l'estimation</caption>
         <thead><tr><th class="estcol-chk"><span class="sr">Retenir</span></th><th>Date</th><th>Adresse</th><th class="num">Surface</th><th class="num">Pièces</th><th class="num">Prix</th>
@@ -730,10 +730,23 @@ async function estRun(p) {
 // Les ventes atypiques (estMoteur) sont marquées sur les comparables ; le calcul (estRefresh) repasse par estMoteur avec les choix courants.
 function estPondere(p, data) {
   EstS.comps = estMoteur(data.sales, { surf: p.surf, pieces: p.pieces, R: p.R }, { aujourdHui: new Date() }).comps;
-  EstS.shown = EstS.comps.slice(0, EST_MAX_COMPARABLES);
+  EstS.shown = estLignesAffichees(EstS.comps);
+}
+// Lignes du tableau : les EST_MAX_COMPARABLES ventes de plus fort poids, puis les ventes atypiques de rang plus lointain (sinon une
+// vente atypique hors des premières lignes ne pourrait pas être recochée). comps : par poids décroissant (estMoteur).
+const EST_ATYP_LIGNES_MAX = 20; // ventes atypiques lointaines ajoutées au tableau, au plus (les plus fort poids)
+function estLignesAffichees(comps, max = EST_MAX_COMPARABLES, maxAtyp = EST_ATYP_LIGNES_MAX) {
+  const l = comps || [], top = l.slice(0, max);
+  return top.concat(l.slice(max).filter(s => s.atypique).slice(0, maxAtyp));
+}
+// Motif d'une vente hors du calcul : "décochée" (choix de l'utilisateur), "atypique" (écartée par défaut), "" (retenue).
+function estMotifEcart(s, excl, incl) {
+  if (excl.has(s.id)) return "décochée";
+  return s.atypique && !incl.has(s.id) ? "atypique" : "";
 }
 // Vente retenue dans le calcul : non décochée et, si atypique, recochée à la main.
-const estRetenue = s => !EstS.excl.has(s.id) && (!s.atypique || EstS.incl.has(s.id));
+const estRetenue = s => !estMotifEcart(s, EstS.excl, EstS.incl);
+const estLibEcart = s => ({ "décochée": "décochée", atypique: "écartée (atypique)" })[estMotifEcart(s, EstS.excl, EstS.incl)] || "écartée";
 
 // Ajustement DPE (js/verdict.js) : valeur verte du rayon si déjà calculée ou demandée, sinon agrégats de la commune.
 async function estChargerAdj(p, data, rayonForce) {
@@ -782,7 +795,7 @@ function estRender(p, data) {
   const rep = document.getElementById("estReperes"), tk = EstS.token;
   if (rep && typeof verdictReperes === "function")
     verdictReperes({ insee: p.insee, ll: [p.lat, p.lon], type: p.type, el: rep, actif: () => tk === EstS.token && EstS.data === data })
-      .catch(err => { console.error("#estReperes", err); rep.innerHTML = ""; });
+      .catch(err => { console.error("#estReperes", err); rep.innerHTML = ""; rep.hidden = true; });
   if (!EstS.map) estMapInit(); // avant estRefresh : il dessine les ventes sur la carte (sinon carte vide au premier rendu)
   estRefresh();
   setTimeout(() => { if (EstS.map) { EstS.map.invalidateSize(); EstS.map.fitBounds(L.latLng(p.lat, p.lon).toBounds(p.R * 2.2)); } }, 0);
@@ -810,7 +823,7 @@ function estRefresh() {
       <div class="kpi"><div class="k">Comparables retenus</div><div class="v">${c.n}</div>
         <div class="s">Nombre effectif : ${c.nEff.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} · rayon ${p.R} m<br>${estEsc(idxTxt)}</div></div>
     </div>
-    <p class="hint estcount">Le tableau montre les ${Math.min(EstS.comps.length, EST_MAX_COMPARABLES)} comparables de plus fort poids sur ${EstS.comps.length} pondérés (${c.n} retenus dans le calcul) ; l'export CSV les contient tous.</p>`;
+    <p class="hint estcount">Le tableau montre les ${Math.min(EstS.comps.length, EST_MAX_COMPARABLES)} comparables de plus fort poids sur ${EstS.comps.length} pondérés${EstS.shown.length > Math.min(EstS.comps.length, EST_MAX_COMPARABLES) ? `, plus ${EstS.shown.length - EST_MAX_COMPARABLES} vente${EstS.shown.length - EST_MAX_COMPARABLES > 1 ? "s" : ""} atypique${EstS.shown.length - EST_MAX_COMPARABLES > 1 ? "s" : ""} de rang plus lointain (à recocher au besoin ; ${EST_ATYP_LIGNES_MAX} au plus)` : ""} (${c.n} retenus dans le calcul) ; l'export CSV les contient tous.</p>`;
   const ajuste = estRefreshAdj();
   estRefreshVerdict(ajuste);
   document.getElementById("estInvest").href = estLienInvestir(p, (ajuste || c).valeur);
@@ -818,8 +831,8 @@ function estRefresh() {
   // Part du poids total retenue dans le calcul (après plafond ; « écartée » sinon), barre relative à la plus forte part.
   const parts = new Map((c.parts || []).map(x => [String(x.id), x.part])), pmax = Math.max(1e-12, ...parts.values());
   document.querySelectorAll("#estTable tbody tr[data-id] td.estpoids").forEach(td => {
-    const pt = parts.get(td.parentElement.dataset.id) || 0;
-    td.innerHTML = `<span class="estbar" aria-hidden="true"><i style="width:${Math.round(pt / pmax * 100)}%"></i></span> <span>${pt ? (pt * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %" : "écartée"}</span>`;
+    const pt = parts.get(td.parentElement.dataset.id) || 0, sv = parId.get(td.parentElement.dataset.id);
+    td.innerHTML = `<span class="estbar" aria-hidden="true"><i style="width:${Math.round(pt / pmax * 100)}%"></i></span> <span>${pt ? (pt * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %" : sv ? estLibEcart(sv) : "écartée"}</span>`;
   });
   document.querySelectorAll("#estTable tbody tr[data-id]").forEach(tr => { const s = parId.get(tr.dataset.id); tr.classList.toggle("exc", s ? !estRetenue(s) : EstS.excl.has(tr.dataset.id)); });
   history.replaceState(null, "", estBuildHash({ ...p, excl: [...EstS.excl], incl: [...EstS.incl] }));
@@ -869,9 +882,9 @@ function estMapDraw() {
   for (const s of EstS.comps) {
     const exc = !estRetenue(s), top = shown.has(s.id);
     L.circleMarker(s.pos, { radius: top ? 6 : 4, weight: 1, color: "#fff", fillColor: exc ? "#9aa4b2" : top ? "#eb8235" : "#f4c79a", fillOpacity: .9 })
-      .bindTooltip(`${fmtDate(s.date)} · ${estEsc(estAddr(s))} · ${s.surface} m² · ${eur(s.prix)} (${eur(s.m2Now || s.m2)}/m²)${exc ? " · écartée" : ""}`).addTo(EstS.layer);
+      .bindTooltip(`${fmtDate(s.date)} · ${estEsc(estAddr(s))} · ${s.surface} m² · ${eur(s.prix)} (${eur(s.m2Now || s.m2)}/m²)${exc ? " · " + estLibEcart(s) : ""}`).addTo(EstS.layer);
   }
-  L.circleMarker([p.lat, p.lon], { radius: 9, weight: 2, color: "#fff", fillColor: "#1f6feb", fillOpacity: 1 }).bindTooltip(estEsc(p.adresse || "Bien à estimer")).addTo(EstS.layer);
+  L.circleMarker([p.lat, p.lon], { radius: 9, weight: 2, color: "#fff", fillColor: cssVar("--carte", "#1f6feb"), fillOpacity: 1 }).bindTooltip(estEsc(p.adresse || "Bien à estimer")).addTo(EstS.layer);
 }
 
 // ---- Export CSV et impression ----
@@ -921,5 +934,5 @@ function routeEstimer(query) {
 
 if (typeof module !== "undefined") module.exports = { estParseQuery, estBuildHash, estPoids, estQuantilePondere, estCalcul, estLienInvestir,
   estArrondiMille, estEnTeteHtml, estDepartement, estLirePrix, estMoteur, estGroupeEtiq, estGroupesCommune, estGroupesRayon, estAjustementDpe,
-  estChoisirAjustement, estAppliquerAjustement, estModeleDe, estContraste, estErreurs, estPlafonnerPoids, estPartMax, estBornesAtypiques, EST_POIDS_MAX, EST_ATYP_MIN, EST_RAYONS, EST_MAX_COMPARABLES, EST_VV_MIN, EST_NOTE_ETIQ,
+  estChoisirAjustement, estAppliquerAjustement, estModeleDe, estContraste, estErreurs, estPlafonnerPoids, estPartMax, estBornesAtypiques, estLignesAffichees, estMotifEcart, EST_POIDS_MAX, EST_ATYP_MIN, EST_RAYONS, EST_MAX_COMPARABLES, EST_VV_MIN, EST_NOTE_ETIQ,
   EST_RESERVE_CAUSALE };
