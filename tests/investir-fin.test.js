@@ -298,6 +298,27 @@ test("revue 2 (3) : charges totales saisies sans les non récupérables → déd
   proche(I.invCashFlow({ loyer: hc.mensuel, vacance: 0, chargesNR: hc.chargesNR }).cashflow, cf.cashflow);
 });
 
+test("m4 : recettes de location meublée charges récupérables comprises (micro-BIC, LMNP réel) ; location nue hors charges", () => {
+  // Loyer HC 653 €, charges récupérables 636 €/an (53 €/mois), non récupérables 264 €/an, vacance 1 mois, TMI 30 %.
+  const d = { loyerHC: 653, cout: 200000, vacance: 1, gestion: 0, pno: 0, chargesNR: 264, taxe: 0, fin: null, tmi: 30, recup: 636 };
+  const r = I.invRegimes(d), sans = I.invRegimes({ ...d, recup: null });
+  const encHC = 653 * 11, recupEnc = 636 * 11 / 12;
+  // micro-BIC : abattement de 50 % sur loyers + charges récupérables encaissés
+  proche(r[2].impot.base, (encHC + recupEnc) * 0.5);
+  proche(r[2].impot.impot - sans[2].impot.impot, recupEnc * 0.5 * (0.30 + 0.186)); // ≈ 141 €/an de plus (cas de Lille)
+  // LMNP réel : les charges récupérables sont aussi déduites (charges réellement supportées) → résultat inchangé
+  const a = I.invAmortissements({ prix: 150000, fraisEur: 12000, travaux: 0, terrainPct: 15, mobilier: 0, type: "A" });
+  // (la part non remboursée pendant la vacance, 53 €, reste une charge déductible, comme avant)
+  proche(I.invRegimes({ ...d, amort: a })[3].impot.base, encHC - 264 - 636 / 12 - a.total);
+  // Location nue : assiette hors charges, inchangée ; cash-flow et rendement net-net inchangés pour tous les régimes (seul l'impôt bouge)
+  proche(r[0].impot.base, sans[0].impot.base); proche(r[1].impot.base, sans[1].impot.base - 636 / 12);
+  for (const k of [0, 1, 3]) proche(r[k].cf.avantImpot, I.invCashFlow({ loyer: 653, vacance: 1, chargesNR: 264, recup: 636 }).avantImpot);
+  // plafond du micro-BIC apprécié charges comprises
+  const pres = I.invRegimes({ loyerHC: 6900, cout: 900000, vacance: 0, fin: null, tmi: 30, recup: 1200 });
+  assert.equal(pres[2].impot.applicable, false); // 82 800 + 1 200 > 83 600
+  assert.equal(I.invRegimes({ loyerHC: 6900, cout: 900000, vacance: 0, fin: null, tmi: 30 })[2].impot.applicable, true);
+});
+
 test("revue 2 (8) : mentions adaptées au loyer retenu (plafond hors charges)", () => {
   const hc = I.invMentions(true).join(" "), cc = I.invMentions(false).join(" ");
   assert.match(hc, /loyer retenu hors charges moins les charges de copropriété non récupérables/);

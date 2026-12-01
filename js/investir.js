@@ -34,6 +34,12 @@ const INV_FISCAL = {
     // micro-BIC location meublée de longue durée : 77 700 € (revenus 2025), 83 600 € (revenus 2026), abattement 50 % ; LMNP réel, déficit
     // reportable 10 ans sur les seuls revenus de location meublée non professionnelle (page vérifiée le 15/04/2026)
     { url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F32744", lib: "service-public.gouv.fr (location meublée)" },
+    // recettes de location meublée déclarées charges comprises, micro-BIC et réel (page modifiée le 08/07/2026) ; BOFiP :
+    // BOI-BIC-CHAMP-40-10-20260415 § 110 (« total des loyers acquis, le cas échéant charges comprises », art. 38 2 bis CGI)
+    // abattement minimal de 305 € (« Ces abattements ne peuvent être inférieurs à 305 € ») : art. 50-0 du CGI, version en vigueur depuis
+    // le 01/07/2026 (décret n° 2026-562 du 29/06/2026, art. 2), relue sur Légifrance le 01/12/2026
+    { url: "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000054373853", lib: "Légifrance (art. 50-0 du CGI)" },
+    { url: "https://www.impots.gouv.fr/particulier/questions/dois-je-declarer-les-loyers-de-ma-location-meublee-en-incluant-les-charges", lib: "impots.gouv.fr (recettes meublées charges comprises)" },
     // prélèvements sociaux 17,2 % location nue, 18,6 % location meublée (LFSS 2026, loi n° 2025-1403 du 30/12/2025, art. 12 ; page du 17/07/2026)
     { url: "https://www.impots.gouv.fr/particulier/questions/je-donne-un-bien-en-location-dois-je-payer-des-prelevements-sociaux", lib: "impots.gouv.fr (prélèvements sociaux)" },
     // déficit foncier 10 700 €, 21 400 € pour la rénovation énergétique (E, F ou G → A à D) jusqu'aux dépenses payées le 31/12/2027
@@ -437,7 +443,7 @@ function invImpot(regime, d, F = INV_FISCAL) {
 const INV_REGIMES = [
   { cle: "micro-foncier", lib: "Location nue, micro-foncier", note: "abattement forfaitaire de 30 %" },
   { cle: "reel", lib: "Location nue, régime réel", note: "charges, intérêts et assurance emprunteur déduits" },
-  { cle: "micro-bic", lib: "Location meublée, micro-BIC", note: "abattement forfaitaire de 50 %", meuble: true },
+  { cle: "micro-bic", lib: "Location meublée, micro-BIC", note: "abattement forfaitaire de 50 % sur les recettes, charges récupérables comprises", meuble: true },
   { cle: "lmnp-reel", lib: "Location meublée, réel (LMNP)", note: "charges, intérêts et amortissements déduits ; l'amortissement ne crée pas de déficit", meuble: true },
 ];
 
@@ -450,8 +456,17 @@ function invRegimes(d) {
   if (!sansImpot) return [];
   const interets = d.fin ? d.fin.interets1 + d.fin.assurance1 : 0;
   const cout = invNum(d.cout), mob = Math.max(0, invNum(d.mobilier) || 0);
+  // Location meublée (BIC) : les recettes se déclarent charges comprises (« la somme totale que vous avez perçue : le loyer et les
+  // charges locatives éventuelles », impots.gouv.fr, page modifiée le 08/07/2026 ; « total des loyers acquis, le cas échéant charges
+  // comprises, au sens du 2 bis de l'article 38 du CGI », BOI-BIC-CHAMP-40-10-20260415 § 110, vérifiés le 01/12/2026). Les charges
+  // récupérables remboursées par le locataire (hors vacance) s'ajoutent donc aux recettes ; au réel, elles sont aussi déduites (charges
+  // réellement supportées) : résultat inchangé ; en micro-BIC, l'abattement de 50 % porte sur ce total. Location nue (revenus fonciers) :
+  // les charges récupérables remboursées ne sont pas des recettes ; assiette hors charges inchangée.
+  const vac = Math.min(12, Math.max(0, invNum(d.vacance) ?? INV_FIN_DEFAUT.vac));
+  const recupEnc = Math.max(0, invNum(d.recup) || 0) * (12 - vac) / 12;
   return INV_REGIMES.map(R => {
-    const impot = invImpot(R.cle, { loyers: sansImpot.encaisseAn, charges: sansImpot.gestionAn + sansImpot.chargesAn, interets, tmi: d.tmi,
+    const plus = R.meuble ? recupEnc : 0;
+    const impot = invImpot(R.cle, { loyers: sansImpot.encaisseAn + plus, charges: sansImpot.gestionAn + sansImpot.chargesAn + plus, interets, tmi: d.tmi,
       amortissement: d.amort ? d.amort.total : 0 });
     if (!impot.applicable) return { ...R, impot, cf: null, netNet: null };
     const cf = invCashFlow({ loyer: d.loyerHC, vacance: d.vacance, gestion: d.gestion, pno: d.pno, chargesNR: d.chargesNR, taxe: d.taxe,
@@ -673,12 +688,12 @@ function invRepereHtml(S, l, repDvf, d) {
   const r = d.repere;
   if (S.type !== "M" && r) {
     const rn = invNum(r.rendement_brut_pct), px = invNum(r.prix_m2_appartement);
-    h += `<p class="hint">${dvfMsg} Repère de repli : jeu « Rendement locatif brut estimé des appartements, par commune » publié sur data.gouv.fr par Pillr (producteur privé).</p>
+    h += `<p class="hint inv-repere-msg">${dvfMsg} Repère de repli : jeu « Rendement locatif brut estimé des appartements, par commune » publié sur data.gouv.fr par Pillr (producteur privé).</p>
       <ul class="inv-repere">
       <li>Prix au m² des appartements : <b>${m2(px)}</b> (estimateur robuste sur les ventes DVF de 2022 au 1er semestre 2026, ni moyenne ni médiane${r.ventes_appartement != null ? `, ${invEsc(String(r.ventes_appartement))} ventes` : ""}${String(r.etiquette_prix || "").toLowerCase().startsWith("estim") ? ", estimé d'après les communes voisines" : ""}) : non comparable aux médianes de l'onglet Commune</li>
       <li>Rendement brut du jeu : <b>${invPct(rn)}</b> (loyer d'annonce charges comprises${r.millesime_loyer ? ` de la Carte des loyers ${invEsc(String(r.millesime_loyer))}` : ""} × 12 / prix)</li></ul>`;
-  } else if (S.type !== "M" && d.repereErr) h += `<p class="hint">${dvfMsg} Repère de repli (data.gouv.fr) indisponible (${invEsc(d.repereErr)}).</p>`;
-  else h += `<p class="hint">${dvfMsg}</p>`;
+  } else if (S.type !== "M" && d.repereErr) h += `<p class="hint inv-repere-msg">${dvfMsg} Repère de repli (data.gouv.fr) indisponible (${invEsc(d.repereErr)}).</p>`;
+  else h += `<p class="hint inv-repere-msg">${dvfMsg}</p>`;
   return h;
 }
 
@@ -928,7 +943,7 @@ function routeInvestir(query) {
     if (al) h += `<div class="inv-alert ${invEsc(al.level)}" role="note"><b>Étiquette ${invEsc(al.etiquette)} : ${invEsc(al.label)}</b><br>${invEsc(al.detail)}</div>`;
     h += `<ul class="inv-mentions hint">${invMentions(!!(calc && calc.loyer && calc.loyer.hc)).map(m => `<li>${invEsc(m)}</li>`).join("")}</ul>`;
     out.innerHTML = h;
-    if (data.dvfErr || (!data.dvf && data.repereErr)) invRetry(out, () => load());
+    if (data.dvfErr || (!data.dvf && data.repereErr)) invRetry(out.querySelector(".inv-repere-msg") || out, () => load()); // à côté du message (n3)
   }
 
   // --- financement, cash-flow et fiscalité (bloc repliable) ---
@@ -979,7 +994,9 @@ function routeInvestir(query) {
       : c.loyer.base === "saisies" ? " hors charges (loyer d'annonce moins les charges récupérables saisies)"
       : c.loyer.base === "part" ? ` hors charges (loyer d'annonce moins les charges récupérables estimées à ${invEsc(String(S.precup).replace(".", ","))} % des charges saisies : hypothèse)`
       : " charges comprises — approximation : charges de copropriété inconnues, le loyer, l'impôt et le cash-flow sont surestimés (renseignez les charges de copropriété)";
-    h += `<p class="hint">Loyer pris en compte pour tous les régimes (assiette de l'impôt) : ${eurM(lhc.mensuel)}${libLoyer}. LMNP au réel : terrain ${invEsc(String(amort.terrainPct).replace(".", ","))} % du prix${S.terrain == null ? " (hypothèse par défaut)" : ""}, mobilier ${S.mobilier ? invEur(S.mobilier) : "non saisi"}${S.mobilier ? " (ajouté au coût des locations meublées)" : ""}. Rendement net-net : loyers encaissés moins gestion, charges, taxe foncière et impôt, rapportés au coût total ${invEur(cout)}.</p>`;
+    h += `<p class="hint">Loyer pris en compte pour tous les régimes (assiette de l'impôt en location nue) : ${eurM(lhc.mensuel)}${libLoyer}.`
+      + (lhc.recup > 0 ? ` Location meublée : les recettes se déclarent charges comprises, d'où ${invEur(lhc.recup * (12 - Math.min(12, Math.max(0, invNum(S.vac) ?? INV_FIN_DEFAUT.vac))) / 144)} par mois en moyenne de charges récupérables remboursées ajoutées aux recettes (mois vacants exclus) ; au réel, elles sont aussi déduites en charges.` : "")
+      + ` LMNP au réel : terrain ${invEsc(String(amort.terrainPct).replace(".", ","))} % du prix${S.terrain == null ? " (hypothèse par défaut)" : ""}, mobilier ${S.mobilier ? invEur(S.mobilier) : "non saisi"}${S.mobilier ? " (ajouté au coût des locations meublées)" : ""}. Rendement net-net : loyers encaissés moins gestion, charges, taxe foncière et impôt, rapportés au coût total ${invEur(cout)}.</p>`;
     h += `<ul class="inv-mentions hint">${INV_FIN_MENTIONS.map(m => `<li>${invEsc(m)}</li>`).join("")}
       <li>${invEsc(invBaremesTexte())} Sources : ${INV_FISCAL.source.map(x => `<a href="${invEsc(x.url)}" target="_blank" rel="noopener">${invEsc(x.lib)}</a>`).join(", ")}.</li></ul>`;
     finOut.innerHTML = h;
