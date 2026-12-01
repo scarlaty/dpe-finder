@@ -451,7 +451,7 @@ if (typeof document !== "undefined") {
       <li>Prix actualisé : prix ramenés au dernier trimestre de l'indice INSEE-Notaires des prix des logements anciens de la zone la plus locale disponible (${comEsc(comZone(data, type) || "zone non précisée")}).</li>
       <li>Valeur verte : rapprochement des ventes et des DPE (ADEME, base « DPE Logements existants », depuis juillet 2021) par adresse et date ; groupes d'étiquettes A–C, D–E, F–G ; écart affiché seulement avec ${COM_MIN_ECART} ventes ou plus dans chaque groupe comparé.</li>
       <li>Carte : contours des sections cadastrales (cadastre Etalab) ; une section de moins de ${COM_MIN_N} ventes est en gris (données insuffisantes).</li>
-      <li>Limite : le taux de rotation (ventes rapportées au parc de logements) n'est pas encore affiché.</li>
+      <li>Tension locative : zone tendue (zonage « TLV » du ministère, data.gouv), recensement de l'INSEE (API Melodi) et rotation, c'est-à-dire ventes retenues par année complète rapportées au parc de logements du recensement (voir le bloc « Tension locative »).</li>
       <li>Données générées ${meta && meta.genere ? `le ${comEsc(comFmtDate(meta.genere))}` : data.genere ? `le ${comEsc(comFmtDate(data.genere))}` : "automatiquement"}, mises à jour par une action GitHub planifiée. Statistiques indicatives, pas une expertise.</li></ul></details>`;
   }
 
@@ -590,10 +590,11 @@ if (typeof document !== "undefined") {
       }
       const lk = comLiensHash(data.insee, S.type, null);
       h += `<p class="comlinks"><a class="btnlink" href="${comEsc(lk.estimer)}">Estimer un bien dans cette commune</a> <a class="btnlink" href="${comEsc(lk.investir)}">Loyers et rendement</a> <a class="btnlink" id="comLkPro" href="${comEsc(lk.prospection)}">DPE récents</a> <a class="btnlink" href="#/communes?insee=${encodeURIComponent(data.insee)}&amp;type=${S.type === "M" ? "M" : "A"}">Comparer avec d'autres communes</a></p>`;
-      h += `<div id="comPassoires"></div>`;
+      h += `<div id="comTension"></div><div id="comPassoires"></div>`;
       h += comMethodHtml(data, meta, S.type);
       out.innerHTML = h;
       drawCharts();
+      if (typeof tensionRender === "function") tensionRender($c("comTension"), { insee: data.insee, data }); // zone tendue, recensement, rotation
       if (t) {
         $c("comRues") && $c("comRues").addEventListener("click", e => {
           const b = e.target.closest("button[data-sort]");
@@ -629,7 +630,8 @@ if (typeof document !== "undefined") {
       if (!S.insee) { out.innerHTML = `<p class="hint">${plm ? "Choisissez un arrondissement." : "Choisissez une commune pour afficher son marché."}</p>`; return; }
       const indispo = typeof dvfIndisponible === "function" ? dvfIndisponible(null, S.insee) : null;
       if (indispo) {
-        out.innerHTML = `<div class="comabsent" role="note"><p><b>Pas de données DVF pour ${comEsc(nom || "la commune " + S.insee)}.</b></p><p>${comEsc(indispo.message)}</p><p><a class="btnlink" href="#/investir?insee=${encodeURIComponent(S.insee)}">Loyers et rendement de la commune</a></p></div>`; // Estimer repose aussi sur DVF : inutile ici
+        out.innerHTML = `<div class="comabsent" role="note"><p><b>Pas de données DVF pour ${comEsc(nom || "la commune " + S.insee)}.</b></p><p>${comEsc(indispo.message)}</p><p><a class="btnlink" href="#/investir?insee=${encodeURIComponent(S.insee)}">Loyers et rendement de la commune</a></p></div><div id="comTension"></div>`; // Estimer repose aussi sur DVF : inutile ici
+        if (typeof tensionRender === "function") tensionRender($c("comTension"), { insee: S.insee });
         return;
       }
       out.innerHTML = `<p class="hint" role="status">Chargement des données de la commune…</p>`;
@@ -640,7 +642,8 @@ if (typeof document !== "undefined") {
           if (my !== comLoadTok || !actif()) return;
           out.innerHTML = `<div class="comabsent" role="note"><p><b>Pas de données pour ${comEsc(nom || "la commune " + S.insee)}.</b></p>
             <p>Causes possibles : moins de ${COM_MIN_N} ventes de logements retenues sur la période, commune d'Alsace-Moselle (57, 67, 68) ou Mayotte (pas de DVF), ou données par commune pas encore générées (en local : voir le README, section « Données par commune »).</p>
-            <p><a class="btnlink" href="#/estimer">Estimer un bien avec l'onglet Estimer</a></p></div>`;
+            <p><a class="btnlink" href="#/estimer">Estimer un bien avec l'onglet Estimer</a></p></div><div id="comTension"></div>`;
+          if (typeof tensionRender === "function") tensionRender($c("comTension"), { insee: S.insee });
           return;
         }
         cur = { data: r.data };
@@ -648,7 +651,10 @@ if (typeof document !== "undefined") {
         await renderResult();
       }).catch(e => {
         if (my !== comLoadTok || !actif()) return;
-        if (location.protocol === "file:") { out.innerHTML = `<p class="hint" role="status">Les données par commune ne peuvent pas être lues depuis un fichier local : servez le site avec un serveur local (voir le README, section « Données par commune »).</p>`; return; }
+        if (location.protocol === "file:") { out.innerHTML = `<p class="hint" role="status">Les données par commune ne peuvent pas être lues depuis un fichier local : servez le site avec un serveur local (voir le README, section « Données par commune »).</p><div id="comTension"></div>`;
+          if (typeof tensionRender === "function") tensionRender($c("comTension"), { insee: S.insee }); // sans fichier commune : pas de rotation
+          return;
+        }
         out.innerHTML = `<p class="hint" role="status">Impossible de charger les données (${comEsc(e.message)}).</p>`;
         comRetry(out, load);
       });
