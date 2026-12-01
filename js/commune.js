@@ -290,9 +290,13 @@ function comVvModeleHtml(m) {
     if (!(n >= COM_MIN_ECART) || !(Number(m.nDE) >= COM_MIN_ECART) || !Number.isFinite(b) || !(v > 0))
       return `${nom} : non calculé (moins de ${COM_MIN_ECART} ventes)`;
     const pct = (Math.exp(b) - 1) * 100, sig = Math.abs(b) / Math.sqrt(v) >= 1.96;
-    return `${nom} : <b>${comEsc(comPctSigne(pct))}</b>${sig ? "" : " (non significatif)"}`;
+    // Écart appliqué aux estimations : vs la composition moyenne des ventes (un groupe non identifié compte pour 0).
+    const bA = Number.isFinite(Number(m.bAC)) ? Number(m.bAC) : null, bF = Number.isFinite(Number(m.bFG)) ? Number(m.bFG) : null;
+    const cA = bA == null ? 0 : (g === "AC" ? 1 : 0) - (Number(m.pAC) || 0), cF = bF == null ? 0 : (g === "FG" ? 1 : 0) - (Number(m.pFG) || 0);
+    const ens = (Math.exp(cA * (bA || 0) + cF * (bF || 0)) - 1) * 100;
+    return `${nom} : <b>${comEsc(comPctSigne(pct))}</b> vs D–E${sig ? "" : " (non significatif)"}, soit ${comEsc(comPctSigne(ens))} vs l'ensemble`;
   };
-  return `<p>Écart avec les ventes D–E ${z} (modèle sur ${comEsc(comNf(m.n))} ventes${m.nExclus ? `, ${comEsc(comNf(m.nExclus))} atypiques exclues` : ""}) : ${part("AC", "A–C")} ; ${part("FG", "F–G")}. C'est cet écart, et non celui des médianes brutes, qui sert à ajuster les estimations. Corrélation observée, pas un effet causal.</p>`;
+  return `<p>Écart ${z} (modèle sur ${comEsc(comNf(m.n))} ventes${m.nExclus ? `, ${comEsc(comNf(m.nExclus))} atypiques exclues` : ""}) : ${part("AC", "A–C")} ; ${part("FG", "F–G")}. Les estimations sont ajustées de l'écart <b>vs l'ensemble</b> des ventes (l'estimation de base mélange les étiquettes), et non de celui des médianes brutes. Corrélation observée, pas un effet causal.</p>`;
 }
 
 // ---------- Pures : prix par quartier (IRIS, format v3) ----------

@@ -268,7 +268,7 @@ test("estGroupesCommune / estGroupesRayon : normalisation (tous, actualise, mode
   assert.match(estAjustementDpe("G", g, "commune", "c").message, /régénérer/);
   const v4 = { valeurVerte: { A: { ...data.valeurVerte.A, modele: { ...MOD(), bS: -0.1, nZones: 30, nExclus: 4, nAdresses: 900 } } } };
   const g4 = estGroupesCommune(v4, "A");
-  assert.deepEqual(Object.keys(g4.modele).sort(), ["bAC", "bFG", "cAF", "n", "nAC", "nDE", "nFG", "pAC", "pFG", "vAC", "vFG", "zone"]);
+  assert.deepEqual(Object.keys(g4.modele).sort(), ["bAC", "bFG", "cAF", "n", "nAC", "nAdrAC", "nAdrDE", "nAdrFG", "nDE", "nFG", "pAC", "pFG", "vAC", "vFG", "zone"]);
   assert.equal(estAjustementDpe("G", g4, "commune", "c").statut, "ok");
   assert.equal(estGroupesCommune({ valeurVerte: { A: { ...data.valeurVerte.A, modele: { n: 0 } } } }, "A").modele, null);
   const g2 = estGroupesCommune({ valeurVerte: { A: { actualise: false, groupes: data.valeurVerte.A.groupes } } }, "A");
@@ -339,16 +339,49 @@ test("estPlafonnerPoids : aucune vente au-delà de 20 % du total, autres poids i
   near(w2[0], w2[1]); assert.ok(w2.every(v => v / S2 <= EST_POIDS_MAX + 1e-12));
   assert.deepEqual(estPlafonnerPoids([1, 1, 1, 1, 1, 1]), [1, 1, 1, 1, 1, 1]); // rien à écrêter
   assert.deepEqual(estPlafonnerPoids([10, 1, 1, 1]), [10, 1, 1, 1]); // moins de 5 poids : plafond impossible
-  near(Math.max(...estPlafonnerPoids([5, 1, 1, 1, 1])), 1); // 5 poids : égalité
+  // 5 poids : seule solution = égaliser (distance, surface, ancienneté ignorées) → pas de plafond (pas de saut entre 4 et 5 ventes).
+  assert.deepEqual(estPlafonnerPoids([5, 1, 1, 1, 1]), [5, 1, 1, 1, 1]);
+  assert.deepEqual(estPlafonnerPoids([0.9, 0.3, 0.05, 0.01, 0.002]), [0.9, 0.3, 0.05, 0.01, 0.002]);
   assert.deepEqual(estPlafonnerPoids([]), []);
+  // Poids réalistes très inégaux (6 à 12 ventes, 0,002 à 1) : le plafond est toujours respecté (pas d'échec d'arrondi).
+  let g = 5; const u = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
+  for (let i = 0; i < 5000; i++) {
+    const n = 6 + Math.floor(u() * 7), w = Array.from({ length: n }, () => (u() < 0.3 ? 0.002 + u() * 0.05 : 0.05 + u() * 0.95));
+    const c = estPlafonnerPoids(w), S = c.reduce((t, v) => t + v, 0);
+    assert.ok(Math.max(...c) / S <= EST_POIDS_MAX + 1e-9, JSON.stringify(w));
+    assert.ok(c.every((v, j) => v <= w[j] + 1e-15 && (v === w[j] || Math.abs(v - Math.max(...c)) < 1e-12)));
+  }
 });
-test("estBornesAtypiques : barrières de Tukey (1,5 × IQR), au moins 8 valeurs", () => {
-  const b = estBornesAtypiques([3000, 3100, 3200, 3300, 3400, 3500, 3600, 3700, 625]);
-  assert.equal(b.q1, 3100); assert.equal(b.q3, 3500); assert.equal(b.bas, 2500); assert.equal(b.haut, 4100);
+test("estBornesAtypiques : barrières de Tukey sur le log du prix au m², au moins ±15 % autour de la médiane, au moins 8 valeurs", () => {
+  const v = [3000, 3100, 3200, 3300, 3400, 3500, 3600, 3700, 625];
+  const b = estBornesAtypiques(v), l = x => Math.log(x), q1 = l(3100), q3 = l(3500);
+  near(b.q1, 3100, 1e-6); near(b.q3, 3500, 1e-6);
+  near(b.bas, Math.exp(q1 - 1.5 * (q3 - q1)), 1e-6); near(b.haut, Math.exp(q3 + 1.5 * (q3 - q1)), 1e-6);
+  assert.ok(625 < b.bas && 3700 < b.haut);
+  // Échelle log : barrières asymétriques en euros (plus larges vers le haut).
+  assert.ok(b.haut - 3300 > 3300 - b.bas);
+  // Jeu très homogène : une vente à +3 % n'est pas atypique (demi-largeur minimale de 15 %), une à 9 000 l'est.
+  const h = estBornesAtypiques([3000, 3000, 3000, 3000, 3000, 3000, 3100, 9000]);
+  assert.ok(h.bas <= 3000 * 0.85 + 1e-9 && h.haut >= 3000 * 1.15 - 1e-9 && h.haut < 9000);
+  assert.ok(estBornesAtypiques(Array(10).fill(3000)).haut >= 3450 - 1e-9); // dispersion nulle : marge seule
   assert.equal(estBornesAtypiques([1, 2, 3, 4, 5, 6, 7]), null); // moins de EST_ATYP_MIN
   assert.equal(EST_ATYP_MIN, 8);
-  assert.equal(estBornesAtypiques(Array(10).fill(3000)), null); // dispersion nulle
-  assert.equal(estBornesAtypiques([NaN, null, 1, 2]), null);
+  assert.equal(estBornesAtypiques([NaN, null, 1, 2, -5, 0]), null);
+});
+test("estCalcul : parts du poids retenu (après plafond), somme 1", () => {
+  const c = estCalcul([{ id: "a", poids: 10, m2Now: 3000 }, ...[1, 2, 3, 4, 5, 6].map(i => ({ id: "v" + i, poids: 1, m2Now: 3000 + i }))], 50);
+  near(c.parts.reduce((t, x) => t + x.part, 0), 1, 1e-12); near(c.parts[0].part, 0.2, 1e-12); assert.equal(c.parts[0].id, "a");
+});
+test("estAjustementDpe : au moins 10 adresses distinctes dans le groupe du bien et dans D–E ; groupe non identifié = 0", () => {
+  const peu = estAjustementDpe("F", { ...G, modele: MOD({ nAdrFG: 3, nAdrDE: 400 }) });
+  assert.equal(peu.statut, "absent"); assert.match(peu.message, /trop peu d'immeubles/); assert.match(peu.message, /3 adresses F–G/);
+  assert.equal(estAjustementDpe("F", { ...G, modele: MOD({ nAdrFG: 10, nAdrDE: 9 }) }).statut, "absent");
+  assert.equal(estAjustementDpe("F", { ...G, modele: MOD({ nAdrFG: 10, nAdrDE: 10 }) }).statut, "ok");
+  assert.equal(estAjustementDpe("E", { ...G, modele: MOD({ pAC: 0.4, pFG: 0.05, bAC: 0.12, vAC: 0.0001, nAdrDE: 5 }) }).statut, "absent");
+  // A–C présent mais non identifié à zone égale (γ_AC null, p_AC > 0) : F–G reste ajustable, A–C compte pour 0.
+  const m = MOD({ bAC: null, vAC: null }), f = estAjustementDpe("F", { ...G, modele: m });
+  assert.equal(f.statut, "ok"); near(f.ratio, Math.exp((1 - m.pFG) * m.bFG));
+  assert.equal(estAjustementDpe("B", { ...G, modele: m }).statut, "absent");
 });
 test("estMoteur : vente atypique (625 €/m²) signalée, écartée du calcul, recochable ; poids plafonné", () => {
   const v = (id, m2, dist = 100) => ({ id, dist, surface: 60, date: "2026-06-01", pieces: 3, m2, m2Now: m2 });

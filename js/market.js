@@ -486,7 +486,8 @@ function renderMarket({ token, r, ll, R, typeLabel, idx, index, idxErr, all, com
   };
   annexe("#dRendement", typeof renderRendementFiche === "function" ? renderRendementFiche : null, { r, surf, estimation });
   annexe("#dAutresVentes", typeof renderAutresVentes === "function" ? renderAutresVentes : null, { rows, ll, R, comps, typeLabel, index, surf:surfFilter });
-  annexe("#dValeurVerte", typeof renderValeurVerte === "function" ? renderValeurVerte : null, { r, ll, R, sales:all, typeLabel, index });
+  // Mêmes ventes que l'ajustement du verdict (estimation unifiée : prix sans déduction des dépendances) : même modèle, même écart.
+  annexe("#dValeurVerte", typeof renderValeurVerte === "function" ? renderValeurVerte : null, { r, ll, R, sales:u && u.ventes ? u.ventes : all, typeLabel, index });
   // Prix du quartier IRIS du bien et de la commune (agrégats publiés ; IRIS du point demandé à l'IGN, js/verdict.js).
   const rep = $("#mkReperes");
   if (rep && typeof verdictReperes === "function")

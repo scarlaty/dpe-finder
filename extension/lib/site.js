@@ -8,6 +8,7 @@ const VV_MIN_N = 20;         // au moins 20 ventes dans chaque groupe pour affic
 const EST_VV_MIN = typeof VV_MIN_N !== "undefined" ? VV_MIN_N : 20;
 const EST_GROUPES = { AC: "A–C", DE: "D–E", FG: "F–G" };
 const EST_Z95 = 1.96;
+const EST_ADR_MIN = 10; // adresses distinctes minimales dans le groupe du bien et dans D–E (erreurs types regroupées par adresse)
 const EST_RESERVE_CAUSALE = "Corrélation observée, pas un effet causal : l'écart peut aussi refléter l'état, l'étage, l'époque de construction ou les travaux des logements.";
 function estGroupeEtiq(e) {
   const l = String(e || "").trim().toUpperCase();
@@ -16,7 +17,8 @@ function estGroupeEtiq(e) {
 const estNb = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
 function estModeleDe(m) {
   if (!m || typeof m !== "object") return null;
-  const o = { n: estNb(m.n) || 0, nAC: estNb(m.nAC) || 0, nDE: estNb(m.nDE) || 0, nFG: estNb(m.nFG) || 0, bAC: estNb(m.bAC), bFG: estNb(m.bFG),
+  const o = { n: estNb(m.n) || 0, nAC: estNb(m.nAC) || 0, nDE: estNb(m.nDE) || 0, nFG: estNb(m.nFG) || 0,
+    nAdrAC: estNb(m.nAdrAC), nAdrDE: estNb(m.nAdrDE), nAdrFG: estNb(m.nAdrFG), bAC: estNb(m.bAC), bFG: estNb(m.bFG),
     vAC: estNb(m.vAC), vFG: estNb(m.vFG), cAF: estNb(m.cAF) || 0, pAC: estNb(m.pAC) || 0, pFG: estNb(m.pFG) || 0, zone: String(m.zone || "") };
   return o.n > 0 ? o : null;
 }
@@ -34,10 +36,11 @@ function estGroupesCommune(data, type) {
 }
 const estPct = v => Math.abs(v) < 0.05 ? "0 %" : (v >= 0 ? "+" : "−") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %";
 function estContraste(m, g) {
-  const c = [(g === "AC" ? 1 : 0) - m.pAC, (g === "FG" ? 1 : 0) - m.pFG];
-  const b = [m.bAC ?? (m.pAC > 0 ? null : 0), m.bFG ?? (m.pFG > 0 ? null : 0)];
-  if (b.some(v => v == null) || (c[0] && m.vAC == null) || (c[1] && m.vFG == null)) return null;
-  const v = c[0] * c[0] * (m.vAC || 0) + c[1] * c[1] * (m.vFG || 0) + 2 * c[0] * c[1] * m.cAF;
+  if ((g === "AC" && (m.bAC == null || m.vAC == null)) || (g === "FG" && (m.bFG == null || m.vFG == null))) return null;
+  const idA = m.bAC != null && m.vAC != null, idF = m.bFG != null && m.vFG != null;
+  const c = [idA ? (g === "AC" ? 1 : 0) - m.pAC : 0, idF ? (g === "FG" ? 1 : 0) - m.pFG : 0];
+  const b = [idA ? m.bAC : 0, idF ? m.bFG : 0];
+  const v = c[0] * c[0] * (m.vAC || 0) + c[1] * c[1] * (m.vFG || 0) + 2 * c[0] * c[1] * (idA && idF ? m.cAF : 0);
   return { l: c[0] * b[0] + c[1] * b[1], se: Math.sqrt(Math.max(0, v)) };
 }
 function estAjustementDpe(etiq, groupes, source = "", code = "") {
@@ -58,6 +61,10 @@ function estAjustementDpe(etiq, groupes, source = "", code = "") {
   const nG = m["n" + g], nRef = m.nDE;
   Object.assign(r, { nG, nRef, nTous: m.n, zone: m.zone });
   const typo = m.zone === "iris" ? "à surface et quartier IRIS comparables" : "à surface comparable";
+  // Adresses distinctes (fichiers sans ce champ : non vérifiable, seuil de ventes seul).
+  const aG = m["nAdr" + g], aRef = m.nAdrDE;
+  if (nG >= EST_VV_MIN && nRef >= EST_VV_MIN && ((aG != null && aG < EST_ADR_MIN) || (aRef != null && aRef < EST_ADR_MIN)))
+    return { ...r, message: `Ventes concentrées dans trop peu d'immeubles (${nb(aG ?? 0)} adresse${(aG ?? 0) > 1 ? "s" : ""} ${nom}${g === "DE" ? "" : ` et ${nb(aRef ?? 0)} D–E`}, il en faut ${EST_ADR_MIN}) : écart non mesurable de façon fiable, pas d'ajustement.` };
   if (!(nG >= EST_VV_MIN && nRef >= EST_VV_MIN))
     return { ...r, message: g === "DE"
       ? `Échantillon insuffisant (${nb(nRef)} vente${nRef > 1 ? "s" : ""} D–E rattachées à un DPE, il en faut ${EST_VV_MIN}) : pas d'ajustement.`
@@ -128,4 +135,4 @@ function verdictCalcul(prix, surf, est) {
     ecartBorne: position === "sous" ? (p / bas - 1) * 100 : position === "dessus" ? (p / haut - 1) * 100 : 0, message: "" };
 }
 
-if (typeof module !== "undefined") module.exports = { VV_MIN_N, EST_VV_MIN, EST_GROUPES, EST_Z95, EST_RESERVE_CAUSALE, estGroupeEtiq, estNb, estModeleDe, estGroupesDe, estGroupesCommune, estPct, estContraste, estAjustementDpe, estAppliquerAjustement, VD_M2_MIN, vdEur, vdPct, verdictCalcul };
+if (typeof module !== "undefined") module.exports = { VV_MIN_N, EST_VV_MIN, EST_GROUPES, EST_Z95, EST_ADR_MIN, EST_RESERVE_CAUSALE, estGroupeEtiq, estNb, estModeleDe, estGroupesDe, estGroupesCommune, estPct, estContraste, estAjustementDpe, estAppliquerAjustement, VD_M2_MIN, vdEur, vdPct, verdictCalcul };

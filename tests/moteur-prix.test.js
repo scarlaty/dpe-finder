@@ -2,7 +2,7 @@
 // agrégats de commune v4, indices INSEE à Lille, IRIS du point (WFS IGN simulé) et bloc « Prix du quartier et de la commune ».
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { vvModele, valeurVerte, VV_MOD_K } = require("../js/valeurverte.js");
+const { vvModele, valeurVerte, vvEcartEnsemble, VV_MOD_K } = require("../js/valeurverte.js");
 const est = require("../js/estimer.js");
 const A = require("../scripts/communes/agregats.js");
 const { pickIndex, idxNote, IDX } = require("../js/indices.js");
@@ -71,6 +71,38 @@ test("vvModele : erreurs types regroupées par adresse (logements d'un même imm
   assert.ok(Math.sqrt(avec.vFG) > 1.7 * Math.sqrt(sans.vFG), `${avec.vFG} vs ${sans.vFG}`);
   assert.equal(avec.nAdresses, 400);
 });
+test("vvModele : comptes informatifs et adresses distinctes par groupe (garde-fous de l'ajustement)", () => {
+  // F–G : 30 ventes réparties dans 3 immeubles ; zone Z9 entièrement A–C (ventes non informatives pour A–C).
+  const r = alea(9), items = [];
+  for (let i = 0; i < 300; i++) items.push({ g: i % 3 ? "DE" : "AC", y: 4000 * Math.exp(0.1 * r.n()), s: 30 + (i % 50), z: "Z" + (i % 4), a: "D" + i });
+  for (let i = 0; i < 30; i++) items.push({ g: "FG", y: 3600 * Math.exp(0.1 * r.n()), s: 40, z: "Z" + (i % 4), a: "F" + (i % 3) });
+  for (let i = 0; i < 12; i++) items.push({ g: "AC", y: 5000 * Math.exp(0.1 * r.n()), s: 50, z: "Z9", a: "C" + i });
+  const m = vvModele(items, { zone: "iris" });
+  assert.equal(m.nAdrFG, 3); assert.ok(m.nFG >= 28);
+  assert.ok(m.nAC <= 100 && m.pAC > m.nAC / m.n); // les 12 ventes A–C de Z9 comptent dans la part mais pas dans nAC
+  assert.ok(m.nAdrDE >= 190);
+  const g = est.estGroupesRayon({ actualise: true, groupes: { AC: { n: 100 }, DE: { n: 200 }, FG: { n: 30 }, tous: { n: 330, med: 4000 } }, modele: m });
+  assert.match(est.estAjustementDpe("F", g, "", "r").message, /trop peu d'immeubles/);
+});
+test("vvModele : seconde estimation impossible après exclusion → première estimation conservée", () => {
+  // 12 ventes dont 1 aberrante dans une zone de 2 ventes : après exclusion, df < 5 ; le modèle de la 1re estimation est gardé.
+  const r = alea(4), items = [];
+  for (let i = 0; i < 10; i++) items.push({ g: i % 2 ? "DE" : "FG", y: 4000 * Math.exp(0.02 * r.n()), s: 30 + i * 5, z: "A" });
+  items.push({ g: "DE", y: 4000, s: 50, z: "B" }, { g: "FG", y: 400, s: 50, z: "B" });
+  const m = vvModele(items, { zone: "iris" });
+  assert.ok(m); assert.equal(m.nExclus, 0);
+});
+test("vvEcartEnsemble : écart appliqué (vs composition moyenne), groupe non identifié = 0", () => {
+  const m = { bAC: 0.1, bFG: -0.05, pAC: 0.2, pFG: 0.1 };
+  near(vvEcartEnsemble(m, "FG"), (Math.exp(-0.2 * 0.1 + 0.9 * -0.05) - 1) * 100, 1e-9);
+  near(vvEcartEnsemble(m, "DE"), (Math.exp(-0.2 * 0.1 + 0.1 * 0.05) - 1) * 100, 1e-9);
+  assert.equal(vvEcartEnsemble({ ...m, bAC: null }, "AC"), null);
+  near(vvEcartEnsemble({ ...m, bAC: null }, "FG"), (Math.exp(0.9 * -0.05) - 1) * 100, 1e-9);
+  // Cohérence avec estAjustementDpe (même chiffre affiché et appliqué)
+  const M = { ...m, n: 500, nAC: 100, nDE: 350, nFG: 50, vAC: 0.0001, vFG: 0.0001, cAF: 0, zone: "iris" };
+  const a = est.estAjustementDpe("F", { AC: { n: 1 }, DE: { n: 1 }, FG: { n: 1 }, tous: { n: 1 }, actualise: true, modele: M });
+  near(a.pct, vvEcartEnsemble(M, "FG"), 1e-9);
+});
 test("vvModele : cas dégénérés (trop peu de ventes, groupe absent, entrées invalides)", () => {
   assert.equal(vvModele([]), null); assert.equal(vvModele(null), null);
   assert.equal(vvModele(simuler({ n: 9 })), null); // moins de 10 observations utiles
@@ -104,7 +136,7 @@ test("agrégats v4 : valeurVerte.<type>.modele compact, zone IRIS des ventes", (
   assert.equal(A.FORMAT_VERSION, 4);
   const m = vvModele(simuler({ n: 500 }), { zone: "iris" });
   const c = A.modeleCompact(m);
-  assert.deepEqual(Object.keys(c), ["n", "nAC", "nDE", "nFG", "bAC", "bFG", "vAC", "vFG", "cAF", "pAC", "pFG", "bS", "nZones", "nAdresses", "nExclus", "zone"]);
+  assert.deepEqual(Object.keys(c), ["n", "nAC", "nDE", "nFG", "nAdrAC", "nAdrDE", "nAdrFG", "bAC", "bFG", "vAC", "vFG", "cAF", "pAC", "pFG", "bS", "nZones", "nAdresses", "nExclus", "zone"]);
   assert.equal(c.bFG, Number(m.bFG.toPrecision(6))); assert.equal(c.pAC, Number(m.pAC.toFixed(4)));
   assert.equal(A.modeleCompact(null), null);
   // Le modèle publié donne le même ajustement que le modèle complet (arrondis négligeables).
@@ -234,11 +266,14 @@ test("verdictReperes : agrégats + IRIS du point, rien sans agrégats, pas de re
 
 // ---- Vue Commune : écart à typologie comparable ----
 test("comVvModeleHtml : écarts A–C et F–G à surface et quartier comparables, significativité, réserve", () => {
-  const m = { n: 2627, nAC: 596, nDE: 1879, nFG: 152, bAC: Math.log(1.106), vAC: 0.011 ** 2, bFG: Math.log(0.948), vFG: 0.018 ** 2, zone: "iris", nExclus: 43 };
+  const m = { n: 2627, nAC: 596, nDE: 1879, nFG: 152, bAC: Math.log(1.106), vAC: 0.011 ** 2, bFG: Math.log(0.948), vFG: 0.018 ** 2, zone: "iris", nExclus: 43,
+    pAC: 596 / 2627, pFG: 152 / 2627 };
   const h = C.comVvModeleHtml(m);
+  assert.match(h, /\+8,4 % vs l'ensemble/); assert.match(h, /−7,1 % vs l'ensemble/); // chiffres appliqués aux estimations (Lille)
   assert.match(h, /surface et quartier IRIS comparables/); assert.match(h, /\+10,6 %/); assert.match(h, /−5,2 %/);
+  assert.match(h, /vs l'ensemble/); // l'écart appliqué aux estimations est aussi affiché
   assert.match(h, /43 atypiques exclues/); assert.match(h, /pas un effet causal/); assert.doesNotMatch(h, /non significatif/);
-  assert.match(C.comVvModeleHtml({ ...m, bFG: Math.log(0.98) }), /−2 %<\/b> \(non significatif\)/);
+  assert.match(C.comVvModeleHtml({ ...m, bFG: Math.log(0.98) }), /−2 %<\/b> vs D–E \(non significatif\)/);
   assert.match(C.comVvModeleHtml({ ...m, nFG: 12 }), /F–G : non calculé/);
   assert.match(C.comVvModeleHtml({ ...m, zone: "" }), /à surface comparable/);
   assert.equal(C.comVvModeleHtml(null), ""); assert.equal(C.comVvModeleHtml({ n: 0 }), "");

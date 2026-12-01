@@ -247,7 +247,7 @@ function valeurVerteType(sales, dpes, irisDeVente = null) {
 function modeleCompact(m) {
   if (!m) return null;
   const sig = v => v == null || !Number.isFinite(v) ? null : Number(v.toPrecision(6));
-  return { n: m.n, nAC: m.nAC, nDE: m.nDE, nFG: m.nFG, bAC: sig(m.bAC), bFG: sig(m.bFG), vAC: sig(m.vAC), vFG: sig(m.vFG), cAF: sig(m.cAF),
+  return { n: m.n, nAC: m.nAC, nDE: m.nDE, nFG: m.nFG, nAdrAC: m.nAdrAC, nAdrDE: m.nAdrDE, nAdrFG: m.nAdrFG, bAC: sig(m.bAC), bFG: sig(m.bFG), vAC: sig(m.vAC), vFG: sig(m.vFG), cAF: sig(m.cAF),
     pAC: Number(m.pAC.toFixed(4)), pFG: Number(m.pFG.toFixed(4)), bS: sig(m.bS), nZones: m.nZones, nAdresses: m.nAdresses, nExclus: m.nExclus, zone: m.zone };
 }
 

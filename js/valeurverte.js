@@ -148,7 +148,9 @@ function valeurVerte(sales, dpes, cache = null, opts = {}) {
   const nVentes = (sales || []).length;
   const zone = typeof opts.zone === "function" ? opts.zone : null;
   const adr = vvFn("addrKey");
-  const modele = vvModele(used.map(x => ({ g: x.m.groupe, y: val(x.s), s: x.s.surface, z: zone ? zone(x.s) : null, a: adr(x.s.numero, x.s.voie, x.s.suffixe) || null })),
+  // Avec des zones (agrégats de la commune), les ventes hors de toute zone (position hors contours IRIS) sont écartées du modèle.
+  const pourModele = zone ? used.filter(x => zone(x.s) != null) : used;
+  const modele = vvModele(pourModele.map(x => ({ g: x.m.groupe, y: val(x.s), s: x.s.surface, z: zone ? zone(x.s) : null, a: adr(x.s.numero, x.s.voie, x.s.suffixe) || null })),
     { zone: zone ? opts.typeZone || "zone" : "" });
   return { nVentes, nRattachees: matched.length, nUtilisees: used.length, nAmbigues: ambigu, nApprox: matched.filter(x => x.m.approx).length,
     taux: nVentes ? matched.length / nVentes : 0, actualise, groupes, modele };
@@ -233,8 +235,9 @@ const vvMediane = a => { if (!a.length) return null; const s = [...a].sort((x, y
 // items : [{ g: "AC" | "DE" | "FG", y: prix au m² (> 0), s: surface (> 0), z: zone (facultatif), a: adresse (facultatif, groupe de
 //   l'erreur type) }] ; opts.zone : libellé du type de zone
 // ("iris" ou ""). → null si le modèle n'est pas estimable, sinon (valeurs non arrondies) :
-// { n, nAC, nDE, nFG, bAC, bFG (log-écarts vs D–E, null si groupe absent), vAC, vFG, cAF (variances et covariance), pAC, pFG (parts
-//   des groupes dans l'échantillon), bS (élasticité à la surface), nZones, nExclus, zone }
+// { n, nAC, nDE, nFG (ventes informatives par groupe), nAdrAC, nAdrDE, nAdrFG (leurs adresses distinctes), bAC, bFG (log-écarts vs
+//   D–E, null si groupe non identifié), vAC, vFG, cAF (variances et covariance), pAC, pFG (parts des groupes dans l'échantillon),
+//   bS (élasticité à la surface), nZones, nAdresses, nExclus, zone }
 function vvModele(items, opts = {}) {
   const rows = [];
   for (const it of items || []) {
@@ -250,17 +253,31 @@ function vvModele(items, opts = {}) {
     const hors = new Set();
     f1.idx.forEach((i, t) => { if (Math.abs(f1.e[t] - med) > VV_MOD_K * sigma) hors.add(i); });
     if (hors.size) {
-      base = rows.filter((_, i) => !hors.has(i));
-      nExclus = hors.size;
-      f = vvMco(base);
-      if (!f) return null;
+      const f2 = vvMco(rows.filter((_, i) => !hors.has(i)));
+      // Seconde estimation impossible (degrés de liberté, zone devenue isolée) : on garde la première, sans exclusion.
+      if (f2) { f = f2; base = rows.filter((_, i) => !hors.has(i)); nExclus = hors.size; }
     }
   }
   const util = f.idx.map(i => base[i]);
-  const nb = g => util.filter(r => r.g === g).length;
-  const n = util.length, nAC = nb("AC"), nFG = nb("FG");
-  return { n, nAC, nDE: nb("DE"), nFG, bAC: f.b[1], bFG: f.b[2], vAC: f.V[1][1], vFG: f.V[2][2], cAF: f.V[1][2] ?? 0,
-    pAC: n ? nAC / n : 0, pFG: n ? nFG / n : 0, bS: f.b[0], nZones: f.nZones, nAdresses: f.nGroupes, nExclus, zone: opts.zone || "" };
+  // Comptes « informatifs » (garde-fous de js/estimer.js) : une vente n'identifie l'écart de son groupe que si sa zone contient aussi
+  // des ventes d'autres groupes (sinon son indicatrice centrée est nulle). nAdr* : adresses distinctes parmi ces ventes (les erreurs
+  // types sont regroupées par adresse : 21 ventes dans 3 immeubles ne valent pas 21 observations indépendantes).
+  const parZone = new Map();
+  for (const r of util) { const k = r.z == null ? "" : String(r.z); (parZone.get(k) || parZone.set(k, []).get(k)).push(r); }
+  const info = { AC: [], DE: [], FG: [] };
+  for (const l of parZone.values()) for (const g of ["AC", "DE", "FG"]) if (l.some(r => r.g !== g)) for (const r of l) if (r.g === g) info[g].push(r);
+  const adr = l => new Set(l.map((r, i) => r.a == null || r.a === "" ? "#" + i : "a:" + r.a)).size;
+  const n = util.length, nb = g => util.filter(r => r.g === g).length;
+  return { n, nAC: info.AC.length, nDE: info.DE.length, nFG: info.FG.length, nAdrAC: adr(info.AC), nAdrDE: adr(info.DE), nAdrFG: adr(info.FG),
+    bAC: f.b[1], bFG: f.b[2], vAC: f.V[1][1], vFG: f.V[2][2], cAF: f.V[1][2] ?? 0,
+    pAC: n ? nb("AC") / n : 0, pFG: n ? nb("FG") / n : 0, bS: f.b[0], nZones: f.nZones, nAdresses: f.nGroupes, nExclus, zone: opts.zone || "" };
+}
+// Écart du groupe g avec la composition moyenne des ventes du modèle (celui qu'applique l'ajustement de l'estimation, js/estimer.js) :
+// exp((indicatrice − p) · γ) − 1, en % ; un autre groupe non identifié (γ null) compte pour 0. null si γ du groupe g manque.
+function vvEcartEnsemble(m, g) {
+  if ((g === "AC" && m.bAC == null) || (g === "FG" && m.bFG == null)) return null;
+  const cA = m.bAC == null ? 0 : (g === "AC" ? 1 : 0) - m.pAC, cF = m.bFG == null ? 0 : (g === "FG" ? 1 : 0) - m.pFG;
+  return (Math.exp(cA * (m.bAC || 0) + cF * (m.bFG || 0)) - 1) * 100;
 }
 
 function vvQuantile(arr, q) {
@@ -344,13 +361,14 @@ function renderValeurVerte({ r, ll, R, sales, typeLabel, index, el }) {
 // Écart à surface comparable (modèle vvModele du rayon) : celui qui sert à l'ajustement de l'estimation. "" sans modèle.
 function vvModeleHtml(m) {
   if (!m || !(m.n > 0)) return "";
+  const pc = v => (v >= 0 ? "+" : "−") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %";
   const part = (g, nom) => {
     const b = m["b" + g], v = m["v" + g], n = m["n" + g] || 0;
     if (!(n >= VV_MIN_N) || !(m.nDE >= VV_MIN_N) || b == null || !(v > 0)) return `${nom} : non calculé (moins de ${VV_MIN_N} ventes)`;
-    const pct = (Math.exp(b) - 1) * 100;
-    return `${nom} : <b>${(pct >= 0 ? "+" : "−") + Math.abs(pct).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %</b>${Math.abs(b) / Math.sqrt(v) >= 1.96 ? "" : " (non significatif)"}`;
+    const e = vvEcartEnsemble(m, g);
+    return `${nom} : <b>${pc((Math.exp(b) - 1) * 100)}</b> vs D–E${Math.abs(b) / Math.sqrt(v) >= 1.96 ? "" : " (non significatif)"}${e != null ? `, soit ${pc(e)} vs l'ensemble` : ""}`;
   };
-  return `<p>Écart avec les ventes D–E <b>à surface comparable</b> (modèle sur ${m.n} ventes${m.nExclus ? `, ${m.nExclus} atypique${m.nExclus > 1 ? "s" : ""} exclue${m.nExclus > 1 ? "s" : ""}` : ""}) : ${part("AC", "A–C")} ; ${part("FG", "F–G")}. C'est cet écart, et non celui des médianes du tableau, qui sert à ajuster l'estimation.</p>`;
+  return `<p>Écart <b>à surface comparable</b> (modèle sur ${m.n} ventes${m.nExclus ? `, ${m.nExclus} atypique${m.nExclus > 1 ? "s" : ""} exclue${m.nExclus > 1 ? "s" : ""}` : ""}) : ${part("AC", "A–C")} ; ${part("FG", "F–G")}. L'ajustement de l'estimation applique l'écart <b>vs l'ensemble</b> des ventes (l'estimation de base mélange les étiquettes), et non celui des médianes du tableau.</p>`;
 }
 
 function vvHtml(v, res, { R, tl, actualisable }) {
@@ -379,4 +397,4 @@ function vvHtml(v, res, { R, tl, actualisable }) {
       <p><b>Corrélation observée, pas un effet causal</b> : l'écart reflète aussi le quartier, la surface, l'étage, l'état et l'époque du bien. Les DPE d'avant juillet 2021 relèvent d'une autre base et ne sont pas cherchés : les ventes anciennes sont moins souvent rattachées. Ce n'est <u>pas une expertise</u>.</p></details>`;
 }
 
-if (typeof module !== "undefined") module.exports = { indexDpes, resetValeurVerte, groupeEtiq, etiquetteVente, matchDpeVente, valeurVerte, vvModele, vvMco, VV_MIN_N, VV_MOD_K };
+if (typeof module !== "undefined") module.exports = { indexDpes, resetValeurVerte, groupeEtiq, etiquetteVente, matchDpeVente, valeurVerte, vvModele, vvMco, vvEcartEnsemble, VV_MIN_N, VV_MOD_K };

@@ -21,12 +21,16 @@ Modèle hédonique simple, estimé sur les mêmes ventes rattachées à un DPE q
 
 - **zone** = quartier IRIS de la vente dans les agrégats de la commune (effet fixe, centrage intra-IRIS ; IRIS d'une seule vente
   ignorés) ; une seule zone dans le rayon autour du bien (déjà local). Commune non découpée : une seule zone.
-- **Robustesse** : 1re estimation, exclusion des résidus > 3,5 écarts robustes (1,4826 × MAD), 2e estimation.
+- **Robustesse** : 1re estimation, exclusion des résidus > 3,5 écarts robustes (1,4826 × MAD), 2e estimation (si elle échoue, la
+  1re est conservée). Ventes hors contours IRIS exclues du modèle communal. Un groupe présent mais non identifié à zone égale
+  compte pour γ = 0 dans la composition moyenne (n'empêche plus l'ajustement des autres groupes).
 - **Erreurs types** robustes regroupées par adresse (`addrKey`) : les logements d'un même immeuble partagent bâti, état et souvent
   étiquette ; correction G / (G − 1) × (n − 1) / (n − k).
 - **Ratio appliqué** = exp(γ_g − p_AC γ_AC − p_FG γ_FG) (écart à la composition moyenne, car l'estimation de base mélange les
   étiquettes) ; erreur type √(c′Vc) ; fourchette élargie en quadrature (inchangé).
-- **Garde-fous inchangés** : ≥ 20 ventes dans le groupe du bien et dans D–E (comptées dans le modèle), signe (pas de décote si
+- **Garde-fous** : ≥ 20 ventes *informatives* dans le groupe du bien et dans D–E (ventes d'une zone contenant aussi d'autres
+  groupes : seules elles identifient l'écart) **et ≥ 10 adresses distinctes** dans chacun (ajout après revue : 21 ventes dans
+  3 immeubles donnaient 24 % de faux positifs à 1,96 avec des erreurs types regroupées), signe (pas de décote si
   γ_FG ≥ 0, pas de prime si γ_AC ≤ 0), significativité 95 % (|γ| ≥ 1,96 erreur type ; D–E contre la composition moyenne), prix
   actualisés. Choix rayon / commune inchangé (`estChoisirAjustement` : rayon s'il est probant).
 - **Commune** : nouveau champ `valeurVerte.<type>.modele`, **format v4** (`FORMAT_VERSION` = 4 : le contrôle mensuel reconstruit tout).
@@ -36,7 +40,10 @@ Modèle hédonique simple, estimé sur les mêmes ventes rattachées à un DPE q
   d'effet fixe dans le modèle communal.
 - **Réserve affichée partout** : « Corrélation observée, pas un effet causal » (`EST_RESERVE_CAUSALE`) dans le bloc d'ajustement
   (fiche, Estimer), la méthode d'Estimer, la valeur verte du rayon, la vue Commune et les mentions de l'extension quand un ajustement
-  est appliqué. L'écart brut des médianes reste affiché « pour information ».
+  est appliqué. L'écart brut des médianes reste affiché « pour information ». Les vues Commune et « Effet de l'étiquette » (rayon)
+  affichent l'écart vs D–E **et** l'écart vs l'ensemble effectivement appliqué (Lille F–G : −5,2 % vs D–E, soit −7 % vs l'ensemble) ;
+  le bloc du rayon utilise les mêmes ventes que l'ajustement (sans déduction des dépendances).
+- **Limite rappelée** (commentaire et méthode d'Estimer) : les parts p sont celles des ventes de la source, pas celles des comparables.
 
 ### Effet sur des cas réels (avant / après)
 
@@ -179,15 +186,19 @@ Médianes brutes A–C / D–E / F–G / tous : 5726 / 5910 / 6163 / 5900 €/m�
 ## A3 — comparables atypiques
 
 - **Détection** (`estBornesAtypiques`) : prix au m² (actualisé, à défaut à la date) hors des barrières de Tukey
-  [Q1 − 1,5 IQR ; Q3 + 1,5 IQR], quartiles non pondérés de **toutes** les ventes pondérées du jeu (décocher une vente ne déplace pas
-  les barrières), à partir de 8 ventes.
+  [Q1 − 1,5 IQR ; Q3 + 1,5 IQR] calculées sur le **logarithme** du prix (distribution étirée vers le haut), élargies au besoin à
+  ±15 % autour de la médiane (jeu homogène), quartiles non pondérés de **toutes** les ventes pondérées du jeu (décocher une vente ne
+  déplace pas les barrières), à partir de 8 ventes.
 - **Traitement** (`estMoteur`) : vente atypique **écartée** du calcul par défaut, avec avertissement chiffré ; drapeau « ⚠ atypique »
   dans les tableaux d'Estimer et de l'onglet Marché, mention dans la carte « Estimation du bien ». Dans Estimer, la case de la vente
   est décochée et peut être recochée (paramètre `incl` du hash, conservé dans le lien) ; « Tout recocher » remet l'état par défaut.
 - **Plafond de poids** (`estPlafonnerPoids`, `estCalcul`) : aucune vente ne porte plus de 20 % du poids total (écrêtage exact des
-  plus gros poids), dès 5 comparables ; avertissement si un poids est écrêté.
-- Essai réel : fiche Lille (Rue Pierre Mauroy, 300 m) 4 ventes écartées (hors 1 877 – 6 320 €/m²) sur 265 ; Estimer Lille 500 m :
-  16 sur 543 ; Lyon 3e 150 m : en recochant une vente atypique, 178 k€ → 184 k€.
+  plus gros poids, sommes recalculées sans dérive d'arrondi), à partir de 6 comparables (à 5, la seule solution égaliserait tous les
+  poids) ; avertissement si un poids est écrêté. La colonne « Part du poids » d'Estimer et le CSV montrent la part réellement
+  retenue (après plafond ; « écartée » sinon). Bouton « Rétablir la sélection par défaut » (ex-« Tout recocher »).
+- Essai réel : fiche Lille (Rue Pierre Mauroy, 300 m) 4 ventes écartées (hors 2 353 – 7 006 €/m²) sur 265 ; fiche Lyon 3e : 3
+  (hors 2 037 – 10 156 €/m²) ; Estimer Lille 500 m : 24 sur 543 ; Lyon 3e 150 m : en recochant la vente atypique affichée,
+  184 k€ → 178 k€, état conservé dans le lien (`incl`).
 
 ## A12 — indices INSEE à Lille
 
@@ -237,6 +248,28 @@ inchangée : l'agglomération est réduite à la ville-centre (Roubaix, Tourcoin
   ajustement F −7 % / −10,6 %, valeur verte du rayon), Estimer avec une adresse saisie (Lille, 45 m², F, 500 m) et Lyon 3e (case
   atypique, `incl`, rechargement du lien, « Tout recocher »), vue Commune de Lille : console sans erreur.
 - Extension : `scripts/extension/essai-navigateur.js` : 63 vérifications réussies.
+
+## Revue adversariale indépendante
+
+Agent distinct, lecture seule : algèbre de `vvMco` identique à une régression de référence (indicatrices de zone explicites,
+sandwich regroupé) à 1e-13 ; contraste et variance c′Vc corrects ; bas ≤ centre ≤ haut sur 5 000 tirages ; ordre lat/lon du WFS
+correct ; échappement correct. Verdict initial : non fusionnable. Corrigé :
+
+- MAJEUR M1 : plafond de poids non appliqué à 5 comparables (arrondi, 38 % des cas) et saut entre 4 et 5 ventes → plafond à partir
+  de 6, sommes suffixes, test sur 5 000 jeux de poids.
+- MAJEUR M2 : seuil de 20 ventes sans contrôle du nombre d'immeubles → ≥ 10 adresses distinctes par groupe (`nAdrAC/DE/FG`, publiés).
+- m1 (comptes non informatifs ; groupe non identifié bloquant les autres), m2 (chiffre affiché ≠ chiffre appliqué ; ventes du bloc
+  rayon), m4 (limite de composition), m5 (Tukey en log + marge 15 %), m6 (part de poids affichée), m8 (repli sur la 1re
+  estimation), n1 (ventes hors IRIS), n3 (libellé du bouton).
+
+Non corrigés (signalés) :
+- m3 : la vue Passoires (js/passoires.js, `pasContext`) calcule encore sa décote par le rapport brut des médianes F–G / D–E de la
+  commune ; à migrer vers `modele` dans un lot suivant (Lille : ≈ −4 % brut contre −7 % appliqué par la fiche).
+- m7 : l'ajustement depuis la commune disparaît du site et de l'extension tant que l'archive n'est pas reconstruite en v4 (voir
+  ci-dessous).
+- n2 (constante non comptée dans la correction en zone unique, négligeable), n4 (modèle publié même si inutilisable, `bS` /
+  `nZones` non lus), n5 (région de repères vide sans données ; annonce de « Recherche du quartier… »), n7 (réponse WFS vide mise en
+  cache 30 jours), n3 partiel (une vente atypique hors des 40 lignes affichées ne peut pas être recochée).
 
 ## Après fusion
 
