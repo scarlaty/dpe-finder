@@ -122,7 +122,7 @@ Non corrigé (signalé) :
 |---|---|---|
 | Restent ouverts après le lot « suivi Investir » : n5 Investir (ordre de repli d'`invRepereDvf`, justifié) ; n2 (constante en zone unique, justifié) ; n4 (modèle publié même inutilisable, diagnostics `bS`/`nZones` non lus) ; parts de composition prises sur la source ; recettes meublées sous-estimées quand les charges ne sont pas saisies | #16, #20, suivi | Voir docs/lots/suivi-investir.md |
 
-et, dans le paragraphe d'introduction de la section, ajouter le lien « [suivi Investir](lots/suivi-investir.md) ».
+et, dans le paragraphe d'introduction de la section, ajouter le lien « `[suivi Investir](lots/suivi-investir.md)` ».
 
 **ROADMAP.md** (journal des lots) : « Suivi Investir et moteur de prix (01/12/2026) : Passoires sur le modèle v4 de la valeur
 verte (Lille −7 % comme la fiche, repli explicite sur les médianes pour les données antérieures au format v4) ; recettes meublées
