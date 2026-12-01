@@ -410,3 +410,19 @@ test("estMoteur : vente atypique (625 €/m²) signalée, écartée du calcul, r
   // Bornes calculées sur toutes les ventes pondérées : décocher une vente ne déplace pas les barrières.
   assert.deepEqual(estMoteur(ventes, cible, { aujourdHui: NOW, excl: ["v8"] }).bornes, m.bornes);
 });
+
+test("tableau d'Estimer : ventes atypiques au-delà des 40 premières lignes ajoutées (recochables) ; motif d'exclusion distinct", () => {
+  const { estLignesAffichees, estMotifEcart } = require("../js/estimer.js");
+  const comps = Array.from({ length: 50 }, (_, i) => ({ id: "s" + i, atypique: i === 3 || i === 45 || i === 47 }));
+  const l = estLignesAffichees(comps);
+  assert.equal(l.length, 42);
+  assert.deepEqual(l.slice(40).map(s => s.id), ["s45", "s47"]);
+  assert.deepEqual(estLignesAffichees(comps.slice(0, 10)).map(s => s.id), comps.slice(0, 10).map(s => s.id));
+  assert.deepEqual(estLignesAffichees(null), []);
+  const excl = new Set(["s1", "s3"]), incl = new Set(["s45"]);
+  assert.equal(estMotifEcart(comps[1], excl, incl), "décochée");
+  assert.equal(estMotifEcart(comps[3], excl, incl), "décochée"); // atypique et décochée : choix de l'utilisateur
+  assert.equal(estMotifEcart(comps[47], excl, incl), "atypique");
+  assert.equal(estMotifEcart(comps[45], excl, incl), ""); // atypique recochée
+  assert.equal(estMotifEcart(comps[0], excl, incl), "");
+});

@@ -118,6 +118,24 @@ test("cacheFetchText : deuxième appel servi par le cache, sans requête", async
   assert.equal(n, 1);
 });
 
+test("cacheFetchText : ttlSelon fixe la durée selon le contenu (réponse IRIS vide gardée un jour, n7)", async () => {
+  const V = require("../js/verdict.js");
+  const b = memBackend(); C.cacheSetBackend(b);
+  const vide = JSON.stringify({ features: [] }), un = JSON.stringify({ features: [{ properties: { code_iris: "593500101" } }] });
+  const t0 = Date.now();
+  await withFetch(async u => resp(200, u.endsWith("vide") ? vide : un), async () => {
+    await C.cacheFetchText("https://x/iris-vide", V.VD_IRIS_TTL, { ttlSelon: V.verdictIrisTtl });
+    await C.cacheFetchText("https://x/iris-un", V.VD_IRIS_TTL, { ttlSelon: V.verdictIrisTtl });
+    await C.cacheFetchText("https://x/sans", 5000, { ttlSelon: () => NaN }); // durée invalide : ttlMs
+  })();
+  const exp = k => b.m.get(C.cacheKey(k)).exp - t0;
+  assert.ok(exp("https://x/iris-vide") <= V.VD_IRIS_TTL_VIDE + 1000 && exp("https://x/iris-vide") > V.VD_IRIS_TTL_VIDE - 60000);
+  assert.ok(exp("https://x/iris-un") > V.VD_IRIS_TTL - 60000);
+  assert.ok(exp("https://x/sans") <= 6000);
+  assert.equal(V.verdictIrisTtl("pas du json"), V.VD_IRIS_TTL_VIDE);
+  assert.equal(V.verdictIrisTtl(JSON.stringify({ features: [{}, {}] })), V.VD_IRIS_TTL_VIDE);
+});
+
 test("cacheFetchText : une erreur HTTP n'est jamais mise en cache et porte le nom de la source", async () => {
   const b = memBackend(); C.cacheSetBackend(b);
   await withFetch(async () => resp(500), async () => {

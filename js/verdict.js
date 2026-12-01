@@ -170,6 +170,13 @@ function verdictResultatHtml(v, opts = {}) {
 // ventes aux IRIS lors de la construction des agrégats : un bien proche d'une limite peut tomber dans le quartier voisin.
 const VD_IRIS_WFS = "https://data.geopf.fr/wfs/ows";
 const VD_IRIS_TTL = 30 * 864e5;
+// Réponse sans exactement un IRIS (aucun : service dégradé ou point hors contours ; deux : point sur une limite) : gardée un jour
+// seulement, pour qu'une réponse vide transitoire ne masque pas le quartier pendant 30 jours (n7).
+const VD_IRIS_TTL_VIDE = 864e5;
+const verdictIrisTtl = texte => {
+  try { const j = JSON.parse(texte); return j && Array.isArray(j.features) && j.features.length === 1 ? VD_IRIS_TTL : VD_IRIS_TTL_VIDE; }
+  catch { return VD_IRIS_TTL_VIDE; }
+};
 // URL de la requête « IRIS contenant le point » (ll = [lat, lon] ; CQL en EPSG:4326, ordre latitude longitude ; sans géométrie).
 function verdictIrisUrl(ll) {
   const q = new URLSearchParams({ SERVICE: "WFS", VERSION: "2.0.0", REQUEST: "GetFeature", TYPENAMES: "STATISTICALUNITS.IRIS:contours_iris",
@@ -249,7 +256,7 @@ function verdictIrisDuPoint(ll, insee) {
   if (!ll || !Number.isFinite(Number(ll[0])) || !Number.isFinite(Number(ll[1]))) return Promise.resolve(null);
   const url = verdictIrisUrl(ll), k = url + "|" + String(insee || "");
   if (!VdS.iris.has(k)) {
-    const p = (typeof cacheFetchJson === "function" ? cacheFetchJson(url, VD_IRIS_TTL, { nom: "IGN IRIS" })
+    const p = (typeof cacheFetchJson === "function" ? cacheFetchJson(url, VD_IRIS_TTL, { nom: "IGN IRIS", ttlSelon: verdictIrisTtl })
       : fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error("IGN IRIS HTTP " + r.status)))).then(j => verdictIrisLire(j, insee));
     VdS.iris.set(k, p);
     p.catch(() => VdS.iris.delete(k));
@@ -257,17 +264,19 @@ function verdictIrisDuPoint(ll, insee) {
   return VdS.iris.get(k);
 }
 // Remplit el avec le bloc « Prix du quartier et de la commune ». actif() : faux si la fiche ou l'estimation a changé entre-temps.
+// La région (section aria-label) est masquée tant qu'elle est vide : pas de repère de navigation vide sans données (n5).
 async function verdictReperes({ insee, ll, type, el, actif = () => true }) {
   if (!el) return;
+  const poser = html => { el.innerHTML = html; el.hidden = !html; };
   const data = await verdictCommune(insee);
   if (!actif()) return;
-  if (!data) { el.innerHTML = ""; return; }
+  if (!data) { poser(""); return; }
   const decoupee = Array.isArray(data.iris);
-  if (!decoupee || !ll) { el.innerHTML = verdictReperesHtml({ data, type, iris: null }); return; }
-  el.innerHTML = verdictReperesHtml({ data, type, chargement: true });
+  if (!decoupee || !ll) { poser(verdictReperesHtml({ data, type, iris: null })); return; }
+  poser(verdictReperesHtml({ data, type, chargement: true }));
   let iris = null, irisErr = false;
   try { iris = await verdictIrisDuPoint(ll, insee); } catch (e) { irisErr = true; console.warn("IRIS du bien", e); }
-  if (actif()) el.innerHTML = verdictReperesHtml({ data, type, iris, irisErr });
+  if (actif()) poser(verdictReperesHtml({ data, type, iris, irisErr }));
 }
 
 // Ajustement DPE pour un bien. mode : "r" = valeur verte du rayon calculée (requête ADEME si besoin) ; "c" = commune seulement ;
@@ -386,4 +395,4 @@ function verdictFicheMarche(ctx) {
 }
 
 if (typeof module !== "undefined") module.exports = { verdictCalcul, verdictPrixAnnonce, verdictSignaux, verdictLienEstimer, verdictAjustementHtml,
-  verdictResultatHtml, verdictIrisUrl, verdictIrisLire, verdictReperesHtml, verdictIrisDuPoint, verdictReperes, VD_M2_MIN, VD_M2_MAX, VdS };
+  verdictResultatHtml, verdictIrisUrl, verdictIrisLire, verdictReperesHtml, verdictIrisDuPoint, verdictReperes, verdictIrisTtl, VD_IRIS_TTL, VD_IRIS_TTL_VIDE, VD_M2_MIN, VD_M2_MAX, VdS };

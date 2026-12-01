@@ -151,7 +151,8 @@ function cachePlanifier(delai = 5000) {
 
 // Texte d'une URL, via le cache. opts : nom (préfixe du message d'erreur : « nom HTTP 500 »), si404 (texte à retenir et à mettre en cache
 // pour un 404 ; sinon le 404 est une erreur), valider(texte) (lève pour refuser un contenu inutilisable : il n'est alors pas mis en cache),
-// cle (clé personnalisée), init (options de fetch). Les erreurs réseau / HTTP / de validation ne sont jamais mises en cache.
+// cle (clé personnalisée), init (options de fetch), ttlSelon(texte) (durée de conservation selon le contenu, en ms, à la place de
+// ttlMs : réponse vide gardée moins longtemps, par exemple). Les erreurs réseau / HTTP / de validation ne sont jamais mises en cache.
 async function cacheFetchText(url, ttlMs, opts = {}) {
   const cle = opts.cle || cacheKey(url);
   const hit = await cacheGet(cle);
@@ -164,7 +165,8 @@ async function cacheFetchText(url, ttlMs, opts = {}) {
     text = await res.text();
   }
   if (opts.valider) opts.valider(text);
-  await cacheSet(cle, text, ttlMs, text.length);
+  const ttl = typeof opts.ttlSelon === "function" ? opts.ttlSelon(text) : ttlMs;
+  await cacheSet(cle, text, Number.isFinite(ttl) && ttl > 0 ? ttl : ttlMs, text.length);
   return text;
 }
 // Idem, avec analyse JSON (un contenu non JSON n'est pas mis en cache).
