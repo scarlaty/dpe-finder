@@ -77,7 +77,8 @@
     if (rendre) rendre();
     const q = await envoyer({ t: "iris", pos: { lat: pos.lat, lng: pos.lng } });
     if (!valide()) return;
-    const envoye = !!q && !["autorisation", "reseau", "position", "contexte"].includes(q.erreur);
+    // Erreur réseau : la requête a pu partir (délai dépassé, erreur HTTP) → déclarée par prudence
+    const envoye = !!q && !["autorisation", "position", "contexte"].includes(q.erreur);
     if (!q) vue.quartier = { message: "Quartier IRIS : service indisponible, comparaison avec la commune." };
     else if (q.erreur === "autorisation") vue.quartier = { autorisation: true };
     else if (q.erreur) vue.quartier = { message: q.message || "Quartier IRIS : service indisponible, comparaison avec la commune.", envoye };
