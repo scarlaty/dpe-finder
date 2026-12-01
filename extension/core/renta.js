@@ -21,7 +21,7 @@ const RT_BORNES = { apport: [0, 1e8], taux: [0, 20], duree: [1, 40], charges: [0
 
 const RT_MENTIONS = [
   "Simulation simplifiée, pas un conseil en investissement ni un conseil fiscal.",
-  "Loyer d'annonce charges comprises estimé par modèle statistique (Carte des loyers), pas un loyer signé ; état du bien non pris en compte. Loyer retenu : hors charges (charges récupérables estimées), plafonné par l'encadrement s'il y a lieu.",
+  "Loyer d'annonce charges comprises estimé par modèle statistique (Carte des loyers), pas un loyer signé ; état du bien non pris en compte. Loyer retenu : hors charges si les charges de copropriété sont saisies (part récupérable estimée), charges comprises sinon, plafonné par l'encadrement s'il y a lieu.",
   "Prix d'achat : prix affiché par l'annonce (souvent honoraires d'agence inclus), plus les frais de notaire.",
 ];
 

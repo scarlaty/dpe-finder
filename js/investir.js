@@ -368,14 +368,14 @@ function invLoyerHC(loyerCC, chargesTotalesAn, chargesNRAn, partRecupPct = INV_P
   return { mensuel: Math.max(0, l - (ct - nr) / 12), approx: false, chargesNR: nr, recupAn: ct - nr, base: "saisies" };
 }
 
-// Amortissements annuels du LMNP au régime réel : bâti hors terrain (prix + frais d'acquisition + travaux, diminués de la part du
-// terrain, non amortissable) sur INV_LMNP.dureeBati ans ; mobilier sur INV_LMNP.dureeMobilier ans. Frais d'acquisition incorporés
+// Amortissements annuels du LMNP au régime réel : bâti hors terrain ((prix + frais d'acquisition) diminués de la part du terrain,
+// non amortissable, plus les travaux, qui portent sur le bâti) sur INV_LMNP.dureeBati ans ; mobilier sur INV_LMNP.dureeMobilier ans. Frais d'acquisition incorporés
 // au prix de revient (option : ils peuvent aussi être déduits la première année). terrainPct null : défaut selon le type.
 // → { bati, mobilier, total, terrainPct, baseBati }.
 function invAmortissements({ prix, fraisEur, travaux, terrainPct, mobilier, type }, L = INV_LMNP) {
   const t = invNum(terrainPct) ?? L.terrain[String(type).toUpperCase() === "M" ? "M" : "A"];
   const tp = Math.min(90, Math.max(0, t));
-  const baseBati = Math.max(0, ((invNum(prix) || 0) + (invNum(fraisEur) || 0) + (invNum(travaux) || 0)) * (1 - tp / 100));
+  const baseBati = Math.max(0, ((invNum(prix) || 0) + (invNum(fraisEur) || 0)) * (1 - tp / 100) + Math.max(0, invNum(travaux) || 0));
   const bati = baseBati / L.dureeBati, mob = Math.max(0, invNum(mobilier) || 0) / L.dureeMobilier;
   return { bati, mobilier: mob, total: bati + mob, terrainPct: tp, baseBati };
 }
@@ -475,7 +475,7 @@ function invMentions(hc) {
   return [
     "Loyers d'annonce (charges comprises) estimés par modèle statistique, pas des loyers signés ; ils ne tiennent pas compte de l'état réel du bien.",
     "Encadrement des loyers : dans les communes concernées (Paris, Lyon, Villeurbanne, Lille, Montpellier, Bordeaux, Grenoble…), le loyer retenu est plafonné au loyer de référence majoré, hors charges, sauf si vous choisissez d'ignorer l'encadrement ; seul l'arrêté préfectoral fait foi.",
-    hc ? "Rendement brut calculé sur le loyer retenu hors charges : loyer d'annonce estimé, diminué des charges récupérables auprès du locataire (saisies ou estimées) et plafonné par l'encadrement s'il y a lieu."
+    hc ? "Rendement brut calculé sur le loyer retenu hors charges : loyer d'annonce estimé, diminué des charges récupérables auprès du locataire (saisies ou estimées), ou plafond de l'encadrement s'il est plus bas."
       : "Rendement brut calculé sur le loyer charges comprises (approximation) : il est surestimé, car les provisions de charges récupérables sont reversées au syndic ; renseignez les charges de copropriété.",
     hc ? "Rendement net : loyer retenu hors charges moins les charges de copropriété non récupérables et la taxe foncière, avant impôt, vacance locative et gestion."
       : "Rendement net : loyer charges comprises moins la taxe foncière (et les charges non récupérables saisies), avant impôt, vacance locative et gestion.",
@@ -494,7 +494,7 @@ function invBaremesTexte(F = INV_FISCAL) {
 }
 const INV_FIN_MENTIONS = [
   "Simulation simplifiée, hors situation personnelle : ce n'est pas un conseil fiscal. L'impôt est estimé au taux marginal d'imposition saisi, sans calcul du foyer (quotient familial, autres revenus, décote) ni déduction de la CSG.",
-  "Première année d'exploitation : intérêts et assurance emprunteur de la première année ; travaux, frais d'acquisition et frais de garantie non déduits. La taxe foncière saisie est déduite en entier (la taxe d'enlèvement des ordures ménagères, refacturable au locataire, n'est pas isolée).",
+  "Première année d'exploitation : intérêts et assurance emprunteur de la première année ; travaux, frais d'acquisition et frais de garantie non déduits (sauf LMNP au réel, où le bâti, les frais d'acquisition et les travaux sont amortis). La taxe foncière saisie est déduite en entier (la taxe d'enlèvement des ordures ménagères, refacturable au locataire, n'est pas isolée).",
   "Régime réel : le déficit foncier hors intérêts s'impute sur le revenu global dans la limite de 10 700 € par an (21 400 € pour certains travaux de rénovation énergétique, non simulé) ; le reste est reportable sur les revenus fonciers des 10 années suivantes, sous condition de louer jusqu'au 31 décembre de la 3e année suivant l'imputation.",
   "Location meublée : même loyer hors charges que la location nue dans ce tableau (un meublé se loue en pratique plus cher, et son plafond d'encadrement diffère). Au-delà de 23 000 € de recettes annuelles et si elles dépassent les autres revenus d'activité du foyer, le loueur devient professionnel (LMP) : cotisations sociales et règles différentes, non simulées.",
   "LMNP au réel : amortissement du bâti hors terrain (prix, frais d'acquisition et travaux, moins la part du terrain, non amortissable) sur 30 ans et du mobilier sur 7 ans, durées d'usage courantes retenues par hypothèse. L'amortissement ne peut pas créer ni augmenter un déficit (article 39 C du code général des impôts) : l'excédent est reporté sans limite de durée ; un déficit dû aux charges et intérêts ne s'impute que sur les revenus de location meublée non professionnelle des 10 années suivantes. Tenue d'une comptabilité (frais d'expert-comptable non simulés).",
@@ -526,6 +526,8 @@ function invErreurs(r) {
   borne("invVac", r.vac, 0, 12, "Vacance locative : saisissez un nombre de mois par an de 0 à 12.");
   borne("invRecup", r.precup, 0, 100, `Part récupérable des charges : saisissez un pourcentage de 0 à 100 (${INV_PART_RECUP.defaut} % utilisé à défaut).`);
   borne("invTerrain", r.terrain, 0, 90, "Part du terrain : saisissez un pourcentage du prix de 0 à 90.");
+  const ct = formMontantOk(r.charges), nr = formMontantOk(r.chnr);
+  if (t(r.charges) && t(r.chnr) && ct != null && nr != null && ct < nr) out.push({ champ: "invChnr", message: "Charges non récupérables supérieures aux charges totales saisies : vérifiez les deux montants." });
   return out;
 }
 
@@ -882,9 +884,9 @@ function routeInvestir(query) {
         if (L.bas != null && L.haut != null && Math.round(L.bas) !== Math.round(L.haut)) lignes.push(`Fourchette du loyer retenu : ${invEur(L.bas)} à ${invEur(L.haut)}`);
         if (E) {
           lignes.push(E.fourchette
-            ? `Plafond de l'encadrement : ${invEur(E.plafondBas)} à ${invEur(E.plafondHaut)} hors charges selon la zone ; par prudence, le bas de la fourchette (${invEur(E.plafondRef)}) est retenu`
+            ? `Plafond de l'encadrement : ${invEur(E.plafondBas)} à ${invEur(E.plafondHaut)} hors charges selon ${encEtat && encEtat.epoqueFourchette ? "la zone ou l'époque de construction" : "la zone"} ; par prudence, le bas de la fourchette (${invEur(E.plafondRef)}) est retenu`
             : `Plafond de l'encadrement : ${invEur(E.plafondRef)} hors charges`);
-          if (E.depassement >= 0.5) lignes.push(`<span class="inv-badge${E.ignore ? " ignore" : ""}">Au-dessus du plafond : +${invEur(E.depassement)}</span>${L.base === "cc" ? " (loyer charges comprises comparé à un plafond hors charges : écart surestimé, renseignez les charges de copropriété)" : ""}`);
+          if (E.depassement >= 0.5) lignes.push(`<span class="inv-badge${E.ignore ? " ignore" : ""}">Au-dessus du plafond${E.fourchette ? " (bas de la fourchette)" : ""} : +${invEur(E.depassement)}</span>${L.base === "cc" ? " (loyer charges comprises comparé à un plafond hors charges : écart surestimé, renseignez les charges de copropriété)" : ""}`);
           else if (cc) lignes.push(`Loyer estimé sous le plafond${E.fourchette ? " bas de la fourchette" : ""}`);
         }
         h += `<div class="kpis">
@@ -904,11 +906,14 @@ function routeInvestir(query) {
           h += `</div><p class="hint">Saisissez un prix d'achat pour calculer le rendement.</p>`;
         }
         if (E && E.ignore && E.depassement >= 0.5) h += `<p class="inv-warn" role="note">Encadrement ignoré à votre demande : le loyer retenu dépasse de ${invEur(E.depassement)} le plafond légal${E.fourchette ? " (bas de la fourchette)" : ""}. Un tel loyer est contestable par le locataire (sauf complément de loyer justifié).</p>`;
-        if (L.base === "cc" && L.source === "estime") h += `<p class="inv-warn" role="note">Charges de copropriété non saisies : le loyer retenu est charges comprises (approximation) ; il surestime le rendement, le cash-flow et l'assiette de l'impôt. Renseignez les charges annuelles totales (la part récupérable est estimée à ${invEsc(String(S.precup).replace(".", ","))} % à défaut des charges non récupérables).</p>`;
+        if (L.base === "cc" && S.charges != null) h += `<p class="inv-warn" role="note">Charges de copropriété incohérentes : les charges totales (${invEur(S.charges)} par an) sont inférieures aux charges non récupérables (${invEur(S.chnr)}) ; le loyer d'annonce est gardé charges comprises (approximation). Corrigez l'une des deux valeurs.</p>`;
+        else if (L.base === "cc" && L.source !== "estime") h += `<p class="inv-warn" role="note">Charges de copropriété non saisies : le plafond a été comparé à un loyer charges comprises, et les charges non récupérables sont ignorées (rendement net, cash-flow et impôt surestimés). Renseignez les charges annuelles totales.</p>`;
+        else if (L.base === "cc") h += `<p class="inv-warn" role="note">Charges de copropriété non saisies : le loyer retenu est charges comprises (approximation) ; il surestime le rendement, le cash-flow et l'assiette de l'impôt. Renseignez les charges annuelles totales (la part récupérable est estimée à ${invEsc(String(S.precup).replace(".", ","))} % à défaut des charges non récupérables).</p>`;
         else if (L.base === "part") h += `<p class="hint">Charges récupérables estimées à ${invEsc(String(S.precup).replace(".", ","))} % des charges de copropriété saisies (hypothèse modifiable ; la part réelle figure sur le décompte annuel du syndic). Saisissez les charges non récupérables pour un calcul exact.</p>`;
         if (!E && encEtat && encEtat.erreur) h += `<p class="inv-warn" role="note">Encadrement des loyers indisponible (erreur réseau) : loyer non plafonné.</p>`;
         else if (!E && encEtat && encEtat.chargement) h += `<p class="hint">Plafond de l'encadrement en cours de chargement : loyer non plafonné en attendant.</p>`;
-        else if (!E && encEtat && encEtat.territoire) h += `<p class="inv-warn" role="note">Commune encadrée, plafond non calculé (complétez les critères du bloc « Encadrement des loyers ») : loyer non plafonné.</p>`;
+        else if (!E && encEtat && encEtat.territoire) h += `<p class="inv-warn" role="note">Commune encadrée, plafond non calculé (${encEtat.motif === "vide" ? "aucune valeur de référence pour ces critères dans l'arrêté" : "complétez les critères du bloc « Encadrement des loyers »"}) : loyer non plafonné.</p>`;
+        if (E && encEtat && encEtat.piecesEstimees) h += `<p class="hint">Nombre de pièces non saisi : estimé d'après la surface pour le plafond de l'encadrement ; précisez le champ « Pièces ».</p>`;
         if (E && encEtat && encEtat.etat === "echu") h += `<p class="inv-warn" role="note">Plafond issu du dernier arrêté connu, échu : nouvel arrêté non publié par la source, valeur indicative.</p>`;
         if (E && encEtat && encEtat.etat === "a-venir") h += `<p class="inv-warn" role="note">Plafond d'un arrêté qui n'est pas encore en vigueur.</p>`;
         if (E && encEtat && encEtat.partielle) h += `<p class="inv-warn" role="note">Commune encadrée en partie seulement : vérifiez que l'adresse est dans le périmètre de l'arrêté.</p>`;

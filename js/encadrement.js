@@ -301,6 +301,29 @@ function encCalcul(ctx, p) {
   return out;
 }
 
+// Calcul élargi du bloc du site, même règle que le panneau de l'extension (rtEncadrement) : pièces inconnues → estimées d'après la
+// surface (signalé) ; époque inconnue → fourchette de toutes les époques de l'arrêté (le bas sert au calcul, par prudence).
+// → résultat d'encCalcul + { piecesEstimees, epoqueFourchette } ; { manque: ["pieces"] } si ni pièces ni surface.
+function encCalculLarge(ctx, p) {
+  let pieces = encPiecesCle(p.pieces), piecesEstimees = false;
+  if (!pieces) { pieces = encPiecesSurface(p.surf); piecesEstimees = pieces != null; }
+  if (!pieces) return { manque: ["pieces"] };
+  const epoques = encListe(ctx.arrete.epoques_construction);
+  if (p.epoque && epoques.includes(p.epoque)) return { ...encCalcul(ctx, { ...p, pieces }), piecesEstimees, epoqueFourchette: false };
+  if (!epoques.length) return { manque: ["epoque"] };
+  const tous = epoques.map(e => encCalcul(ctx, { ...p, pieces, epoque: e })), rs = tous.filter(r => r.valeurs);
+  if (!rs.length) return { manque: [], vide: true, zone: tous[0].zone, zoneSource: tous[0].zoneSource, crit: tous[0].crit, piecesEstimees, epoqueFourchette: true };
+  const bornes = (f, g) => { const a = rs.map(f).filter(Number.isFinite), b = rs.map(g).filter(Number.isFinite); return a.length && b.length ? [Math.min(...a), Math.max(...b)] : [null, null]; };
+  const bas = x => Array.isArray(x) ? x[0] : x, haut = x => Array.isArray(x) ? x[1] : x;
+  const val = k => { const [l, h] = bornes(r => bas(r.valeurs[k]), r => haut(r.valeurs[k])); return l != null && l === h ? l : [l, h]; };
+  const valeurs = { ref: val("ref"), majore: val("majore"), minore: val("minore"), zoneNom: "" };
+  valeurs.fourchette = Array.isArray(valeurs.majore) || Array.isArray(valeurs.ref);
+  const [pb, ph] = bornes(r => r.plafond ?? r.plafondBas, r => r.plafond ?? r.plafondHaut);
+  const unique = pb != null && Math.abs(pb - ph) < 0.005;
+  return { valeurs, zone: rs[0].zone, zoneSource: rs[0].zoneSource, crit: { ...rs[0].crit, epoque: "" },
+    plafond: unique ? pb : null, plafondBas: unique ? null : pb, plafondHaut: unique ? null : ph, piecesEstimees, epoqueFourchette: true };
+}
+
 // Zonage A/B/C : libellé normalisé (« Abis » → « A bis »), ou "" si inconnu.
 function encAbcLibelle(v) {
   const t = String(v || "").replace(/\s+/g, "").toUpperCase();
@@ -455,7 +478,7 @@ async function encAbc(insee) {
 function encBloc(el, params, onChange) {
   if (!el) return { maj() {}, contexte: () => null };
   const P = { ...params };
-  let ctx = null, cleCtx = "", tok = 0, err = "", liveTimer = null;
+  let ctx = null, cleCtx = "", tok = 0, err = "", liveTimer = null, motif = "";
   const uid = "enc" + Math.random().toString(36).slice(2, 7);
   const notifier = v => { if (typeof onChange === "function") try { onChange(v); } catch (e) { console.error(e); } };
   const titre = P.titre || "Encadrement des loyers";
@@ -517,7 +540,7 @@ function encBloc(el, params, onChange) {
     if (P.epoque && !epoques.includes(P.epoque)) P.epoque = "";
     if (!P.epoque && P.epoquesPossibles && P.epoquesPossibles.length === 1) P.epoque = P.epoquesPossibles[0];
     if (ctx.zoneAuto) P.zone = ""; // zone trouvée par l'adresse : pas de choix manuel conservé
-    const res = encCalcul(ctx, P);
+    const res = encCalculLarge(ctx, P);
     // --- contrôles : époque, meublé, pièces (fiche), zone (si non déterminée) ---
     const opt = (v, lib, sel) => `<option value="${encEsc(v)}"${sel ? " selected" : ""}>${encEsc(lib)}</option>`;
     const possibles = (P.epoquesPossibles || []).filter(e => epoques.includes(e));
@@ -554,16 +577,21 @@ function encBloc(el, params, onChange) {
 
     // --- résultat ---
     let out = "", etat = null, resume = "";
+    motif = "";
     if (res.manque && res.manque.length) {
-      const lib = { pieces: P.compact ? "le nombre de pièces" : "le nombre de pièces (champ « Pièces » du formulaire)", epoque: "l'époque de construction" };
+      motif = "manque";
+      const lib = { pieces: P.compact ? "le nombre de pièces" : "la surface ou le nombre de pièces (champ « Pièces » du formulaire)", epoque: "l'époque de construction" };
       out = `<p class="hint">Indiquez ${res.manque.map(k => lib[k]).join(" et ")} pour obtenir les loyers de référence.</p>`;
       resume = "Encadrement des loyers : critères à compléter.";
     } else if (res.vide) {
+      motif = "vide";
       out = `<p class="hint">Aucune valeur de référence pour ces critères dans l'arrêté.</p>`;
       resume = "Encadrement des loyers : aucune valeur de référence pour ces critères.";
     } else {
       const v = res.valeurs, rg = x => Array.isArray(x) ? `${encM2(x[0])} à ${encM2(x[1])}` : encM2(x);
       const surfOk = encNum(P.surf) > 0;
+      const zoneFourchette = res.zone == null && (ctx.zones || []).length > 1;
+      const selon = res.epoqueFourchette && zoneFourchette ? "la zone et l'époque" : res.epoqueFourchette ? "l'époque de construction" : "la zone";
       out = `<ul class="enc-val">
         <li>Loyer de référence : <b>${rg(v.ref)}</b></li>
         <li>Loyer de référence majoré (plafond) : <b>${rg(v.majore)}</b></li>
@@ -571,16 +599,17 @@ function encBloc(el, params, onChange) {
       if (surfOk) {
         out += res.plafond != null
           ? `<p class="enc-plafond">Plafond mensuel hors charges : <b>${encEur(res.plafond)}</b> <span class="hint">(${encM2(v.majore)} × ${encEsc(String(P.surf).replace(".", ","))} m²)</span></p>`
-          : `<p class="enc-plafond">Plafond mensuel hors charges : <b>${encEur(res.plafondBas)} à ${encEur(res.plafondHaut)}</b> <span class="hint">selon la zone</span></p>`;
-        resume = res.plafond != null ? `Plafond de l'encadrement : ${encEur(res.plafond)} hors charges par mois.` : `Plafond de l'encadrement : de ${encEur(res.plafondBas)} à ${encEur(res.plafondHaut)} hors charges par mois selon la zone.`;
+          : `<p class="enc-plafond">Plafond mensuel hors charges : <b>${encEur(res.plafondBas)} à ${encEur(res.plafondHaut)}</b> <span class="hint">selon ${selon}</span></p>`;
+        resume = res.plafond != null ? `Plafond de l'encadrement : ${encEur(res.plafond)} hors charges par mois.` : `Plafond de l'encadrement : de ${encEur(res.plafondBas)} à ${encEur(res.plafondHaut)} hors charges par mois selon ${selon}.`;
       } else { out += `<p class="hint">Saisissez la surface pour calculer le plafond mensuel.</p>`; resume = `Loyer de référence majoré : ${rg(v.majore)}.`; }
-      out += `<p class="hint">Valeurs en €/m² de surface habitable, <b>hors charges</b>, ${res.crit.meuble ? "location meublée" : "location non meublée"}, ${res.crit.pieces === 4 ? "4 pièces et plus" : res.crit.pieces + " pièce" + (res.crit.pieces > 1 ? "s" : "")}, construction ${encEsc(res.crit.epoque)}${res.crit.type !== "tous" ? `, ${encEsc(res.crit.type)}` : ""}. Un complément de loyer peut s'ajouter au plafond pour des caractéristiques exceptionnelles de localisation ou de confort (justifiées dans le bail, contestables par le locataire).</p>`;
-      etat = { plafond: res.plafond, plafondBas: res.plafondBas, plafondHaut: res.plafondHaut, majore: v.majore, etat: ctx.etat, partielle: !!ctx.partielle && !ctx.zoneAuto };
+      out += `<p class="hint">Valeurs en €/m² de surface habitable, <b>hors charges</b>, ${res.crit.meuble ? "location meublée" : "location non meublée"}, ${res.crit.pieces === 4 ? "4 pièces et plus" : res.crit.pieces + " pièce" + (res.crit.pieces > 1 ? "s" : "")}${res.piecesEstimees && !P.compact ? " (estimé d'après la surface : précisez le champ « Pièces »)" : ""}, ${res.epoqueFourchette ? "toutes époques de construction (choisissez l'époque pour une valeur unique)" : `construction ${encEsc(res.crit.epoque)}`}${res.crit.type !== "tous" ? `, ${encEsc(res.crit.type)}` : ""}. Un complément de loyer peut s'ajouter au plafond pour des caractéristiques exceptionnelles de localisation ou de confort (justifiées dans le bail, contestables par le locataire).</p>`;
+      etat = { plafond: res.plafond, plafondBas: res.plafondBas, plafondHaut: res.plafondHaut, majore: v.majore, etat: ctx.etat, partielle: !!ctx.partielle && !ctx.zoneAuto,
+        epoqueFourchette: !!res.epoqueFourchette, piecesEstimees: !!res.piecesEstimees && !P.compact };
     }
     const plafondCalc = etat && (etat.plafond != null || etat.plafondBas != null);
     const option = P.avecOption && plafondCalc
       ? `<p class="hint enc-applique">${P.ignorer ? "Encadrement ignoré dans le calcul du rendement et du cash-flow, à votre demande : le loyer estimé est retenu même s'il dépasse le plafond légal."
-          : `Le calcul du rendement et du cash-flow retient le loyer estimé hors charges, plafonné à ${etat.plafond != null ? encEur(etat.plafond) : `${encEur(etat.plafondBas)}, bas de la fourchette (par prudence, tant que la zone n'est pas connue)`}.`}</p>
+          : `Le calcul du rendement et du cash-flow retient le loyer estimé hors charges, plafonné à ${etat.plafond != null ? encEur(etat.plafond) : `${encEur(etat.plafondBas)}, bas de la fourchette (par prudence, tant que la zone ou l'époque n'est pas connue)`}.`}</p>
         <label class="chk enc-opt"><input type="checkbox" id="${uid}-use"${P.ignorer ? " checked" : ""}> Ignorer l'encadrement dans le calcul (loyer estimé, même au-dessus du plafond légal)</label>`
       : "";
     const lien = typeof P.lien === "function" ? P.lien({ ...P, plafond: etat && etat.plafond }) : "";
@@ -602,7 +631,7 @@ function encBloc(el, params, onChange) {
   }
   // État publié : chargement = true tant que le contexte n'est pas connu (aucun plafond utilisable).
   const etatSortie = (etat, chargement = false) => ({ ...(etat || { plafond: null }), chargement, ignorer: !!P.ignorer, epoque: P.epoque || "",
-    meuble: !!P.meuble, zone: ctx && ctx.zoneAuto ? "" : P.zone || "", pieces: P.pieces, actif: !!etat, territoire: ctx && ctx.arrete ? ctx.arrete.territoire_nom : "" });
+    meuble: !!P.meuble, zone: ctx && ctx.zoneAuto ? "" : P.zone || "", pieces: P.pieces, actif: !!etat, territoire: ctx && ctx.arrete ? ctx.arrete.territoire_nom : "", motif });
 
   charger();
   return {
@@ -674,6 +703,6 @@ if (typeof module !== "undefined") {
     ENC_STATUT, ENC_STATUT_MAX_JOURS, encStatutAge, encStatutHtml, ENC_ATTRIBUTION, ENC_ABC_TEXTE, encIso, encParseCsv, encCommune, encArrete, encIntervalle, encConstructionDpe, encEpoquesPossibles,
     encPartielle, encUrlSure, encZonesAdmissibles, encZoneAuto, encTypeAvertissement, encParamsMaj, encPiecesCle, encPiecesSurface, encTypeCle, encDansAnneau, encPip, encZoneAuPoint, encLignes, encValeurs, encPlafond, encCalcul,
     encAbcLibelle, encAbcLigne, encAbcInsee, encListe,
-    ENC_COLS, encValiderCsv, encFiltrerLoyers, encFiltrerZonage, encContexteAvec,
+    encCalculLarge, ENC_COLS, encValiderCsv, encFiltrerLoyers, encFiltrerZonage, encContexteAvec,
   };
 }

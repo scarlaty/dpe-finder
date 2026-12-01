@@ -207,7 +207,8 @@ test("I2 : assiette fiscale hors charges (part récupérable estimée) ; cash-fl
 
 test("invAmortissements et LMNP au réel : amortissement sans déficit, report, bornes", () => {
   const a = I.invAmortissements({ prix: 200000, fraisEur: 15000, travaux: 5000, terrainPct: null, mobilier: 7000, type: "A" });
-  assert.equal(a.terrainPct, 15); proche(a.baseBati, 220000 * 0.85); proche(a.bati, 220000 * 0.85 / 30); proche(a.mobilier, 1000);
+  // part du terrain sur le prix et les frais d'acquisition ; travaux entièrement sur le bâti
+  assert.equal(a.terrainPct, 15); proche(a.baseBati, 215000 * 0.85 + 5000); proche(a.bati, (215000 * 0.85 + 5000) / 30); proche(a.mobilier, 1000);
   assert.equal(I.invAmortissements({ prix: 100000, type: "M" }).terrainPct, 20);
   assert.equal(I.invAmortissements({ prix: 100000, terrainPct: 200 }).terrainPct, 90); // borne
   assert.equal(I.invAmortissements({ prix: 100000, terrainPct: 0 }).bati, 100000 / 30);
@@ -260,6 +261,12 @@ test("mentions de financement : simulation simplifiée, pas un conseil fiscal, l
   const t = I.INV_FIN_MENTIONS.join(" ");
   assert.match(t, /simulation simplifiée/i); assert.match(t, /hors situation personnelle/i); assert.match(t, /pas un conseil fiscal/i);
   assert.ok(!/(nous conseillons|il faut investir|recommandons|meilleur placement)/i.test(t));
+});
+
+test("invErreurs : charges non récupérables supérieures aux charges totales signalées", () => {
+  const e = I.invErreurs({ texte: "Lille", resolue: true, surf: "40", charges: "500", chnr: "800" }).map(x => x.champ);
+  assert.deepEqual(e, ["invChnr"]);
+  assert.deepEqual(I.invErreurs({ texte: "Lille", resolue: true, surf: "40", charges: "900", chnr: "300" }), []);
 });
 
 test("invErreurs : champs du financement", () => {

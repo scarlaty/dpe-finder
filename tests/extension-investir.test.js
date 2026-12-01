@@ -150,8 +150,34 @@ test("cash-flow : mensualité du site (capital = coût total − apport), vacanc
   proche(ext.cf.avantImpot, site.avantImpot, 1e-9); proche(ext.rend.brut, calc.rend.brut); proche(ext.rend.net, calc.rend.net);
 });
 
+test("I1 parité réelle : le site relisant « Ouvrir dans Investir » calcule le même plafond (encCalculLarge) que le panneau", async () => {
+  // Position imprécise (zone inconnue), pièces lues, époque inconnue : fourchette des zones et des époques des deux côtés
+  const a = { ...ANNONCE, geoPrecis: false, annee: undefined };
+  const ctx = await ctxLille({});
+  const enc = R.rtEncadrement(ctx, a, {});
+  assert.equal(enc.statut, "ok"); assert.equal(enc.epoqueSource, "fourchette"); assert.ok(enc.plafondBas < enc.plafondHaut);
+  const S = I.invParseQuery(R.rtLienInvestir(a, { charges: "1200" }, enc).split("#/investir?")[1]);
+  assert.equal(S.epoque, ""); assert.equal(S.pieces, 2);
+  const site = E.encCalculLarge(ctx, { surf: S.surf, type: S.type, pieces: S.pieces, epoque: S.epoque, meuble: S.meuble, zone: S.zone });
+  assert.equal(site.epoqueFourchette, true);
+  proche(site.plafondBas, enc.plafondBas, 1e-6); proche(site.plafondHaut, enc.plafondHaut, 1e-6);
+  const cs = I.invCalcul(S, I.invNormLoyer(ROW), null, site), ce = R.rtCalcul(a, ROW, { charges: "1200" }, { enc });
+  proche(cs.loyer.mensuel, ce.loyer.mensuel, 1e-6); proche(cs.rend.brut, ce.rend.brut, 1e-9); proche(cs.rend.net, ce.rend.net, 1e-9);
+  // Pièces non lues : le site les estime d'après la surface, comme le panneau
+  const sansP = { ...a, pieces: undefined };
+  const encP = R.rtEncadrement(ctx, sansP, {});
+  const SP = I.invParseQuery(R.rtLienInvestir(sansP, {}, encP).split("#/investir?")[1]);
+  const siteP = E.encCalculLarge(ctx, { surf: SP.surf, type: SP.type, pieces: SP.pieces, epoque: SP.epoque, meuble: false, zone: "" });
+  assert.equal(siteP.piecesEstimees, true); proche(siteP.plafondBas, encP.plafondBas, 1e-6);
+  // Époque choisie : plafond de cette seule époque (identique à encCalcul)
+  const un = E.encCalculLarge(ctx, { surf: 45, type: "A", pieces: 2, epoque: "avant 1946", meuble: false, zone: "1" });
+  assert.equal(un.epoqueFourchette, false);
+  assert.equal(un.plafond, E.encCalcul(ctx, { surf: 45, type: "A", pieces: 2, epoque: "avant 1946", meuble: false, zone: "1" }).plafond);
+  assert.deepEqual(E.encCalculLarge(ctx, { surf: null, pieces: null }), { manque: ["pieces"] });
+});
+
 test("I1 extension : loyer retenu plafonné (bas de la fourchette), « ignorer l'encadrement », parité avec le site", () => {
-  // ANNONCE : 45 m², 16,2 €/m² charges comprises → 729 € CC ; aucune charge saisie → comparaison CC / plafond HC (approximation)
+  // ANNONCE : 45 m², 16,2 €/m² charges comprises → 729 € CC ; charges de 1 200 €/an saisies → loyer hors charges estimé
   const enc = { statut: "ok", plafond: null, plafondBas: 600, plafondHaut: 800, epoqueSource: "fourchette", zoneChoisie: "", meuble: false };
   const c = R.rtCalcul(ANNONCE, ROW, { charges: "1200" }, { enc });
   // 729 − 1 200 × 70 % / 12 = 659 € HC > 600 (bas de la fourchette, retenu par prudence)

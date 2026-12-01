@@ -18,6 +18,13 @@ Branche `fix/investir-justesse`. Ce lot répond aux constats I1, I2, I4, I6 et I
 - `encl` n'est plus jamais réécrit dans les liens.
 - Seule différence : si le loyer estimé est sous le plafond, c'est lui qui est retenu, et non plus le plafond. C'est le choix prudent.
 
+**Critères manquants.** Le bloc du site applique la même règle que le panneau de l'extension (`encCalculLarge`) :
+- pièces non saisies : estimées d'après la surface, ce qui est signalé ;
+- époque non choisie : fourchette de toutes les époques ;
+- zone inconnue : fourchette de toutes les zones.
+
+Le plafond s'applique donc aussi dans la configuration par défaut du formulaire.
+
 **Fourchette de plafond (zone ou époque inconnue) : le bas de la fourchette est retenu** (`invPlafondRef`).
 - Justification : le loyer retenu reste légal quelle que soit la zone ou l'époque réelle.
 - L'incertitude ne peut donc jamais gonfler le rendement.
@@ -116,6 +123,47 @@ Aucune valeur d'`INV_FISCAL` n'a dû être corrigée. Le libellé du doublement 
 **Test de péremption** (`tests/encadrement.test.js`). Il échoue au-delà de `ENC_STATUT_MAX_JOURS` = 30 jours avec le message « revérifier le statut juridique de l'encadrement… ». Les bornes 30 et 31 jours sont testées via `encStatutAge`.
 
 **Texte replié** (`details`/`summary`, `encStatutHtml`) sur le site et dans le panneau : seul le résumé est visible.
+
+## Revue adversariale (agent distinct, lecture seule)
+
+Verdict initial : « à corriger avant fusion ». Les formules financières sont jugées justes, sans double conversion charges comprises / hors charges ni faille XSS.
+
+### Corrigé
+
+**M1 (MAJEUR) : le plafond ne s'appliquait pas sur le site sans époque ou sans pièces, et le site s'écartait de l'extension.**
+- Correction : `encCalculLarge` (pièces estimées d'après la surface, fourchette des époques).
+- Le test de parité passe désormais par le calcul du site appliqué au lien relu.
+
+**m1 à m3, m5, m6 (MINEURS) :**
+- m1 : avertissement « charges non saisies » même quand le plafond s'applique.
+- m2 : badge « (bas de la fourchette) ».
+- m3 : charges incohérentes : message dédié et erreur de saisie.
+- m5 : mention « sauf LMNP au réel ».
+- m6 : mention de l'extension conditionnelle.
+
+**NIT :**
+- n1 : part du terrain non appliquée aux travaux.
+- n2 : message « aucune valeur de référence ».
+- n4 : commentaire de test.
+
+### Non corrigé (signalé)
+
+**M2 (MAJEUR) : le test de péremption de 30 jours, demandé explicitement, échouera le 01/01/2027.**
+- Les workflows qui lancent les tests avant publication seront alors bloqués : `publier-site.yml`, y compris la publication mensuelle des données.
+- C'est voulu, pour forcer la revérification. Il faut toutefois choisir :
+  - garder ce test bloquant ;
+  - ou le rendre non bloquant pour la publication planifiée (avertissement) et le laisser strict sur les PR ;
+  - ou porter la limite à 45 jours.
+- Les workflows n'ont pas été modifiés : un autre lot les touche (C2).
+
+**m4 (MINEUR) : en BIC, les recettes se déclarent peut-être charges refacturées comprises, ces charges étant ensuite déduites au réel.**
+- Le simulateur retient le loyer hors charges pour le micro-BIC et le LMNP au réel. Il sous-estime donc légèrement l'impôt micro-BIC (≈ 140 €/an dans l'exemple de Lille).
+- C'est à vérifier dans le BOFiP avant de modifier quoi que ce soit.
+
+**n3, n5, n6 (NIT) :**
+- n3 : bouton « Réessayer » placé en bas du bloc.
+- n5 : repli d'`invRepereDvf` (médiane récente non actualisée avant la médiane actualisée de toute la période).
+- n6 : pas de « plafond seul » dans l'extension sans loyer d'annonce.
 
 ## Essais
 
