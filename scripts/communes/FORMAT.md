@@ -6,7 +6,7 @@ Produits par la GitHub Action (`scripts/communes/build.js`), servis avec le site
 - `<dep>` : 2 premiers caractères du code INSEE (`2A`, `2B` pour la Corse), 3 pour l'outre-mer (`971`…).
 - `<insee>` : code de la commune **ou de l'arrondissement** pour Paris, Lyon, Marseille (75101…75120, 69381…69389, 13201…13216), comme dans DVF et l'ADEME.
 - Fichier absent (HTTP 404) : pas de données (moins de 5 ventes, Alsace-Moselle, Mayotte, ou données pas encore générées).
-- `data/communes/meta.json` : `{ "v":3, "genere":"AAAA-MM-JJ", "periode":{ "debut":"AAAA-MM-JJ", "fin":"AAAA-MM-JJ" }, "communes":<nombre de fichiers>, "departements":[…] }`.
+- `data/communes/meta.json` : `{ "v":4, "genere":"AAAA-MM-JJ", "periode":{ "debut":"AAAA-MM-JJ", "fin":"AAAA-MM-JJ" }, "communes":<nombre de fichiers>, "departements":[…] }`.
 
 ## Définitions
 
@@ -20,7 +20,7 @@ Produits par la GitHub Action (`scripts/communes/build.js`), servis avec le site
 
 ```json
 {
-  "v": 3,
+  "v": 4,
   "insee": "69383",
   "nom": "Lyon 3e Arrondissement",
   "dep": "69",
@@ -47,7 +47,9 @@ Produits par la GitHub Action (`scripts/communes/build.js`), servis avec le site
         "DE": { "n": 1500, "medNow": 4450, "p25": 3900, "p75": 5000 },
         "FG": { "n": 300, "medNow": 4000, "p25": 3400, "p75": 4600 },
         "tous": { "n": 2200, "medNow": 4400, "p25": 3800, "p75": 5000 }
-      }
+      },
+      "modele": { "n": 2150, "nAC": 390, "nDE": 1470, "nFG": 290, "bAC": 0.0712, "bFG": -0.0835, "vAC": 0.000121, "vFG": 0.000256,
+        "cAF": 0.0000312, "pAC": 0.1814, "pFG": 0.1349, "bS": -0.0465, "nZones": 25, "nAdresses": 980, "nExclus": 40, "zone": "iris" }
     }
   },
   "iris": [
@@ -66,6 +68,8 @@ Produits par la GitHub Action (`scripts/communes/build.js`), servis avec le site
 - `sections` : section cadastrale = `id_parcelle.slice(5, 10)` (préfixe + code, ex. `000AB`), toutes périodes, sections avec au moins 1 vente.
 - `valeurVerte` : rapprochement vente ↔ DPE (`matchDpeVente` / `indexDpes` / `etiquetteVente` de js/valeurverte.js, mêmes règles que l'onglet Marché de la fiche, base `dpe03existant`), groupes A–C, D–E, F–G sur prix **actualisés** (`medNow`, à défaut prix à la date et `"actualise": false` au niveau du type). DPE < 40 m² recalculés en 2026 exclus des médianes (comptés dans `nApprox`). Absent si moins de 5 ventes rattachées.
 
+- `valeurVerte.<type>.modele` (v4, recommandation I5 du 01/12/2026) : écart de prix au m² selon l'étiquette **à surface et quartier IRIS comparables**. Les groupes A–C / D–E / F–G n'ont pas la même composition (les F–G sont plus souvent de petites surfaces, plus chères au m², ou dans d'autres quartiers) : le rapport de leurs médianes brutes mêle l'effet de l'étiquette à ceux de la surface et de l'emplacement. Modèle (`vvModele` de js/valeurverte.js, mêmes ventes que les médianes `groupes`) : ln(prix au m² actualisé) = effet fixe de l'IRIS de la vente + β ln(surface) + γ_AC [A–C] + γ_FG [F–G] (D–E = référence), moindres carrés après centrage par IRIS ; ventes dont le résidu dépasse 3,5 écarts robustes (1,4826 × écart absolu médian) exclues puis seconde estimation ; erreurs types robustes regroupées par adresse (`addrKey`). Commune non découpée : une seule zone (`zone` vide). Champs : `n` ventes utilisées (hors IRIS d'une seule vente et ventes exclues), `nAC` / `nDE` / `nFG` par groupe, `bAC` / `bFG` log-écarts vs D–E (`null` si le groupe est absent), `vAC` / `vFG` / `cAF` variances et covariance, `pAC` / `pFG` parts des groupes dans `n`, `bS` élasticité à la surface, `nZones` IRIS comparés, `nAdresses` adresses (groupes de l'erreur type), `nExclus` ventes atypiques exclues, `zone` `"iris"` ou `""`. Coefficients et variances à 6 chiffres significatifs, parts à 4 décimales. Absent si le modèle n'est pas estimable (moins de 10 ventes utiles ou de 5 degrés de liberté). Usage (js/estimer.js, `estAjustementDpe`) : ratio appliqué = exp(γ_g − p_AC γ_AC − p_FG γ_FG), décision sur γ_g / erreur type ; un fichier sans `modele` n'autorise pas d'ajustement depuis la commune. Corrélation observée, pas un effet causal.
+
 - `iris` (v3, lot 9 bis) : prix par quartier IRIS de l'INSEE. Contours IGN « Contours… IRIS » (Licence Ouverte 2.0), lus par département sur le WFS de la Géoplateforme (`STATISTICALUNITS.IRIS:contours_iris`) à chaque construction ; aucune géométrie n'est publiée. Chaque vente retenue est rattachée à l'IRIS qui contient la position de sa parcelle (`longitude` / `latitude` geo-dvf, point-dans-polygone `encPip` de js/encadrement.js, trous et multipolygones gérés), parmi les IRIS de la commune de la vente (code DVF = `code_insee` IGN ; arrondissements pour Paris, Lyon, Marseille). Toute la période. `c` code IRIS (9 caractères), `nom` nom de l'IRIS, `t` type IGN (`H` habitat, `A` activité, `D` divers) ; par type de bien présent : mêmes champs que `tout` (`n`, `med`, `p25`, `p75`, `medNow`, `nNow`) plus `recent` (`n`, `med`, 24 derniers mois). Type absent si aucune vente de ce type dans l'IRIS. Les contours servis par le WFS sont **généralisés** (Paris : ≈ 13 sommets par IRIS) et la position geo-dvf est celle de la parcelle : une vente proche d'une limite peut être rattachée à l'IRIS voisin.
   - **Seuil de diffusion** : un IRIS n'est publié qu'avec au moins 5 ventes retenues (tous types) ; sous 5 ventes d'un type, seul `n` est donné (quantiles et `medNow` à `null`), comme pour les types, les sections et les trimestres. Pas de séries trimestrielles par IRIS (volume trop faible et taille : ×20 par type).
   - Présent seulement pour les communes **découpées** en IRIS (au moins 2 IRIS de type ≠ `Z`, en pratique 5 000 habitants et plus) ; absent ailleurs (IRIS = commune). Trié par code. Liste vide possible (aucun IRIS de 5 ventes).
@@ -82,5 +86,5 @@ Produits par la GitHub Action (`scripts/communes/build.js`), servis avec le site
 - `nNow` (champ en plus, dans `tout` et `recent`) : nombre de ventes utilisées pour `medNow` (celles dont le trimestre figure dans l'indice) ; `0` si l'indice est indisponible. `medNow` est `null` si `nNow` < 5.
 - `periode.debut` est la **vraie** date de mutation minimale du département (et non le 1er janvier) ; les trimestres et les années sont générés à partir d'elle. Le trimestre ou l'année de début peut donc être partiel.
 - `meta.json` : champ `source` (signature des fichiers geo-dvf utilisée par le contrôle mensuel de mise à jour ; à ignorer côté interface).
-- `v` (meta.json et chaque fichier) : version du format, constante `FORMAT_VERSION` de `scripts/communes/agregats.js`. v1 : lot 5 ; v2 : ajout de `valeurVerte.<type>.groupes.tous` ; v3 (lot 9 bis) : ajout de `iris` et `irisCouverture` (champs v2 inchangés). Une version différente de celle de l'archive déclenche une reconstruction complète au contrôle mensuel (`verifier-maj.js`) ; une exécution partielle (`deps`) est alors refusée par le garde-fou (`garde.js --partiel`), pour ne pas mélanger deux formats. Le site lit les trois versions (sans `tous`, pas d'ajustement de l'estimation depuis la commune ; avant v3, « prix par quartier pas encore disponibles ») ; l'extension lit `types` et `valeurVerte` seulement.
+- `v` (meta.json et chaque fichier) : version du format, constante `FORMAT_VERSION` de `scripts/communes/agregats.js`. v1 : lot 5 ; v2 : ajout de `valeurVerte.<type>.groupes.tous` ; v3 (lot 9 bis) : ajout de `iris` et `irisCouverture` (champs v2 inchangés) ; v4 (recommandation I5) : ajout de `valeurVerte.<type>.modele` (champs v3 inchangés). Une version différente de celle de l'archive déclenche une reconstruction complète au contrôle mensuel (`verifier-maj.js`) ; une exécution partielle (`deps`) est alors refusée par le garde-fou (`garde.js --partiel`), pour ne pas mélanger deux formats. Le site lit toutes les versions (sans `modele`, donc avant v4, pas d'ajustement de l'estimation selon l'étiquette depuis la commune : « données à régénérer » ; avant v3, « prix par quartier pas encore disponibles ») ; l'extension lit `types` et `valeurVerte` (dont `modele`) seulement.
 - Les lignes dont la commune n'appartient pas au département du fichier (mutations à cheval) sont ignorées.

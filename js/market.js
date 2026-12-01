@@ -367,11 +367,11 @@ const MK_CSV_COLS = [
   { h:"Distance (m)", get:s => Math.round(s.dist) }, { h:"Vente du bien (probable)", get:s => s.prob ? "oui" : "" },
 ];
 
-function renderMarket({ r, ll, R, typeLabel, idx, index, idxErr, all, comps, rows = [], surf, truncated, failed = 0, total = 0, retry,
+function renderMarket({ token, r, ll, R, typeLabel, idx, index, idxErr, all, comps, rows = [], surf, truncated, failed = 0, total = 0, retry,
   depSales = [], medDep = null, canDeduct = false, deduct = false, span = null, refit = true }) {
   const body = $("#mkBody");
   const lastQ = index ? `${fmtQ(index.last.q)}${index.last.p ? " (provisoire)" : ""}` : null;
-  const idxTxt = index ? `indice INSEE-Notaires des prix des logements anciens — ${typeLabel.toLowerCase()}s, ${idx.zone}, dernier trimestre publié : ${lastQ}`
+  const idxTxt = index ? `indice INSEE-Notaires des prix des logements anciens — ${typeLabel.toLowerCase()}s, ${idx.zone}, dernier trimestre publié : ${lastQ}${idx.note ? ` (${esc(idx.note)})` : ""}`
     : `indice INSEE indisponible (${esc(idxErr?.message || "?")}) : pas d'actualisation possible`;
   let html = "";
   // Données partielles : le bloc reste utile mais signale ce qui manque, avec un moyen de relancer.
@@ -421,6 +421,7 @@ function renderMarket({ r, ll, R, typeLabel, idx, index, idxErr, all, comps, row
     if (uc && uc.valeur != null) html += `<div class="kpis">${mkKpiEstimation(uc, surf, R)}</div>`;
   }
   if (uc && uc.valeur != null && surf) html += `<section id="mkVerdict" class="vdcard" aria-labelledby="mkVdTitle"></section>`;
+  html += `<section id="mkReperes" class="vdcard vdreperes" aria-label="Prix du quartier et de la commune"></section>`;
 
   if (depSales.length) {
     const n = depSales.length;
@@ -430,6 +431,8 @@ function renderMarket({ r, ll, R, typeLabel, idx, index, idxErr, all, comps, row
 
   const list = [...comps, ...all.filter(s => s.prob && !comps.includes(s))]
     .sort((a, b) => (b.prob - a.prob) || b.date.localeCompare(a.date));
+  // Ventes au prix au m² atypique dans l'estimation unifiée (estMoteur, recommandation A3) : signalées dans le tableau.
+  const atyp = new Set(u && u.comps ? u.comps.filter(s => s.atypique).map(s => s.id) : []);
   if (list.length) {
     html += `<div class="tbl"><table id="mkTable"><thead><tr>
       <th>Date de vente</th><th>Adresse</th><th>Bien</th><th class="num">Prix de vente</th>
@@ -440,7 +443,7 @@ function renderMarket({ r, ll, R, typeLabel, idx, index, idxErr, all, comps, row
         <td data-label="Bien">${s.type} ${s.surface} m² <small>(${s.surfaceSrc})</small>${s.pieces ? ` · ${s.pieces} p.` : ""}${s.terrain && s.type === "Maison" ? ` · terrain ${s.terrain} m²` : ""}</td>
         <td class="num" data-label="Prix de vente">${eur(s.prix)}</td>
         <td class="num" data-label="€/m² à la date">${eur(s.m2)}${s.deduit ? " <small>(hors dép.)</small>" : ""}</td>
-        <td class="num" data-label="€/m² estimé aujourd'hui">${s.m2Now ? eur(s.m2Now) : "–"}</td>
+        <td class="num" data-label="€/m² estimé aujourd'hui">${s.m2Now ? eur(s.m2Now) : "–"}${atyp.has(s.id) ? ` <span class="tag estatyp" title="Prix au m² hors de la plage habituelle des ventes du rayon (1,5 écart interquartile au-delà des quartiles) : écartée de l'estimation">⚠ atypique</span>` : ""}</td>
         <td class="num" data-label="Distance">${Math.round(s.dist)} m</td></tr>`).join("")}
     </tbody></table></div>
     <p><button type="button" class="sec" id="mkCsv"${typeof downloadCsv === "function" ? "" : " disabled"}>Exporter les ventes (CSV)</button></p>`;
@@ -484,6 +487,11 @@ function renderMarket({ r, ll, R, typeLabel, idx, index, idxErr, all, comps, row
   annexe("#dRendement", typeof renderRendementFiche === "function" ? renderRendementFiche : null, { r, surf, estimation });
   annexe("#dAutresVentes", typeof renderAutresVentes === "function" ? renderAutresVentes : null, { rows, ll, R, comps, typeLabel, index, surf:surfFilter });
   annexe("#dValeurVerte", typeof renderValeurVerte === "function" ? renderValeurVerte : null, { r, ll, R, sales:all, typeLabel, index });
+  // Prix du quartier IRIS du bien et de la commune (agrégats publiés ; IRIS du point demandé à l'IGN, js/verdict.js).
+  const rep = $("#mkReperes");
+  if (rep && typeof verdictReperes === "function")
+    verdictReperes({ insee: r.code_insee_ban, ll, type: typeLabel === "Maison" ? "M" : "A", el: rep, actif: () => token === marketToken && rep.isConnected })
+      .catch(err => { console.error("#mkReperes", err); rep.innerHTML = ""; });
   if (uc && uc.valeur != null && surf)
     annexe("#mkVerdict", typeof verdictFicheMarche === "function" ? verdictFicheMarche : null, { r, ll, R, ventes:u.ventes, calc:uc, numero:r.numero_dpe });
 }
@@ -494,7 +502,7 @@ function mkKpiEstimation(c, surf, R) {
     <div class="s">${!c ? "Module d'estimation indisponible : rechargez la page." : surf ? "Aucune vente assez proche en surface (±50 %) dans ce rayon." : "Surface du DPE inconnue."}</div></div>`;
   return `<div class="kpi est"><div class="k">Estimation du bien aujourd'hui</div>
     <div class="v">≈ ${eurK(c.valeur)}</div>
-    <div class="s">Fourchette : ${eurK(c.bas)} – ${eurK(c.haut)} · ${eur(c.m2Med)}/m²<br>Même calcul que l'onglet Estimer : médiane pondérée (distance, surface, ancienneté) des prix actualisés, ${c.n} vente${c.n > 1 ? "s" : ""} dans ${R} m (nombre effectif ${c.nEff.toLocaleString("fr-FR", { maximumFractionDigits:1 })}).${c.n < 5 ? " <b>Peu de ventes : estimation fragile.</b>" : ""}<br>Estimation de base, non affectée par le filtre de surface ±30 % ni par « Déduire les dépendances » ; ajustement selon l'étiquette dans le verdict ci-dessous.</div></div>`;
+    <div class="s">Fourchette : ${eurK(c.bas)} – ${eurK(c.haut)} · ${eur(c.m2Med)}/m²<br>Même calcul que l'onglet Estimer : médiane pondérée (distance, surface, ancienneté) des prix actualisés, ${c.n} vente${c.n > 1 ? "s" : ""} dans ${R} m (nombre effectif ${c.nEff.toLocaleString("fr-FR", { maximumFractionDigits:1 })}).${c.n < 5 ? " <b>Peu de ventes : estimation fragile.</b>" : ""}${c.atypiques ? `<br><b>${c.atypiques} vente${c.atypiques > 1 ? "s" : ""} au prix au m² atypique écartée${c.atypiques > 1 ? "s" : ""}</b> (hors de ${eur(Math.max(0, c.bornes.bas))} – ${eur(c.bornes.haut)}/m², signalée${c.atypiques > 1 ? "s" : ""} ⚠ dans le tableau).` : ""}${c.plafonnes ? `<br>Poids d'une vente plafonné à ${Math.round((typeof EST_POIDS_MAX !== "undefined" ? EST_POIDS_MAX : 0.2) * 100)} % du total.` : ""}<br>Estimation de base, non affectée par le filtre de surface ±30 % ni par « Déduire les dépendances » ; ajustement selon l'étiquette dans le verdict ci-dessous.</div></div>`;
 }
 
 const reloadMarket = () => { if (current) loadMarket(current.r, current.ll); };

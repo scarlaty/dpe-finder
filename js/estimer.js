@@ -12,7 +12,8 @@ const EST_HORS_DVF = ["57", "67", "68", "976"]; // Alsace-Moselle (droit local) 
 const EST_GEO = "https://geo.api.gouv.fr/communes";
 const EST_GEOCODE = "https://data.geopf.fr/geocodage/search";
 
-// ---- Paramètres du hash : #/estimer?adresse=&lat=&lon=&insee=&type=A|M&surf=&pieces=&R=300&excl=id1,id2&etiq=A..G&prix=&adj=0 ----
+// ---- Paramètres du hash : #/estimer?adresse=&lat=&lon=&insee=&type=A|M&surf=&pieces=&R=300&excl=id1,id2&incl=id3&etiq=A..G&prix=&adj=0 ----
+// incl : ventes au prix au m² atypique recochées à la main (écartées par défaut, voir estMoteur).
 // etiq : étiquette DPE du bien (ajustement par la valeur verte) ; prix : prix de l'annonce (verdict ; reste dans le navigateur, jamais
 // transmis à un tiers) ; adj=0 : ajustement DPE désactivé ; vv : source de la valeur verte (r : calculer celle du rayon, c : commune
 // seulement ; absent : rayon s'il est déjà en cache, sinon commune). Les anciens liens (sans ces paramètres) restent valides.
@@ -32,6 +33,7 @@ function estParseQuery(query) {
     pieces: pieces != null && Number.isInteger(pieces) && pieces >= 1 && pieces <= 20 ? pieces : null,
     R: EST_RAYONS.includes(R) ? R : 300,
     excl: [...new Set((q.get("excl") || "").split(",").map(s => s.trim()).filter(Boolean))].slice(0, 500),
+    incl: [...new Set((q.get("incl") || "").split(",").map(s => s.trim()).filter(Boolean))].slice(0, 500),
     etiq: /^[A-G]$/i.test((q.get("etiq") || "").trim()) ? q.get("etiq").trim().toUpperCase() : "",
     prix: estLirePrix(q.get("prix")),
     adj: q.get("adj") !== "0",
@@ -61,6 +63,7 @@ function estBuildHash(p) {
   if (p.pieces) q.set("pieces", String(p.pieces));
   q.set("R", String(p.R || 300));
   if (p.excl && p.excl.length) q.set("excl", p.excl.join(","));
+  if (p.incl && p.incl.length) q.set("incl", p.incl.join(","));
   if (p.etiq && /^[A-G]$/.test(p.etiq)) q.set("etiq", p.etiq);
   if (p.prix) q.set("prix", String(p.prix));
   if (p.adj === false) q.set("adj", "0");
@@ -116,13 +119,50 @@ function estQuantilePondere(valeurs, poids, q) {
   return prevV;
 }
 
+// ---- Comparables atypiques et plafond de poids (recommandation A3 du 01/12/2026) ----
+// Une vente au prix au m² aberrant (erreur de surface, vente entre proches, lot occupé…) pouvait porter près de la moitié du poids
+// (exemple relevé : 625 €/m², poids 43 %). Deux garde-fous :
+//  - atypique : prix au m² (actualisé, à défaut à la date) hors des barrières de Tukey [Q1 − 1,5 × IQR ; Q3 + 1,5 × IQR] des ventes
+//    pondérées du jeu (quartiles non pondérés, à partir de EST_ATYP_MIN ventes). La vente est signalée et écartée du calcul ; l'utilisateur
+//    peut la recocher (vue Estimer : paramètre « incl » du hash).
+//  - plafond : aucune vente ne porte plus de EST_POIDS_MAX du poids total (poids écrêtés, les autres inchangés), dès 5 comparables.
+const EST_POIDS_MAX = 0.2;
+const EST_IQR_K = 1.5;
+const EST_ATYP_MIN = 8;
+// Quantile non pondéré (interpolation linéaire, comme quantile de js/market.js) d'un tableau trié.
+const estQuantileTrie = (s, q) => { const i = (s.length - 1) * q, lo = Math.floor(i); return s[lo] + (s[Math.ceil(i)] - s[lo]) * (i - lo); };
+// Valeurs → { bas, haut, q1, q3 } (barrières de Tukey) ou null (moins de EST_ATYP_MIN valeurs finies, ou dispersion nulle).
+function estBornesAtypiques(valeurs) {
+  const s = (valeurs || []).filter(Number.isFinite).sort((a, b) => a - b);
+  if (s.length < EST_ATYP_MIN) return null;
+  const q1 = estQuantileTrie(s, 0.25), q3 = estQuantileTrie(s, 0.75), iqr = q3 - q1;
+  if (!(iqr > 0)) return null;
+  return { bas: q1 - EST_IQR_K * iqr, haut: q3 + EST_IQR_K * iqr, q1, q3 };
+}
+// Poids écrêtés pour qu'aucun ne dépasse la part « part » du total : w'_i = min(w_i, T), T tel que T = part × Σ w' (solution exacte,
+// les plus gros poids étant écrêtés un à un). Moins de 1 / part poids (plafond impossible) : poids inchangés. → nouveau tableau.
+function estPlafonnerPoids(w, part = EST_POIDS_MAX) {
+  const n = w.length;
+  if (!n || n * part < 1) return [...w];
+  const ord = [...w].sort((a, b) => b - a);
+  let reste = w.reduce((s, v) => s + v, 0), T = Infinity;
+  for (let k = 0; k < n; k++) {
+    const t = part * reste / (1 - part * k); // les k plus gros poids écrêtés à t, les autres intacts
+    if (ord[k] <= t) { T = k ? t : Infinity; break; }
+    reste -= ord[k];
+  }
+  return w.map(v => Math.min(v, T));
+}
+
 // ---- Estimation ----
 // comparables : [{ poids, m2 (prix/m² à la date), m2Now (prix/m² actualisé ou null) }], surf : surface du bien.
-// Prix/m² retenu = m2Now, à défaut m2 (compté dans nSansIndice). Médiane et fourchette 25–75 % pondérées.
-// Nombre effectif = (Σw)² / Σw² (= n si tous les poids sont égaux).
+// Prix/m² retenu = m2Now, à défaut m2 (compté dans nSansIndice). Poids plafonnés à EST_POIDS_MAX du total (estPlafonnerPoids), puis
+// médiane et fourchette 25–75 % pondérées. Nombre effectif = (Σw)² / Σw² (= n si tous les poids sont égaux), poids plafonnés.
+// → { n, nEff, nSansIndice, plafonnes (nombre de poids écrêtés), m2Med, m2Bas, m2Haut, valeur, bas, haut, avertissements }
 function estCalcul(comparables, surf) {
   const lignes = (comparables || []).filter(c => c && c.poids > 0 && Number.isFinite(c.m2Now ?? c.m2));
-  const vals = lignes.map(c => c.m2Now ?? c.m2), w = lignes.map(c => c.poids);
+  const vals = lignes.map(c => c.m2Now ?? c.m2), w0 = lignes.map(c => c.poids), w = estPlafonnerPoids(w0);
+  const plafonnes = w.filter((v, i) => v < w0[i]).length;
   const n = lignes.length;
   const somme = w.reduce((s, x) => s + x, 0), carres = w.reduce((s, x) => s + x * x, 0);
   const nEff = n ? somme * somme / carres : 0;
@@ -132,144 +172,164 @@ function estCalcul(comparables, surf) {
   if (!n) avertissements.push("Aucun comparable retenu : estimation impossible. Élargissez le rayon ou recochez des ventes.");
   else {
     if (n < 5) avertissements.push(`Seulement ${n} comparable${n > 1 ? "s" : ""} retenu${n > 1 ? "s" : ""} (moins de 5) : estimation peu fiable. Élargissez le rayon.`);
+    if (plafonnes) avertissements.push(`Poids ${plafonnes === 1 ? "d'une vente plafonné" : `de ${plafonnes} ventes plafonnés`} à ${EST_POIDS_MAX * 100} % du total : une seule vente ne peut pas déterminer l'estimation.`);
     if (nEff < 3) avertissements.push(`Nombre effectif de comparables faible (${nEff.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}) : quelques ventes dominent le résultat.`);
     if (nSansIndice) avertissements.push(nSansIndice === n
       ? "Indice INSEE indisponible : prix au m² non actualisés (valeurs à la date de chaque vente)."
       : `${nSansIndice} vente${nSansIndice > 1 ? "s" : ""} sans actualisation (trimestre hors de l'indice) : prix à la date de la vente.`);
   }
   const k = surf > 0 && m2Med != null ? surf : null;
-  return { n, nEff, nSansIndice, m2Med, m2Bas, m2Haut,
+  return { n, nEff, nSansIndice, plafonnes, m2Med, m2Bas, m2Haut,
     valeur: k ? m2Med * k : null, bas: k ? m2Bas * k : null, haut: k ? m2Haut * k : null, avertissements };
 }
 
 // ---- Moteur unique d'estimation (vue Estimer ET onglet Marché de la fiche) ----
 // ventes : ventes du rayon, du type du bien, préparées par prepSales sans déduction des dépendances (m2, m2Now), avec dist (m),
-// surface, date, pieces, id ; cible : { surf, pieces, R } ; opts.excl : Set ou tableau d'id écartés à la main ; opts.aujourdHui.
-// → { comps (ventes de poids > 0, par poids décroissant puis date récente), calc (estCalcul des ventes non écartées) }.
+// surface, date, pieces, id ; cible : { surf, pieces, R } ; opts.excl : Set ou tableau d'id écartés à la main ; opts.incl : id de ventes
+// atypiques recochées à la main ; opts.aujourdHui.
+// → { comps (ventes de poids > 0, par poids décroissant puis date récente, avec atypique : true | false), bornes (estBornesAtypiques des
+//     comps, ou null), calc (estCalcul des ventes non écartées et non atypiques, sauf recochées ; calc.atypiques : nombre d'atypiques
+//     écartées, calc.bornes) }. Les bornes portent sur toutes les ventes pondérées (pas seulement celles retenues) : décocher une
+//     vente ne déplace pas les barrières.
 function estMoteur(ventes, cible, opts = {}) {
   const excl = opts.excl instanceof Set ? opts.excl : new Set(opts.excl || []);
+  const incl = opts.incl instanceof Set ? opts.incl : new Set(opts.incl || []);
   const now = opts.aujourdHui ?? new Date();
   const comps = (ventes || []).filter(Boolean).map(s => ({ ...s, poids: estPoids(s, cible, now) })).filter(s => s.poids > 0)
     .sort((a, b) => (b.poids - a.poids) || String(b.date || "").localeCompare(String(a.date || "")));
-  return { comps, calc: estCalcul(comps.filter(s => !excl.has(s.id)), cible && cible.surf) };
+  const val = s => s.m2Now ?? s.m2;
+  const bornes = estBornesAtypiques(comps.map(val));
+  for (const s of comps) s.atypique = !!bornes && Number.isFinite(val(s)) && (val(s) < bornes.bas || val(s) > bornes.haut);
+  const ecartees = comps.filter(s => s.atypique && !incl.has(s.id) && !excl.has(s.id));
+  const calc = estCalcul(comps.filter(s => !excl.has(s.id) && (!s.atypique || incl.has(s.id))), cible && cible.surf);
+  calc.atypiques = ecartees.length;
+  calc.bornes = bornes;
+  if (ecartees.length) {
+    const fr = v => Math.round(v).toLocaleString("fr-FR");
+    calc.avertissements.push(`${ecartees.length} vente${ecartees.length > 1 ? "s" : ""} au prix au m² atypique (hors de ${fr(Math.max(0, bornes.bas))} – ${fr(bornes.haut)} €/m², soit plus de 1,5 écart interquartile au-delà des quartiles des comparables) écartée${ecartees.length > 1 ? "s" : ""} du calcul : erreur de surface, vente entre proches ou bien hors norme possibles.`);
+  }
+  return { comps, bornes, calc };
 }
 
 // ---- Ajustement selon l'étiquette DPE (valeur verte) ----
-// Aucun coefficient forfaitaire : tout vient de la valeur verte constatée (ventes rapprochées de leur DPE), soit dans le rayon
-// (js/valeurverte.js), soit dans les agrégats de la commune (data/communes/…, scripts/communes/agregats.js).
-//  - Ratio appliqué = médiane du groupe d'étiquettes du bien / médiane de TOUTES les ventes rattachées de la même source (groupe
-//    « tous »). L'estimation de base mélange en effet toutes les étiquettes : la rapporter à la seule médiane D–E compterait deux fois
-//    la décote dans un secteur riche en F–G (biais d'environ −3 % pour une répartition A–C / D–E / F–G de 10 / 50 / 40 %).
-//    Les étiquettes D–E reçoivent donc aussi un ratio (médiane D–E / médiane de toutes), s'il est significatif.
-//  - Décision (inchangée) : groupe du bien comparé au groupe D–E, référence de l'onglet Marché, de la vue Commune et des passoires.
-//    Pas d'ajustement (avec un message) si : moins de EST_VV_MIN ventes dans l'un des groupes (seuil VV_MIN_N de js/valeurverte.js) ;
-//    signe incohérent (pas de décote si F–G ≥ D–E, règle des passoires ; pas de prime si A–C ≤ D–E) ; écart non significatif
-//    (|médiane groupe − médiane D–E| < 1,96 × erreur type ; erreur type d'une médiane ≈ 1,2533 × σ / √n, σ ≈ (p75 − p25) / 1,349,
-//    approximation normale, seuil de 95 %) ; prix non actualisés (`actualise: false`) ; médiane « tous » absente (fichier de commune
-//    antérieur à ce champ : à régénérer).
-//  - Incertitude : erreur type relative du ratio (méthode delta) s = √((e_g / m_g)² + (e_t / m_t)²) × √((1 − p) / (1 + p)), où
-//    p = n_g / n_tous : le groupe fait partie de l'ensemble, les deux médianes sont corrélées (sans ce facteur, l'erreur serait
-//    surestimée de √((1 + p) / (1 − p))). Même correction pour la décision D–E contre l'ensemble. La décision A–C ou F–G contre D–E
-//    (groupes disjoints) garde √(e_g² + e_D²). La demi-largeur ajustée combine en quadrature celle de la base et celle du ratio :
-//    √(h² + (1,96 × s × centre)²).
-//  - Limite : le ratio est mesuré sur la composition A–C / D–E / F–G de la source (rayon ou commune) ; si les comparables de
-//    l'estimation ont une autre composition (quartier plus ou moins riche en passoires que la commune), l'ajustement est approché.
-//  - L'étiquette du bien est l'étiquette actuelle (après le recalcul ADEME de 2026) ; les groupes utilisent l'étiquette en vigueur à la
-//    date de chaque vente.
+// Aucun coefficient forfaitaire : tout vient de ventes rapprochées de leur DPE, soit dans le rayon (js/valeurverte.js), soit dans les
+// agrégats de la commune (data/communes/…, scripts/communes/agregats.js).
+//  - Typologie comparable (recommandation I5 du 01/12/2026) : les groupes A–C / D–E / F–G n'ont pas la même composition (surface,
+//    quartier) ; le rapport de leurs médianes brutes mêlait l'effet de l'étiquette à celui de la surface et de l'emplacement. L'écart
+//    vient désormais du modèle vvModele (js/valeurverte.js) : ln(prix au m²) = zone + β ln(surface) + γ_AC [A–C] + γ_FG [F–G], zone =
+//    quartier IRIS dans les agrégats de la commune (format v4, champ valeurVerte.<type>.modele), une seule zone dans le rayon. Un fichier
+//    de commune sans modèle (format v3 ou antérieur) n'autorise plus d'ajustement depuis la commune (« données à régénérer »).
+//  - Ratio appliqué = exp(γ_g − (p_AC γ_AC + p_FG γ_FG)), p = parts des groupes dans l'échantillon : écart avec la composition moyenne
+//    des ventes, car l'estimation de base mélange toutes les étiquettes (la rapporter au seul groupe D–E compterait deux fois la décote
+//    dans un secteur riche en F–G). Les étiquettes D–E reçoivent donc aussi un ratio, s'il est significatif.
+//  - Décision (garde-fous inchangés) : pas d'ajustement si moins de EST_VV_MIN ventes (seuil VV_MIN_N de js/valeurverte.js) dans le
+//    groupe du bien ou dans D–E ; signe incohérent (pas de décote si γ_FG ≥ 0, règle des passoires ; pas de prime si γ_AC ≤ 0) ; écart
+//    non significatif (|γ_g| < 1,96 × erreur type HC1 ; pour D–E : écart à la composition moyenne) ; prix non actualisés.
+//  - Incertitude : erreur type du log-ratio s = √(c' V c), c = indicatrice du groupe − p, V = covariance de (γ_AC, γ_FG) ; la
+//    demi-largeur ajustée combine en quadrature celle de la base et celle du ratio : √(h² + (1,96 × s × centre)²).
+//  - Corrélation observée, pas un effet causal : l'état, l'étage, l'époque de construction et les travaux restent confondus avec
+//    l'étiquette. L'étiquette du bien est l'étiquette actuelle (après le recalcul ADEME de 2026) ; les ventes sont classées selon
+//    l'étiquette en vigueur à leur date.
 const EST_VV_MIN = typeof VV_MIN_N !== "undefined" ? VV_MIN_N : 20;
 const EST_GROUPES = { AC: "A–C", DE: "D–E", FG: "F–G" };
 const EST_Z95 = 1.96;
 const EST_NOTE_ETIQ = "L'étiquette du bien est l'étiquette actuelle (après le recalcul 2026) ; les groupes de ventes sont classés selon l'étiquette en vigueur à la date de la vente.";
+const EST_RESERVE_CAUSALE = "Corrélation observée, pas un effet causal : l'écart peut aussi refléter l'état, l'étage, l'époque de construction ou les travaux des logements.";
 function estGroupeEtiq(e) {
   const l = String(e || "").trim().toUpperCase();
   return /^[A-C]$/.test(l) ? "AC" : /^[DE]$/.test(l) ? "DE" : /^[FG]$/.test(l) ? "FG" : null;
 }
 const estNb = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
-function estGroupesDe(src, champMed, actualise) {
-  const out = { actualise: actualise !== false };
+// Modèle publié ou calculé (vvModele) → forme normalisée, ou null s'il est absent ou incomplet.
+function estModeleDe(m) {
+  if (!m || typeof m !== "object") return null;
+  const o = { n: estNb(m.n) || 0, nAC: estNb(m.nAC) || 0, nDE: estNb(m.nDE) || 0, nFG: estNb(m.nFG) || 0, bAC: estNb(m.bAC), bFG: estNb(m.bFG),
+    vAC: estNb(m.vAC), vFG: estNb(m.vFG), cAF: estNb(m.cAF) || 0, pAC: estNb(m.pAC) || 0, pFG: estNb(m.pFG) || 0, zone: String(m.zone || "") };
+  return o.n > 0 ? o : null;
+}
+function estGroupesDe(src, champMed, actualise, modele) {
+  const out = { actualise: actualise !== false, modele: estModeleDe(modele) };
   for (const g of [...Object.keys(EST_GROUPES), "tous"]) {
     const x = src && src[g];
     out[g] = x ? { n: estNb(x.n) || 0, med: estNb(champMed(x)), p25: estNb(x.p25), p75: estNb(x.p75) } : (g === "tous" ? null : { n: 0, med: null, p25: null, p75: null });
   }
   return out;
 }
-// Valeur verte d'une commune (valeurVerte.<A|M>) → { AC, DE, FG, tous (null si absent du fichier), actualise } ou null.
+// Valeur verte d'une commune (valeurVerte.<A|M>) → { AC, DE, FG, tous (null si absent du fichier), actualise, modele (null avant v4) } ou null.
 function estGroupesCommune(data, type) {
   const vv = data && data.valeurVerte && data.valeurVerte[type === "M" ? "M" : "A"];
-  return vv && vv.groupes ? estGroupesDe(vv.groupes, x => x.medNow ?? x.med, vv.actualise) : null;
+  return vv && vv.groupes ? estGroupesDe(vv.groupes, x => x.medNow ?? x.med, vv.actualise, vv.modele) : null;
 }
 // Résultat de valeurVerte (js/valeurverte.js, ventes du rayon) → même forme, ou null.
 function estGroupesRayon(vv) {
-  return vv && vv.groupes ? estGroupesDe(vv.groupes, x => x.med, vv.actualise) : null;
+  return vv && vv.groupes ? estGroupesDe(vv.groupes, x => x.med, vv.actualise, vv.modele) : null;
 }
 const estPct = v => Math.abs(v) < 0.05 ? "0 %" : (v >= 0 ? "+" : "−") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %";
-// Facteur de corrélation d'un groupe inclus dans l'ensemble : √((1 − p) / (1 + p)), p = n_groupe / n_ensemble (borné à [0 ; 1]).
-const estFacteurInclus = (nG, nT) => { const p = nT > 0 ? Math.min(1, Math.max(0, nG / nT)) : 0; return Math.sqrt((1 - p) / (1 + p)); };
-// Erreur type d'une médiane : { se } ; { manque } sans quartiles ; { nulle } si p75 = p25 (dispersion nulle : non vérifiable).
-function estErreurType(x) {
-  if (!x || !Number.isFinite(x.p25) || !Number.isFinite(x.p75) || !(x.n > 0)) return { manque: true };
-  const iqr = x.p75 - x.p25;
-  if (!(iqr > 0)) return { nulle: true };
-  return { se: 1.2533 * (iqr / 1.349) / Math.sqrt(x.n) };
+// Log-écart du groupe g avec la composition moyenne (c · γ) et son erreur type √(c' V c), c = indicatrice de g − parts p.
+// m : estModeleDe. → { l, se } ou null (coefficient ou variance manquant).
+function estContraste(m, g) {
+  const c = [(g === "AC" ? 1 : 0) - m.pAC, (g === "FG" ? 1 : 0) - m.pFG];
+  const b = [m.bAC ?? (m.pAC > 0 ? null : 0), m.bFG ?? (m.pFG > 0 ? null : 0)];
+  if (b.some(v => v == null) || (c[0] && m.vAC == null) || (c[1] && m.vFG == null)) return null;
+  const v = c[0] * c[0] * (m.vAC || 0) + c[1] * c[1] * (m.vFG || 0) + 2 * c[0] * c[1] * m.cAF;
+  return { l: c[0] * b[0] + c[1] * b[1], se: Math.sqrt(Math.max(0, v)) };
 }
 // etiq : lettre A–G ; groupes : estGroupesCommune / estGroupesRayon ; source : libellé ; code : "r" (rayon) | "c" (commune).
-// → { statut: "ok" | "reference" | "absent", etiq, groupe, ratio, pct, seRel, nG, nRef, nTous, medG, medRef, medTous, z, contraire,
-//     source, code, message }. ratio : multiplicateur (null hors « ok ») ; pct = (ratio − 1) × 100 ; contraire : écart significatif de
-//     signe opposé (preuve locale d'absence de décote / prime).
+// → { statut: "ok" | "reference" | "absent", etiq, groupe, ratio, pct, pctBrut, seRel, nG, nRef, nTous, medG, medRef, medTous, z,
+//     contraire, zone, source, code, message }. ratio : multiplicateur (null hors « ok ») ; pct = (ratio − 1) × 100 ; pctBrut : écart
+//     des médianes brutes (groupe / ensemble), pour information ; contraire : écart significatif de signe opposé (preuve locale
+//     d'absence de décote / prime) ; zone : "iris" si le modèle compare à quartier IRIS égal.
 function estAjustementDpe(etiq, groupes, source = "", code = "") {
   const e = String(etiq || "").trim().toUpperCase(), g = estGroupeEtiq(e);
-  const r = { statut: "absent", etiq: g ? e : null, groupe: g, ratio: null, pct: null, seRel: null, nG: null, nRef: null, nTous: null,
-    medG: null, medRef: null, medTous: null, z: null, contraire: false, source, code, message: "" };
+  const r = { statut: "absent", etiq: g ? e : null, groupe: g, ratio: null, pct: null, pctBrut: null, seRel: null, nG: null, nRef: null, nTous: null,
+    medG: null, medRef: null, medTous: null, z: null, contraire: false, zone: "", source, code, message: "" };
   if (!g) return { ...r, message: "Étiquette DPE non renseignée : pas d'ajustement." };
   if (!groupes || !groupes[g] || !groupes.DE) return { ...r, message: "Valeur verte indisponible pour ce secteur : pas d'ajustement." };
   if (groupes.actualise === false)
     return { ...r, message: "Valeur verte calculée sur des prix non actualisés (indice INSEE indisponible) : pas d'ajustement." };
-  const G = groupes[g], D = groupes.DE, T = groupes.tous, nom = EST_GROUPES[g], nb = n => n.toLocaleString("fr-FR");
-  Object.assign(r, { nG: G.n || 0, nRef: D.n || 0, medG: G.med, medRef: D.med, nTous: T ? T.n || 0 : null, medTous: T ? T.med : null });
-  if (!T)
-    return { ...r, message: code === "c"
-      ? "Données de la commune à régénérer (médiane de l'ensemble des ventes rattachées absente) : pas d'ajustement."
-      : "Médiane de l'ensemble des ventes rattachées indisponible : pas d'ajustement." };
-  if (!(T.med > 0))
-    return { ...r, message: `Échantillon insuffisant pour la médiane de l'ensemble des ventes rattachées (${nb(T.n || 0)} vente${(T.n || 0) > 1 ? "s" : ""}) : pas d'ajustement.` };
-  if (!(r.nG >= EST_VV_MIN && r.nRef >= EST_VV_MIN))
+  const G = groupes[g], D = groupes.DE, T = groupes.tous, m = groupes.modele, nom = EST_GROUPES[g], nb = n => n.toLocaleString("fr-FR");
+  Object.assign(r, { medG: G.med, medRef: D.med, medTous: T ? T.med : null, nTous: T ? T.n || 0 : null });
+  if (G.med > 0 && T && T.med > 0) r.pctBrut = (G.med / T.med - 1) * 100;
+  if (!m)
+    return { ...r, nG: G.n || 0, nRef: D.n || 0, message: code === "c"
+      ? "Données de la commune à régénérer (écart à surface et quartier comparables pas encore publié) : pas d'ajustement depuis la commune."
+      : "Écart à surface comparable non calculable (trop peu de ventes exploitables) : pas d'ajustement." };
+  const nG = m["n" + g], nRef = m.nDE;
+  Object.assign(r, { nG, nRef, nTous: m.n, zone: m.zone });
+  const typo = m.zone === "iris" ? "à surface et quartier IRIS comparables" : "à surface comparable";
+  if (!(nG >= EST_VV_MIN && nRef >= EST_VV_MIN))
     return { ...r, message: g === "DE"
-      ? `Échantillon insuffisant (${nb(r.nRef)} vente${r.nRef > 1 ? "s" : ""} D–E rattachées à un DPE, il en faut ${EST_VV_MIN}) : pas d'ajustement.`
-      : `Échantillon insuffisant (${nb(r.nG)} vente${r.nG > 1 ? "s" : ""} ${nom} et ${nb(r.nRef)} vente${r.nRef > 1 ? "s" : ""} D–E rattachées à un DPE, il en faut ${EST_VV_MIN} par groupe) : pas d'ajustement.` };
-  if (!(G.med > 0) || !(D.med > 0)) return { ...r, message: "Médianes de la valeur verte manquantes : pas d'ajustement." };
-  // Groupe de comparaison pour la décision : D–E pour A–C et F–G ; l'ensemble des ventes pour D–E (comparaison prudente :
-  // les deux échantillons se recouvrent, leur écart réel est donc mieux mesuré que ne le suppose le calcul).
-  const C = g === "DE" ? T : D, nomC = g === "DE" ? "l'ensemble des ventes" : "D–E";
-  const ecart = (G.med / C.med - 1) * 100;
-  const eG = estErreurType(G), eC = estErreurType(C), eT = estErreurType(T);
-  if (eG.manque || eC.manque)
-    return { ...r, pct: ecart, message: `Écart de ${estPct(ecart)} entre ${nom} et ${nomC}, mais sa significativité n'est pas vérifiable (quartiles manquants) : pas d'ajustement.` };
-  if (eG.nulle || eC.nulle)
-    return { ...r, pct: ecart, message: `Écart de ${estPct(ecart)} entre ${nom} et ${nomC}, mais sa significativité n'est pas vérifiable (dispersion nulle : quartiles égaux) : pas d'ajustement.` };
-  if (eT.manque || eT.nulle)
-    return { ...r, pct: ecart, message: `Quartiles de l'ensemble des ventes rattachées ${eT.manque ? "manquants" : "égaux"} : incertitude de l'ajustement non calculable, pas d'ajustement.` };
-  const fInclus = estFacteurInclus(G.n, T.n); // D–E contre l'ensemble : groupe inclus ; A–C ou F–G contre D–E : groupes disjoints
-  const z = Math.abs(G.med - C.med) / (Math.hypot(eG.se, eC.se) * (g === "DE" ? fInclus : 1));
+      ? `Échantillon insuffisant (${nb(nRef)} vente${nRef > 1 ? "s" : ""} D–E rattachées à un DPE, il en faut ${EST_VV_MIN}) : pas d'ajustement.`
+      : `Échantillon insuffisant (${nb(nG)} vente${nG > 1 ? "s" : ""} ${nom} et ${nb(nRef)} vente${nRef > 1 ? "s" : ""} D–E rattachées à un DPE, il en faut ${EST_VV_MIN} par groupe) : pas d'ajustement.` };
+  // Décision : A–C ou F–G contre D–E (coefficient γ du groupe) ; D–E contre la composition moyenne des ventes.
+  const bG = g === "AC" ? m.bAC : g === "FG" ? m.bFG : null, vG = g === "AC" ? m.vAC : g === "FG" ? m.vFG : null;
+  const cDE = g === "DE" ? estContraste(m, "DE") : null;
+  const dec = g === "DE" ? cDE : bG != null && vG != null ? { l: bG, se: Math.sqrt(Math.max(0, vG)) } : null;
+  if (!dec) return { ...r, message: "Écart de la valeur verte non calculable (coefficient manquant) : pas d'ajustement." };
+  const ecart = (Math.exp(dec.l) - 1) * 100, nomC = g === "DE" ? "l'ensemble des ventes" : "D–E";
+  if (!(dec.se > 0)) return { ...r, pct: ecart, message: `Écart de ${estPct(ecart)} entre ${nom} et ${nomC}, mais sa significativité n'est pas vérifiable (dispersion nulle) : pas d'ajustement.` };
+  const z = Math.abs(dec.l) / dec.se;
   r.z = z;
-  const sens = g === "FG" ? -1 : g === "AC" ? 1 : 0; // sens attendu de l'écart : décote pour F–G, prime pour A–C
-  if (sens && Math.sign(G.med - C.med) !== sens) {
-    r.contraire = z >= EST_Z95 && G.med !== C.med;
+  const sens = g === "FG" ? -1 : g === "AC" ? 1 : 0; // sens attendu : décote pour F–G, prime pour A–C
+  if (sens && Math.sign(dec.l) !== sens) {
+    r.contraire = z >= EST_Z95 && dec.l !== 0;
     return { ...r, pct: ecart, message: g === "FG"
-      ? `Pas de décote constatée : les ventes F–G ne sont pas moins chères que les ventes D–E (${estPct(ecart)}${r.contraire ? ", écart significatif" : ""}) : pas d'ajustement.`
-      : `Pas de prime constatée : les ventes A–C ne sont pas plus chères que les ventes D–E (${estPct(ecart)}${r.contraire ? ", écart significatif" : ""}) : pas d'ajustement.` };
+      ? `Pas de décote constatée : ${typo}, les ventes F–G ne sont pas moins chères que les ventes D–E (${estPct(ecart)}${r.contraire ? ", écart significatif" : ""}) : pas d'ajustement.`
+      : `Pas de prime constatée : ${typo}, les ventes A–C ne sont pas plus chères que les ventes D–E (${estPct(ecart)}${r.contraire ? ", écart significatif" : ""}) : pas d'ajustement.` };
   }
   if (!(z >= EST_Z95)) {
     if (g === "DE") return { ...r, statut: "reference", ratio: 1, pct: 0,
-      message: `Étiquette ${e} (groupe D–E) : prix au m² proche de l'ensemble des ventes (${estPct(ecart)}, écart non significatif) : pas d'ajustement.` };
-    return { ...r, pct: ecart, message: `Écart de ${estPct(ecart)} entre ${nom} et D–E non significatif (ventes trop dispersées pour la taille de l'échantillon) : pas d'ajustement.` };
+      message: `Étiquette ${e} (groupe D–E) : ${typo}, prix au m² proche de l'ensemble des ventes (${estPct(ecart)}, écart non significatif) : pas d'ajustement.` };
+    return { ...r, pct: ecart, message: `Écart de ${estPct(ecart)} entre ${nom} et D–E ${typo}, non significatif (ventes trop dispersées pour la taille de l'échantillon) : pas d'ajustement.` };
   }
-  const ratio = G.med / T.med, pct = (ratio - 1) * 100;
+  const c = g === "DE" ? cDE : estContraste(m, g);
+  if (!c) return { ...r, pct: ecart, message: "Écart avec l'ensemble des ventes non calculable (coefficient manquant) : pas d'ajustement." };
+  const ratio = Math.exp(c.l), pct = (ratio - 1) * 100;
   if (!Number.isFinite(ratio) || (sens && Math.sign(ratio - 1) !== sens))
     return { ...r, pct: ecart, message: `Écart incohérent avec l'ensemble des ventes rattachées (${nom} : ${estPct(pct)} par rapport à l'ensemble) : pas d'ajustement.` };
-  const seRel = Math.hypot(eG.se / G.med, eT.se / T.med) * fInclus;
   const quoi = g === "DE" ? (ratio < 1 ? "décote" : "prime") : g === "FG" ? "décote" : "prime";
-  return { ...r, statut: "ok", ratio, pct, seRel, z,
-    message: `Étiquette ${e} (groupe ${nom}) : ${quoi} de ${Math.abs(pct).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} % par rapport à l'ensemble des ventes rattachées à un DPE (écart ${nom} / D–E : ${estPct((G.med / D.med - 1) * 100)}, ${nb(r.nG)} et ${nb(r.nRef)} ventes${source ? ", " + source : ""}).` };
+  return { ...r, statut: "ok", ratio, pct, seRel: c.se, z,
+    message: `Étiquette ${e} (groupe ${nom}) : ${quoi} de ${Math.abs(pct).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} % par rapport à l'ensemble des ventes rattachées à un DPE, ${typo} (${g === "DE" ? `${nb(nRef)} ventes D–E sur ${nb(m.n)}` : `écart ${nom} / D–E : ${estPct((Math.exp(bG) - 1) * 100)}, ${nb(nG)} et ${nb(nRef)} ventes`}${source ? ", " + source : ""}).` };
 }
 // Source de l'ajustement. Le rayon (plus local) est retenu seulement s'il est probant : ajustement significatif, ou écart significatif
 // de signe contraire (preuve locale d'absence de décote / prime). Sinon, la commune (échantillon plus grand) ; un rayon peu fourni ou
@@ -345,7 +405,7 @@ function estEnTeteHtml(profil, dateStr, p) {
 // ---------------------------------------------------------------------------
 // Partie navigateur
 // ---------------------------------------------------------------------------
-const EstS = { token: 0, sugToken: 0, p: null, sel: null, data: null, comps: [], shown: [], excl: new Set(), map: null, layer: null, calc: null,
+const EstS = { token: 0, sugToken: 0, p: null, sel: null, data: null, comps: [], shown: [], excl: new Set(), incl: new Set(), map: null, layer: null, calc: null,
   sugg: [], active: -1, timer: null, opened: [], titleBefore: null, adjRes: null, adjTok: 0, adjKey: null };
 
 const estProfil = () => {
@@ -382,6 +442,7 @@ function estSkeleton() {
       <div id="estPrintHead" class="estprint"></div>
       <div id="estSummary" role="status" aria-live="polite"></div>
       <div id="estAdj" class="vdadj"></div>
+      <section id="estReperes" class="vdcard vdreperes" aria-label="Prix du quartier et de la commune"></section>
       <section id="estVerdict" class="vdcard estnp" aria-labelledby="estVdTitle"><h3 id="estVdTitle">Verdict d'annonce</h3><div id="estVdRes" aria-live="polite"></div></section>
       <div id="estMap" class="estnp" role="region" aria-label="Carte des ventes comparables"></div>
       <h3>Comparables</h3>
@@ -398,7 +459,8 @@ function estSkeleton() {
         <p><b>Pondération</b> : chaque vente reçoit un poids égal au produit de quatre facteurs entre 0 et 1 : la distance (0,5 à la moitié du rayon, 0,2 au bord), l'écart de surface (nul au-delà de ±50 %), l'ancienneté (demi-vie de 2 ans) et l'écart de nombre de pièces (neutre si inconnu).</p>
         <p><b>Actualisation</b> : le prix au m² de chaque vente est ramené au dernier trimestre publié avec l'indice INSEE-Notaires de la zone (agglomération, département ou région selon la disponibilité).</p>
         <p><b>Estimation</b> : médiane pondérée des prix au m² actualisés × surface ; fourchette = quantiles pondérés 25 % et 75 %. Le nombre effectif est (Σ poids)² / Σ poids² : il mesure sur combien de ventes l'estimation repose réellement.</p>
-        <p><b>Étiquette DPE</b> : l'estimation de base mélange toutes les étiquettes. Si l'étiquette du bien est connue, un ajustement est proposé séparément : rapport entre la médiane des ventes de son groupe (A–C, D–E ou F–G) et celle de l'ensemble des ventes rattachées à un DPE, mesuré sur les ventes du rayon quand l'écart y est significatif, sinon sur les agrégats de la commune. Il n'est appliqué que si chaque groupe compte au moins ${EST_VV_MIN} ventes, si l'écart avec les ventes D–E est statistiquement significatif (95 %) et de signe cohérent (décote pour F–G, prime pour A–C), et si les prix sont actualisés ; aucun coefficient forfaitaire n'est utilisé. La fourchette ajustée combine celle de l'estimation et l'incertitude de ce rapport (1,96 erreur type, en quadrature). Le rapport est mesuré sur la composition des étiquettes de la source : si les comparables ont une autre composition (quartier plus ou moins riche en passoires que la commune), l'ajustement est approché. ${EST_NOTE_ETIQ}</p>
+        <p><b>Ventes atypiques</b> : une vente dont le prix au m² sort de 1,5 écart interquartile au-delà des quartiles des comparables est signalée (⚠) et écartée du calcul ; cochez-la pour la reprendre. Aucune vente ne peut peser plus de ${EST_POIDS_MAX * 100} % du poids total.</p>
+        <p><b>Étiquette DPE</b> : l'estimation de base mélange toutes les étiquettes. Si l'étiquette du bien est connue, un ajustement est proposé séparément : écart de prix au m² entre les ventes de son groupe (A–C, D–E ou F–G) et l'ensemble des ventes rattachées à un DPE, <b>à surface comparable</b> (et à quartier IRIS égal pour les agrégats de la commune), estimé par un modèle sur le logarithme du prix au m² (ventes atypiques exclues, erreurs types regroupées par adresse). Les médianes brutes des groupes ne sont plus comparées directement : les passoires sont plus souvent de petites surfaces, plus chères au m², ou dans d'autres quartiers. L'écart est mesuré sur les ventes du rayon quand il y est significatif, sinon sur les agrégats de la commune. Il n'est appliqué que si le groupe du bien et le groupe D–E comptent chacun au moins ${EST_VV_MIN} ventes, si l'écart avec les ventes D–E est statistiquement significatif (95 %) et de signe cohérent (décote pour F–G, prime pour A–C), et si les prix sont actualisés ; aucun coefficient forfaitaire n'est utilisé. La fourchette ajustée combine celle de l'estimation et l'incertitude de cet écart (1,96 erreur type, en quadrature). ${EST_RESERVE_CAUSALE} ${EST_NOTE_ETIQ}</p>
         <p><b>Limites</b> : l'indice reflète une tendance de zone, pas le quartier. L'état du bien, l'étage, l'exposition, l'extérieur, les travaux et les dépendances ne sont pas pris en compte. Ce n'est <u>pas une expertise</u>.</p>
       </details>
       <p class="estmention"><b>Avis de valeur indicatif fondé sur les ventes DVF ; ce n'est pas une expertise.</b></p>
@@ -412,11 +474,17 @@ function estSkeleton() {
     const li = e.target.closest("li[data-i]");
     if (li) { e.preventDefault(); estPick(Number(li.dataset.i)); }
   });
-  $e("estAll").addEventListener("click", () => { EstS.excl.clear(); document.querySelectorAll("#estTable .estchk").forEach(c => { c.checked = true; }); estRefresh(); });
+  $e("estAll").addEventListener("click", () => { // « Tout recocher » : ventes écartées à la main ; les atypiques restent écartées (« Retenir » pour les reprendre)
+    EstS.excl.clear(); EstS.incl.clear();
+    document.querySelectorAll("#estTable .estchk").forEach(c => { c.checked = c.dataset.atyp !== "1"; });
+    estRefresh();
+  });
   $e("estTable").addEventListener("change", e => {
     const c = e.target.closest(".estchk");
     if (!c) return;
-    if (c.checked) EstS.excl.delete(c.dataset.id); else EstS.excl.add(c.dataset.id);
+    const id = c.dataset.id;
+    if (c.dataset.atyp === "1") { EstS.excl.delete(id); if (c.checked) EstS.incl.add(id); else EstS.incl.delete(id); }
+    else if (c.checked) EstS.excl.delete(id); else EstS.excl.add(id);
     estRefresh();
   });
   $e("estPrix").addEventListener("input", estOnPrix);
@@ -567,7 +635,7 @@ async function estSubmit(e) {
   }
   const same = EstS.p && Math.abs(EstS.p.lat - sel.lat) < 1e-6 && Math.abs(EstS.p.lon - sel.lon) < 1e-6;
   const p = { adresse: sel.adresse, lat: sel.lat, lon: sel.lon, insee: sel.insee, type: document.getElementById("estType").value,
-    surf, pieces, R: Number(document.getElementById("estR").value), excl: same ? [...EstS.excl] : [],
+    surf, pieces, R: Number(document.getElementById("estR").value), excl: same ? [...EstS.excl] : [], incl: same ? [...EstS.incl] : [],
     etiq: document.getElementById("estEtiq").value, prix, adj: EstS.p ? EstS.p.adj !== false : true,
     vv: EstS.p && same ? EstS.p.vv || "" : "" }; // même bien : source de la valeur verte conservée dans le hash
   const h = estBuildHash(p);
@@ -591,7 +659,7 @@ function estChoisirIndice(region, p) {
 async function estRun(p) {
   const token = ++EstS.token;
   const out = document.getElementById("estOut");
-  EstS.p = p; EstS.excl = new Set(p.excl);
+  EstS.p = p; EstS.excl = new Set(p.excl); EstS.incl = new Set(p.incl || []);
   if (p.lat == null || !p.insee) { out.hidden = true; estSetMsg("Renseignez l'adresse (choisissez une suggestion) et la surface, puis cliquez sur « Estimer »."); return; }
   const dep = estDepartement(p.insee);
   if (EST_HORS_DVF.includes(dep)) {
@@ -639,10 +707,13 @@ async function estRun(p) {
 }
 
 // Pondération par le moteur commun (estMoteur, partagé avec l'onglet Marché de la fiche).
+// Les ventes atypiques (estMoteur) sont marquées sur les comparables ; le calcul (estRefresh) repasse par estMoteur avec les choix courants.
 function estPondere(p, data) {
   EstS.comps = estMoteur(data.sales, { surf: p.surf, pieces: p.pieces, R: p.R }, { aujourdHui: new Date() }).comps;
   EstS.shown = EstS.comps.slice(0, EST_MAX_COMPARABLES);
 }
+// Vente retenue dans le calcul : non décochée et, si atypique, recochée à la main.
+const estRetenue = s => !EstS.excl.has(s.id) && (!s.atypique || EstS.incl.has(s.id));
 
 // Ajustement DPE (js/verdict.js) : valeur verte du rayon si déjà calculée ou demandée, sinon agrégats de la commune.
 async function estChargerAdj(p, data, rayonForce) {
@@ -676,18 +747,23 @@ function estRender(p, data) {
   tb.innerHTML = EstS.shown.map((s, i) => {
     const lib = `${fmtDate(s.date)}, ${estAddr(s)}`;
     return `<tr data-id="${estEsc(s.id)}">
-      <td class="estcol-chk" data-label="Retenir"><input type="checkbox" class="estchk" data-id="${estEsc(s.id)}" aria-label="Retenir la vente du ${estEsc(lib)} dans l'estimation"></td>
+      <td class="estcol-chk" data-label="Retenir"><input type="checkbox" class="estchk" data-id="${estEsc(s.id)}"${s.atypique ? ` data-atyp="1"` : ""} aria-label="Retenir la vente du ${estEsc(lib)} dans l'estimation${s.atypique ? " (prix au m² atypique, écartée par défaut)" : ""}"></td>
       <td data-label="Date">${fmtDate(s.date)}</td>
       <td data-label="Adresse">${estEsc(estAddr(s))}</td>
       <td class="num" data-label="Surface">${estNum(s.surface)} m²</td>
       <td class="num" data-label="Pièces">${s.pieces ?? "–"}</td>
       <td class="num" data-label="Prix">${eur(s.prix)}</td>
       <td class="num" data-label="€/m² à la date">${eur(s.m2)}</td>
-      <td class="num" data-label="€/m² actualisé">${s.m2Now ? eur(s.m2Now) : "–"}</td>
+      <td class="num" data-label="€/m² actualisé">${s.m2Now ? eur(s.m2Now) : "–"}${s.atypique ? ` <span class="tag estatyp" title="Prix au m² hors de la plage habituelle des comparables (1,5 écart interquartile au-delà des quartiles) : écartée du calcul sauf si vous la cochez">⚠ atypique</span>` : ""}</td>
       <td class="num" data-label="Distance">${Math.round(s.dist)} m</td>
       <td data-label="Poids"><span class="estbar" aria-hidden="true"><i style="width:${Math.round(s.poids / max * 100)}%"></i></span> <span>${Math.round(s.poids / max * 100)} %</span></td></tr>`;
   }).join("") || `<tr><td colspan="10">Aucune vente comparable dans ce rayon (même type, surface à ±50 %).</td></tr>`;
-  tb.querySelectorAll(".estchk").forEach(c => { c.checked = !EstS.excl.has(c.dataset.id); });
+  const parId = new Map(EstS.shown.map(s => [String(s.id), s]));
+  tb.querySelectorAll(".estchk").forEach(c => { const s = parId.get(c.dataset.id); c.checked = s ? estRetenue(s) : !EstS.excl.has(c.dataset.id); });
+  const rep = document.getElementById("estReperes"), tk = EstS.token;
+  if (rep && typeof verdictReperes === "function")
+    verdictReperes({ insee: p.insee, ll: [p.lat, p.lon], type: p.type, el: rep, actif: () => tk === EstS.token && EstS.data === data })
+      .catch(err => { console.error("#estReperes", err); rep.innerHTML = ""; });
   if (!EstS.map) estMapInit(); // avant estRefresh : il dessine les ventes sur la carte (sinon carte vide au premier rendu)
   estRefresh();
   setTimeout(() => { if (EstS.map) { EstS.map.invalidateSize(); EstS.map.fitBounds(L.latLng(p.lat, p.lon).toBounds(p.R * 2.2)); } }, 0);
@@ -697,10 +773,9 @@ function estRender(p, data) {
 function estRefresh() {
   const p = EstS.p, data = EstS.data;
   if (!p || !data || !estActive()) return;
-  const retenus = EstS.comps.filter(s => !EstS.excl.has(s.id));
-  const c = EstS.calc = estCalcul(retenus, p.surf);
+  const c = EstS.calc = estMoteur(data.sales, { surf: p.surf, pieces: p.pieces, R: p.R }, { aujourdHui: new Date(), excl: EstS.excl, incl: EstS.incl }).calc;
   const idxTxt = data.index
-    ? `indice INSEE-Notaires ${p.type === "M" ? "maisons" : "appartements"}, ${data.idx.zone}${data.idx.national ? " (région non déterminée : indice national)" : ""}, valeurs au ${fmtQ(data.index.last.q)}${data.index.last.p ? " (provisoire)" : ""}`
+    ? `indice INSEE-Notaires ${p.type === "M" ? "maisons" : "appartements"}, ${data.idx.zone}${data.idx.national ? " (région non déterminée : indice national)" : ""}, valeurs au ${fmtQ(data.index.last.q)}${data.index.last.p ? " (provisoire)" : ""}${data.idx.note ? `. ${data.idx.note}` : ""}`
     : `indice INSEE indisponible (${estEsc(data.idxErr?.message || "?")})`;
   const warns = [...c.avertissements];
   if (data.failed) warns.push(`${data.failed} section${data.failed > 1 ? "s" : ""} cadastrale${data.failed > 1 ? "s" : ""} sur ${data.total} non lue${data.failed > 1 ? "s" : ""} dans DVF : résultats partiels.`);
@@ -720,8 +795,9 @@ function estRefresh() {
   const ajuste = estRefreshAdj();
   estRefreshVerdict(ajuste);
   document.getElementById("estInvest").href = estLienInvestir(p, (ajuste || c).valeur);
-  document.querySelectorAll("#estTable tbody tr[data-id]").forEach(tr => tr.classList.toggle("exc", EstS.excl.has(tr.dataset.id)));
-  history.replaceState(null, "", estBuildHash({ ...p, excl: [...EstS.excl] }));
+  const parId = new Map(EstS.comps.map(s => [String(s.id), s]));
+  document.querySelectorAll("#estTable tbody tr[data-id]").forEach(tr => { const s = parId.get(tr.dataset.id); tr.classList.toggle("exc", s ? !estRetenue(s) : EstS.excl.has(tr.dataset.id)); });
+  history.replaceState(null, "", estBuildHash({ ...p, excl: [...EstS.excl], incl: [...EstS.incl] }));
   estMapDraw();
   estPrintHead();
 }
@@ -766,7 +842,7 @@ function estMapDraw() {
   EstS.layer.clearLayers();
   L.circle([p.lat, p.lon], { radius: p.R, weight: 1, color: "#eb8235", fill: false, dashArray: "5 5" }).addTo(EstS.layer);
   for (const s of EstS.comps) {
-    const exc = EstS.excl.has(s.id), top = shown.has(s.id);
+    const exc = !estRetenue(s), top = shown.has(s.id);
     L.circleMarker(s.pos, { radius: top ? 6 : 4, weight: 1, color: "#fff", fillColor: exc ? "#9aa4b2" : top ? "#eb8235" : "#f4c79a", fillOpacity: .9 })
       .bindTooltip(`${fmtDate(s.date)} · ${estEsc(estAddr(s))} · ${s.surface} m² · ${eur(s.prix)} (${eur(s.m2Now || s.m2)}/m²)${exc ? " · écartée" : ""}`).addTo(EstS.layer);
   }
@@ -778,7 +854,7 @@ function estCsv() {
   if (typeof downloadCsv !== "function") return;
   const max = EstS.comps.length ? EstS.comps[0].poids : 1;
   downloadCsv("comparables-estimation.csv", [
-    { h: "Exclue", get: s => EstS.excl.has(s.id) ? "oui" : "non" }, { h: "Date de vente", get: s => s.date },
+    { h: "Exclue", get: s => estRetenue(s) ? "non" : s.atypique && !EstS.excl.has(s.id) ? "oui (atypique)" : "oui" }, { h: "Date de vente", get: s => s.date },
     { h: "Numéro", get: s => s.numero || "" }, { h: "Voie", get: s => s.voie || "" }, { h: "Type", get: s => s.type },
     { h: "Surface (m²)", get: s => s.surface }, { h: "Pièces", get: s => s.pieces ?? "" }, { h: "Prix de vente (€)", get: s => Math.round(s.prix) },
     { h: "€/m² à la date", get: s => Math.round(s.m2) }, { h: "€/m² actualisé", get: s => s.m2Now ? Math.round(s.m2Now) : "" },
@@ -820,4 +896,5 @@ function routeEstimer(query) {
 
 if (typeof module !== "undefined") module.exports = { estParseQuery, estBuildHash, estPoids, estQuantilePondere, estCalcul, estLienInvestir,
   estArrondiMille, estEnTeteHtml, estDepartement, estLirePrix, estMoteur, estGroupeEtiq, estGroupesCommune, estGroupesRayon, estAjustementDpe,
-  estChoisirAjustement, estAppliquerAjustement, estErreurType, estErreurs, EST_RAYONS, EST_MAX_COMPARABLES, EST_VV_MIN, EST_NOTE_ETIQ };
+  estChoisirAjustement, estAppliquerAjustement, estModeleDe, estContraste, estErreurs, estPlafonnerPoids, estBornesAtypiques, EST_POIDS_MAX, EST_ATYP_MIN, EST_RAYONS, EST_MAX_COMPARABLES, EST_VV_MIN, EST_NOTE_ETIQ,
+  EST_RESERVE_CAUSALE };

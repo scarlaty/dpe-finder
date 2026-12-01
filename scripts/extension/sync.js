@@ -22,8 +22,8 @@ const LIB = path.join(RACINE, "extension", "lib");
 // Fichier source → noms des déclarations de premier niveau à recopier, dans l'ordre.
 const EXTRAITS = [
   ["js/valeurverte.js", ["VV_MIN_N"]],
-  ["js/estimer.js", ["EST_VV_MIN", "EST_GROUPES", "EST_Z95", "estGroupeEtiq", "estNb", "estGroupesDe", "estGroupesCommune", "estPct",
-    "estFacteurInclus", "estErreurType", "estAjustementDpe", "estAppliquerAjustement"]],
+  ["js/estimer.js", ["EST_VV_MIN", "EST_GROUPES", "EST_Z95", "EST_RESERVE_CAUSALE", "estGroupeEtiq", "estNb", "estModeleDe", "estGroupesDe",
+    "estGroupesCommune", "estPct", "estContraste", "estAjustementDpe", "estAppliquerAjustement"]],
   ["js/verdict.js", ["VD_M2_MIN", "vdEur", "vdPct", "verdictCalcul"]],
 ];
 // Autres copies par extraits (section « Investir » du panneau) : fichier de lib/ → { description, extraits: [[source, [noms]]] }.

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Prix au m² de l'annonce comparé aux ventes DVF de la commune (agrégats publiés avec le site DPE Finder, format v2 :
+// Prix au m² de l'annonce comparé aux ventes DVF de la commune (agrégats publiés avec le site DPE Finder, format v2 à v4 :
 // scripts/communes/FORMAT.md). Pur : testable sous Node.
 // Référence : valeurVerte.<A|M>.groupes.tous (médiane actualisée medNow et quartiles p25 – p75 des ventes rattachées à un DPE, prix
 // actualisés) ; à défaut types.<A|M>.recent (24 derniers mois, prix à la date de la vente). Ajustement selon l'étiquette DPE :
@@ -15,6 +15,7 @@ function mkF(nom) {
     case "estGroupesCommune": return estGroupesCommune;
     case "estAppliquerAjustement": return estAppliquerAjustement;
     case "verdictCalcul": return verdictCalcul;
+    case "EST_RESERVE_CAUSALE": return typeof EST_RESERVE_CAUSALE !== "undefined" ? EST_RESERVE_CAUSALE : null;
   }
   return null;
 }
@@ -34,7 +35,10 @@ function mkExtrait(data) {
     if (vv && vv.groupes) {
       const g = {};
       for (const k of ["AC", "DE", "FG", "tous"]) if (vv.groupes[k]) g[k] = stat(vv.groupes[k]);
-      out.valeurVerte[t] = { groupes: g, ...(vv.actualise === false ? { actualise: false } : {}) };
+      // modele (format v4) : écart selon l'étiquette à surface et quartier IRIS comparables ; sans lui, pas d'ajustement (estAjustementDpe).
+      const md = vv.modele && typeof vv.modele === "object" ? Object.fromEntries(["n", "nAC", "nDE", "nFG", "bAC", "bFG", "vAC", "vFG", "cAF", "pAC", "pFG"]
+        .map(k => [k, mkNb(vv.modele[k])]).concat([["zone", String(vv.modele.zone || "").slice(0, 10)]])) : null;
+      out.valeurVerte[t] = { groupes: g, ...(vv.actualise === false ? { actualise: false } : {}), ...(md ? { modele: md } : {}) };
     }
   }
   return out;
@@ -68,6 +72,7 @@ function mkVerdict(annonce, commune) {
   let ajuste = null, adj = null;
   if (ref.code === "tous" && a.dpe) {
     adj = mkF("estAjustementDpe")(a.dpe, mkF("estGroupesCommune")(commune, T), "agrégats de la commune", "c");
+    if (adj.statut === "ok") mentions.push(`Ajustement selon l'étiquette : ${mkF("EST_RESERVE_CAUSALE") || "corrélation observée, pas un effet causal."}`);
     if (adj.statut === "ok") ajuste = mkF("estAppliquerAjustement")({ m2Med: ref.m2Med, m2Bas: ref.m2Bas, m2Haut: ref.m2Haut, valeur: null, bas: null, haut: null }, adj);
   }
   const m = ajuste && ajuste.m2Med > 0 ? ajuste : ref;

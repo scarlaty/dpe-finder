@@ -427,10 +427,12 @@ test("fusion : un département d'une partie remplace l'ancien (pas de mélange),
 
 test("version du format : v2 (groupe « tous »), reconstruction complète si elle change, partiel refusé", () => {
   const { decider } = require("../scripts/communes/verifier-maj.js");
-  assert.equal(A.FORMAT_VERSION, 3);
-  // migration v2 → v3 (lot 9 bis, IRIS) : l'archive publiée en v2 déclenche la reconstruction complète, un partiel est refusé
-  const v2v3 = decider({ v: 2, source: { annees: [2025], fichiers: { "2025/69": "a" } } }, { annees: [2025], fichiers: { "2025/69": "a" } });
-  assert.equal(v2v3.changed, true); assert.match(v2v3.raison, /v2 → v3/);
+  assert.equal(A.FORMAT_VERSION, 4);
+  // migration v3 → v4 (modèle de valeur verte à typologie comparable, I5) : l'archive publiée en v3 déclenche la reconstruction
+  // complète, un partiel est refusé
+  const v3v4 = decider({ v: 3, source: { annees: [2025], fichiers: { "2025/69": "a" } } }, { annees: [2025], fichiers: { "2025/69": "a" } });
+  assert.equal(v3v4.changed, true); assert.match(v3v4.raison, /v3 → v4/);
+  assert.equal(verifierBaisse({ v: 4, communes: 31500 }, { v: 3, communes: 31500 }, { partiel: true }).ok, false);
   assert.equal(verifierBaisse({ v: 3, communes: 31500 }, { v: 2, communes: 31500 }, { partiel: true }).ok, false);
   assert.equal(verifierBaisse({ v: 3, communes: 31500 }, { v: 2, communes: 31500 }).ok, true);
   const sig = { annees: [2025], fichiers: { "2025/69": "a" } };
@@ -690,7 +692,7 @@ test("parIris : seuil de diffusion (5 ventes par IRIS, quantiles null sous 5 par
 test("aggregateCommune : iris et irisCouverture si la commune est découpée, absents sinon", () => {
   const l = A.indexIris(IRIS_69383).get("69383");
   const a = A.aggregateCommune({ insee: "69383", nom: "Lyon 3e", dep: "69", sales: ventes(lot(6, 4000)), periode: PERIODE, genere: "g", iris: l });
-  assert.equal(a.v, 3);
+  assert.equal(a.v, A.FORMAT_VERSION);
   assert.equal(a.iris.length, 1);
   assert.equal(a.irisCouverture.hors, 0);
   const b = A.aggregateCommune({ insee: "69383", nom: "Lyon 3e", dep: "69", sales: ventes(lot(6, 4000)), periode: PERIODE, genere: "g" });
@@ -704,7 +706,7 @@ test("traiterDepartement : IRIS publiés ; panne IGN → département en échec 
   const r = await avecReseau(stubOk(), () => B.traiterDepartement("69", optsTest(out), [2024, 2025], "g"));
   assert.equal(r.iris.communes, 1); assert.equal(r.iris.publies, 1); assert.equal(r.iris.hors, 0);
   const j = JSON.parse(fs.readFileSync(path.join(out, "69", "69383.json"), "utf8"));
-  assert.equal(j.v, 3); assert.equal(j.iris[0].c, "693830101"); assert.equal(j.irisCouverture.iris, 2);
+  assert.equal(j.v, A.FORMAT_VERSION); assert.equal(j.iris[0].c, "693830101"); assert.equal(j.irisCouverture.iris, 2);
   const out2 = tmp();
   await avecReseau(stubOk({ contoursIris: async () => { throw new Error("IGN IRIS 69 : HTTP 503"); } }), async () => {
     await assert.rejects(B.traiterDepartement("69", optsTest(out2), [2024, 2025], "g"), /IGN IRIS 69/);
@@ -730,7 +732,7 @@ test("--no-iris : meta.json marqué sansIris, propagé par la fusion, publicatio
   const code = await avecReseau(stubOk({ signatureDvf: async () => ({ annees: [2024, 2025], fichiers: {} }) }), () => B.main(["--deps", "69", "--out", out, "--no-dpe", "--no-iris"]));
   assert.equal(code, 0);
   const m = JSON.parse(fs.readFileSync(path.join(out, "meta.json"), "utf8"));
-  assert.equal(m.sansIris, true); assert.equal(m.v, 3);
+  assert.equal(m.sansIris, true); assert.equal(m.v, A.FORMAT_VERSION);
   assert.equal(verifierBaisse(m, null).ok, false);
   assert.equal(verifierBaisse(m, { v: 3, communes: 1 }, { forcer: true }).ok, false);
   assert.match(verifierBaisse(m, null).message, /no-iris/);
