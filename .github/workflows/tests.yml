@@ -1,0 +1,24 @@
+name: Tests
+
+# Tests sur chaque pull request vers main (la publication les relance avant tout déploiement).
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Copies de l'extension à jour
+        run: node scripts/extension/sync.js --check
+      - name: Tests
+        run: node --test tests/*.test.js
