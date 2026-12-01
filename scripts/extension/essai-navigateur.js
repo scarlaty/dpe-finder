@@ -4,7 +4,8 @@
 // geo.api.gouv.fr et scarlaty.github.io (données publiques) sont interrogés réellement par le service worker.
 //   PLAYWRIGHT_CORE=<chemin du module playwright-core> [CHROMIUM=<chemin de chrome.exe>] node scripts/extension/essai-navigateur.js [--visible]
 // Vérifie : panneau affiché (Shadow DOM fermé lu par CDP), données lues, historique et baisse de prix, navigation interne (SPA),
-// contenu hostile inséré comme texte, bouton vers le site, menu (liste, suppression), absence d'erreur dans la console.
+// contenu hostile inséré comme texte, bouton vers le site, menu (liste, suppression), absence d'erreur dans la console ; pages de
+// résultats (Leboncoin, SeLoger) : badges marché et historique, carte ajoutée (défilement), carte réutilisée, option désactivée.
 "use strict";
 const fs = require("node:fs");
 const os = require("node:os");
@@ -42,7 +43,41 @@ const PAGES = {
   "/annonce/achat/ile-de-france/paris/paris-15eme-75015/26TESTNOUV02": () => page("sl-annonce-nouveau.html",
     h => h.replace('\\"city\\":\\"Paris 15ème arrondissement\\"', `\\"city\\":\\"${HOSTILE}\\"`)),
   "/annonces/achat/appartement/saint-denis-974/270000001.htm": () => page("sl-annonce-ancien.html"),
+  // Pages de résultats de recherche (badges)
+  "/recherche": () => page("lbc-recherche.html"),
+  "/classified-search": () => page("sl-recherche.html"),
 };
+
+// Badges des pages de résultats (Shadow DOM fermé, lus par CDP) : pour chacun, premier lien et id de la carte qui le contient.
+async function badgesListe(cdp) {
+  const { root } = await cdp.send("DOM.getDocument", { depth: -1, pierce: true });
+  const attr = (n, k) => { const a = (n && n.attributes) || []; for (let i = 0; i < a.length; i += 2) if (a[i] === k) return a[i + 1]; return null; };
+  const enfants = n => [...(n.children || []), ...(n.shadowRoots || [])];
+  const premierLien = n => { if (!n) return null; if (n.nodeName === "A" && attr(n, "href")) return attr(n, "href"); for (const c of n.children || []) { const h = premierLien(c); if (h) return h; } return null; };
+  const out = [];
+  let panneau = false;
+  const parcourir = (n, parent) => {
+    if (n.nodeName === "DPE-FINDER-PANNEAU") panneau = true;
+    if (n.nodeName === "DPE-FINDER-BADGES") {
+      const textes = [], balises = new Set();
+      const p = x => { if (x.nodeType === 3) textes.push(x.nodeValue); if (x.nodeType === 1) { balises.add(x.nodeName); if (attr(x, "title")) textes.push(` [${attr(x, "title")}] `); } enfants(x).forEach(p); };
+      p(n);
+      out.push({ href: premierLien(parent), idCarte: attr(parent, "id"), texte: textes.join("").replace(/\s+/g, " "), balises,
+        mode: (n.shadowRoots || [])[0] && n.shadowRoots[0].shadowRootType });
+      return;
+    }
+    for (const c of enfants(n)) parcourir(c, n);
+  };
+  parcourir(root, null);
+  return { badges: out, panneau };
+}
+async function attendreBadges(cdp, cond, ms = 20000) {
+  const t0 = Date.now();
+  let r = null;
+  while (Date.now() - t0 < ms) { r = await badgesListe(cdp); if (cond(r.badges)) return r; await pause(300); }
+  return r;
+}
+const pourId = (badges, id) => badges.filter(b => b.href && b.href.includes(id));
 
 // Texte et boutons du panneau (Shadow DOM fermé : lu par CDP, DOM.getDocument avec pierce).
 async function panneau(cdp) {
@@ -164,6 +199,62 @@ async function cliquer(cdp, pageObj, backendNodeId) {
     await p4.goto("https://www.seloger.com/annonces/achat/appartement/saint-denis-974/270000001.htm");
     pan = await attendrePanneau(cdp4, p => /394 400 €/.test(p.texte));
     verifier(!!pan && /89 m²/.test(pan.texte), "SeLoger ancien format lu");
+
+    // 4 bis. Pages de résultats : badges « position vs marché » et historique, sans écriture dans l'historique
+    const histoAvant = JSON.stringify(await sw.evaluate(async () => (await chrome.storage.local.get("historique")).historique));
+    const p5 = await ctx.newPage();
+    const cdp5 = await ctx.newCDPSession(p5);
+    await p5.goto("https://www.leboncoin.fr/recherche?category=9&locations=Tours");
+    const finis = b => b.length >= 7 && b.every(x => !/comparaison…/.test(x.texte));
+    let lb = await attendreBadges(cdp5, finis);
+    verifier(lb.badges.length === 7, "Leboncoin, résultats : 7 cartes annotées (parking, carte ambiguë et location ignorés)", lb.badges.map(b => b.href).join(", "));
+    verifier(lb.badges.every(b => b.mode === "closed"), "badges en Shadow DOM fermé");
+    verifier(!lb.panneau, "pas de panneau d'annonce sur une page de résultats");
+    const b001 = pourId(lb.badges, "3000000001")[0];
+    verifier(!!b001 && /baisse −15 100 € depuis le 01\/10\/2026/.test(b001.texte), "badge historique : baisse depuis la 1re visite", b001 && b001.texte);
+    verifier(!!b001 && /(sous le marché −\d+ %|dans la fourchette|au-dessus \+\d+ %|données insuffisantes)/.test(b001.texte) && /pas une expertise/.test(b001.texte),
+      "badge marché avec explication (commune entière, pas une expertise)", b001 && b001.texte);
+    const b105 = pourId(lb.badges, "3000000105")[0], b106 = pourId(lb.badges, "3000000106")[0];
+    verifier(!!b105 && (/sans ajustement selon le DPE/.test(b105.texte) || /données insuffisantes/.test(b105.texte)) && !/(surface|prix) non lue?/.test(b105.texte),
+      "carte absente des données intégrées : lue dans l'affichage, sans ajustement DPE", b105 && b105.texte);
+    verifier(!!b106 && /données insuffisantes/.test(b106.texte) && /surface non lue/.test(b106.texte), "surface absente : « données insuffisantes »", b106 && b106.texte);
+    verifier(lb.badges.every(b => !b.balises.has("IMG")) && await p5.evaluate(() => window.__xss === undefined), "page de résultats piégée : aucun contenu interprété");
+    // Défilement : une carte ajoutée après coup est annotée ; carte réutilisée pour une autre annonce : badge refait pour celle-ci
+    await p5.evaluate(() => {
+      const li = document.createElement("li");
+      li.innerHTML = '<article aria-label="Appartement, 3 pièces, 70 mètres carrés."><div data-qa-id="aditem_container"><a href="/ad/ventes_immobilieres/3000000110"></a>'
+        + '<p class="sr-only">Prix: 210 000 €.</p><p aria-label="Appartement, 3 pièces, 70 mètres carrés.">Appartement · 3 pièces · 70m²</p><p class="sr-only">Située à Tours 37000.</p></div></article>';
+      document.getElementById("resultats").append(li);
+    });
+    lb = await attendreBadges(cdp5, b => b.length === 8 && pourId(b, "3000000110").length === 1 && b.every(x => !/comparaison…/.test(x.texte)));
+    verifier(lb.badges.length === 8 && pourId(lb.badges, "3000000110").length === 1, "défilement : carte ajoutée annotée (MutationObserver)", String(lb.badges.length));
+    // Carte réutilisée sur place : seul l'attribut href change (aucun nœud ajouté ni retiré)
+    await p5.evaluate(() => document.querySelector('a[href="/ad/ventes_immobilieres/3000000105"]').setAttribute("href", "/ad/ventes_immobilieres/3000000101"));
+    lb = await attendreBadges(cdp5, b => b.length === 8 && pourId(b, "3000000101").length === 2 && pourId(b, "3000000101").every(x => /3 098 €\/m²|données insuffisantes/.test(x.texte)), 10000);
+    const recyclees = pourId(lb.badges, "3000000101");
+    verifier(recyclees.length === 2 && recyclees.every(b => /3 098 €\/m²|données insuffisantes/.test(b.texte)), "carte réutilisée : badge refait avec les données de sa nouvelle annonce", recyclees.map(b => b.texte).join(" | "));
+    // Option du menu : désactivée → badges retirés sans rechargement ; réactivée → badges revenus
+    const menu = await ctx.newPage();
+    await menu.goto(`chrome-extension://${extId}/popup/popup.html`);
+    await menu.waitForFunction(() => document.querySelector("#badges").checked === true);
+    await menu.locator("#badges").uncheck();
+    lb = await attendreBadges(cdp5, b => b.length === 0, 8000);
+    verifier(lb.badges.length === 0, "option désactivée dans le menu : badges retirés sans rechargement", String(lb.badges.length));
+    await menu.locator("#badges").check();
+    await menu.close();
+    lb = await attendreBadges(cdp5, b => b.length === 8, 10000);
+    verifier(lb.badges.length === 8, "option réactivée : badges revenus", String(lb.badges.length));
+    // SeLoger
+    const p6 = await ctx.newPage();
+    const cdp6 = await ctx.newCDPSession(p6);
+    await p6.goto("https://www.seloger.com/classified-search?distributionTypes=Buy&estateTypes=Apartment");
+    const sb = await attendreBadges(cdp6, b => b.length >= 4 && b.every(x => !/comparaison…/.test(x.texte)));
+    verifier(sb.badges.length === 4 && sb.badges.every(b => b.idCarte !== "classified-card-26TESTLIST04"), "SeLoger, résultats : 4 cartes annotées (identifiants contradictoires et location ignorés)",
+      sb.badges.map(b => b.idCarte + " " + b.href).join(", "));
+    verifier(sb.badges.some(b => b.idCarte === "classified-card-26TESTLIST03" && /270000003\.htm/.test(b.href)), "SeLoger : lien ancien format rattaché par legacyId");
+    verifier(JSON.stringify(await sw.evaluate(async () => (await chrome.storage.local.get("historique")).historique)) === histoAvant, "pages de résultats : historique inchangé (lecture seule)");
+    if (process.env.CAPTURE_LISTE) await p5.screenshot({ path: process.env.CAPTURE_LISTE });
+    await p5.close(); await p6.close();
 
     // 5. Historique et menu de l'extension
     const h = await sw.evaluate(async () => (await chrome.storage.local.get("historique")).historique);

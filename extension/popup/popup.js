@@ -40,6 +40,15 @@
     $("#autorisation").hidden = ok;
   }
 
+  // Option : badges des pages de résultats (activés par défaut ; appliqués sans rechargement des onglets).
+  let badgesTouche = false;
+  envoyer({ t: "prefs" }).then(p => { if (!badgesTouche) $("#badges").checked = !(p && p.badges === false); });
+  $("#badges").addEventListener("change", async ev => {
+    badgesTouche = true;
+    const on = ev.target.checked;
+    const r = await envoyer({ t: "prefs", set: { badges: on } });
+    msg(r && r.badges === on ? (on ? "Badges activés dans les résultats de recherche." : "Badges désactivés.") : "Préférence non enregistrée.");
+  });
   $("#autoriser").addEventListener("click", async () => {
     try {
       const ok = await api.permissions.request({ origins: ORIGINES }); // geste de l'utilisateur : obligatoire

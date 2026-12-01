@@ -22,3 +22,6 @@ button.x { padding: 0 6px; font-size: 15px; line-height: 1.4; }
 .note { padding: 6px 8px; border-radius: 6px; background: var(--note); }
 footer { border-top: 1px solid var(--bord); padding-top: 4px; }
 footer a { color: var(--acc); }
+#options { margin: 6px 0; padding: 6px 0; border-top: 1px solid var(--bord); }
+.opt { display: flex; gap: 6px; align-items: center; font-weight: 600; cursor: pointer; }
+.opt input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }

@@ -31,6 +31,8 @@
         "content/adapters/generic.js",
         "content/lire.js",
         "content/panel.js",
+        "content/liste.js",
+        "content/badges.js",
         "content/detect.js"
       ],
       "run_at": "document_idle",
