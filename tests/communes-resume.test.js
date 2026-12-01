@@ -8,14 +8,26 @@ const { execFileSync } = require("node:child_process");
 const S = require("../scripts/communes/resume.js");
 
 const SCRIPT = path.join(__dirname, "..", "scripts", "communes", "resume.js");
+// Horodatage réel des lignes de build.js : fonction hms extraite de son source (même format que le journal du workflow).
+const SRC_BUILD = fs.readFileSync(path.join(__dirname, "..", "scripts", "communes", "build.js"), "utf8");
+const hms = require("node:vm").runInNewContext(SRC_BUILD.match(/^const hms = (.*);$/m)[1]);
+const L = (ms, t) => `[${hms(ms)}] ${t}`;
 const JOURNAL = [
-  "[00:00:01] Départements : 3 (59,2A,971)",
-  "[00:03:00] ATTENTION Département 2A en échec : Error: IGN IRIS 2A : HTTP 503",
-  "[01:02:03] == Récapitulatif ==",
-  "[01:02:03] 1 départements traités, 0 sans données DVF, 2 en échec",
-  "[01:02:03] ÉCHEC 2A : IGN IRIS 2A : HTTP 503 | <b>x</b>",
-  "[01:02:03] ÉCHEC 971 : ADEME : réponse tronquée",
+  L(1000, "Départements : 3 (59,2A,971)"),
+  L(180000, "ATTENTION Département 2A en échec : Error: IGN IRIS 2A : HTTP 503"),
+  L(3723000, "== Récapitulatif =="),
+  L(3723000, "1 départements traités, 0 sans données DVF, 2 en échec"),
+  L(3723000, "ÉCHEC 2A : IGN IRIS 2A : HTTP 503 | <b>x</b>"),
+  L(3723000, "ÉCHEC 971 : ADEME : réponse tronquée"),
 ].join("\n");
+
+test("build.js écrit bien les lignes lues par le résumé (log horodaté, « ÉCHEC <dep> : <erreur> », récapitulatif)", () => {
+  assert.equal(hms(3723000), "1h02m03s");
+  assert.ok(SRC_BUILD.includes("const log = (...a) => console.log(`[${hms(Date.now() - t0)}]`, ...a);"));
+  assert.ok(SRC_BUILD.includes("log(`ÉCHEC ${r.dep} : ${r.erreur}`)"));
+  assert.ok(SRC_BUILD.includes('log("== Récapitulatif ==")'));
+  assert.deepEqual(S.echecsDuJournal(L(5000, "ÉCHEC 2B : x")), [{ dep: "2B", erreur: "x" }]);
+});
 
 test("départements en échec lus dans le récapitulatif de build.js (pas dans les messages intermédiaires)", () => {
   assert.deepEqual(S.echecsDuJournal(JOURNAL), [{ dep: "2A", erreur: "IGN IRIS 2A : HTTP 503 | <b>x</b>" }, { dep: "971", erreur: "ADEME : réponse tronquée" }]);

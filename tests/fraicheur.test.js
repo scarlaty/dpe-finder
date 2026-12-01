@@ -13,29 +13,44 @@ const J = (s) => new Date(s + "T12:00:00Z");
 test("version attendue par le site = FORMAT_VERSION du pipeline (scripts/communes/agregats.js)", () => {
   assert.equal(F.FRAICHEUR_VERSION_ATTENDUE, FORMAT_VERSION);
   assert.equal(F.FRAICHEUR_MAX_JOURS, 45);
+  assert.equal(F.FRAICHEUR_MAX_JOURS_GENERE, 240);
 });
 
 test("meta.json absent (développement, file://, hors ligne) : rien à signaler", () => {
   const d = F.fraicheurDiagnostic(null, J("2026-12-01"));
-  assert.deepEqual(d, { etat: "inconnu", ageJours: null, alertes: [] });
+  assert.deepEqual(d, { etat: "inconnu", reference: null, ageJours: null, alertes: [] });
   assert.equal(F.fraicheurTexte(d), "");
 });
 
 test("données du jour et version attendue : aucune alerte", () => {
   const d = F.fraicheurDiagnostic({ v: FORMAT_VERSION, genere: "2026-12-01" }, J("2026-12-01"));
   assert.equal(d.etat, "ok");
+  assert.equal(d.reference, "genere");
   assert.equal(d.ageJours, 0);
   assert.equal(F.fraicheurTexte(d), "");
 });
 
-test("seuil de 45 jours : 45 jours accepté, 46 jours signalé", () => {
-  const meta = { v: FORMAT_VERSION, genere: "2026-10-17" };
+test("date du dernier contrôle (verifie) : seuil de 45 jours, 45 accepté, 46 signalé, quel que soit l'âge de genere", () => {
+  const meta = { v: FORMAT_VERSION, genere: "2026-03-01", verifie: "2026-10-17" };
+  assert.equal(F.fraicheurDiagnostic(meta, J("2026-12-01")).reference, "verifie");
   assert.equal(F.fraicheurDiagnostic(meta, J("2026-12-01")).ageJours, 45);
   assert.equal(F.fraicheurDiagnostic(meta, J("2026-12-01")).etat, "ok");
   const d = F.fraicheurDiagnostic(meta, J("2026-12-02"));
-  assert.equal(d.etat, "alerte");
   assert.deepEqual(d.alertes.map(a => a.code), ["perime"]);
-  assert.match(F.fraicheurTexte(d), /il y a 46 jours \(le 17\/10\/2026\)/);
+  assert.match(F.fraicheurTexte(d), /contrôlés pour la dernière fois il y a 46 jours \(le 17\/10\/2026\) : le contrôle mensuel n'a pas abouti/);
+});
+
+test("sans date de contrôle : genere jugé sur 240 jours (DVF semestriel, pas de fausse alerte entre deux mises à jour)", () => {
+  const meta = { v: FORMAT_VERSION, genere: "2026-04-05" };
+  // 3 mois sans nouvelle donnée DVF, contrôle mensuel réussi : rien à signaler
+  assert.equal(F.fraicheurDiagnostic(meta, J("2026-07-05")).etat, "ok");
+  assert.equal(F.fraicheurDiagnostic(meta, J("2026-12-01")).ageJours, 240);
+  assert.equal(F.fraicheurDiagnostic(meta, J("2026-12-01")).etat, "ok");
+  const d = F.fraicheurDiagnostic(meta, J("2026-12-02"));
+  assert.deepEqual(d.alertes.map(a => a.code), ["perime"]);
+  assert.match(F.fraicheurTexte(d), /générés il y a 241 jours \(le 05\/04\/2026\) : aucune mise à jour depuis/);
+  // verifie illisible : repli sur genere
+  assert.equal(F.fraicheurDiagnostic({ ...meta, verifie: "2026-02-30" }, J("2026-12-01")).reference, "genere");
 });
 
 test("version publiée différente de la version attendue : signalée (v3 en ligne, code v4)", () => {
@@ -45,7 +60,7 @@ test("version publiée différente de la version attendue : signalée (v3 en lig
   // Version absente
   assert.match(F.fraicheurTexte(F.fraicheurDiagnostic({ genere: "2026-12-01" }, J("2026-12-01"))), /publié : v\?/);
   // Périmée et ancienne version : deux alertes
-  assert.deepEqual(F.fraicheurDiagnostic({ v: 3, genere: "2026-01-01" }, J("2026-12-01")).alertes.map(a => a.code), ["perime", "version"]);
+  assert.deepEqual(F.fraicheurDiagnostic({ v: 3, genere: "2025-12-01" }, J("2026-12-01")).alertes.map(a => a.code), ["perime", "version"]);
 });
 
 test("date illisible ou impossible : signalée ; horloge en retard : âge 0, pas d'alerte", () => {
@@ -58,10 +73,13 @@ test("date illisible ou impossible : signalée ; horloge en retard : âge 0, pas
   assert.equal(d.etat, "ok");
 });
 
-test("seuil et version paramétrables", () => {
-  const d = F.fraicheurDiagnostic({ v: 9, genere: "2026-11-20" }, J("2026-12-01"), { versionAttendue: 9, maxJours: 10 });
+test("seuils et version paramétrables", () => {
+  const d = F.fraicheurDiagnostic({ v: 9, genere: "2026-11-20" }, J("2026-12-01"), { versionAttendue: 9, maxJoursGenere: 10 });
   assert.deepEqual(d.alertes.map(a => a.code), ["perime"]);
+  const v = F.fraicheurDiagnostic({ v: 9, genere: "2026-11-20", verifie: "2026-11-25" }, J("2026-12-01"), { versionAttendue: 9, maxJours: 5 });
+  assert.deepEqual(v.alertes.map(a => a.code), ["perime"]);
 });
+
 
 // DOM minimal : pied de page et création du paragraphe d'avertissement.
 function domFactice() {
@@ -79,13 +97,13 @@ test("fraicheurInit : avertissement inséré une seule fois en tête du pied de 
   global.document = doc;
   try {
     const rep = meta => async () => ({ ok: true, json: async () => meta });
-    const d = await F.fraicheurInit(rep({ v: 3, genere: "2026-09-01" }), J("2026-12-01"));
+    const d = await F.fraicheurInit(rep({ v: 3, genere: "2026-01-01" }), J("2026-12-01"));
     assert.equal(d.etat, "alerte");
     assert.equal(enfants.length, 1);
     assert.equal(enfants[0].id, "fraicheur");
     assert.equal(enfants[0].attrs.role, "status");
-    assert.match(enfants[0].textContent, /il y a 91 jours/);
-    await F.fraicheurInit(rep({ v: 3, genere: "2026-09-01" }), J("2026-12-01"));
+    assert.match(enfants[0].textContent, /il y a 334 jours/);
+    await F.fraicheurInit(rep({ v: 3, genere: "2026-01-01" }), J("2026-12-01"));
     assert.equal(enfants.length, 1, "pas de doublon");
 
     const vide = domFactice(); global.document = vide.doc;

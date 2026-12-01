@@ -53,6 +53,14 @@ test("reduire : encadrement (Loyer Conforme) limité au territoire de Lille, CSV
   assert.equal(R.reduire("https://x/autre.csv", "text/csv", "a,b\n1,2\n"), "a,b\n1,2\n"); // CSV sans colonne territoire : inchangé
 });
 
+test("en-tête CORS rejoué tel qu'enregistré (origine de la page remplacée par celle de l'exécution, absent : aucun)", () => {
+  assert.deepEqual(R.entetesEntree({ acao: "*" }, "http://127.0.0.1:1"), { "access-control-allow-origin": "*" });
+  assert.deepEqual(R.entetesEntree({ acao: R.ORIGINE }, "http://127.0.0.1:2"), { "access-control-allow-origin": "http://127.0.0.1:2" });
+  assert.deepEqual(R.entetesEntree({}, "http://127.0.0.1:3"), {});
+  // Fixtures : aucune origine locale figée (port de l'enregistrement)
+  for (const e of R.lireMagasin(FX).entrees) assert.ok(!/127\.0\.0\.1|localhost/.test(e.acao || ""), e.u);
+});
+
 test("images simulées : tuiles et photos oui, images du CDN (contrôles Leaflet) non", () => {
   assert.ok(R.estImageSimulee("https://tile.openstreetmap.org/1/2/3.png", "image"));
   assert.ok(!R.estImageSimulee("https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/layers.png", "image"));

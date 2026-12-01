@@ -2295,7 +2295,7 @@
       }
     }
   } ],
-  "identifier" : "DS_RP_SERIE_HISTORIQUE_2023",
+  "identifier" : "DS_RP_SERIE_HISTORIQUE",
   "paging" : {
     "first" : "https://api.insee.fr/melodi/data/DS_RP_SERIE_HISTORIQUE?GEO=COM-59350&GEO=DEP-59&GEO=FRANCE-F&RP_MEASURE=POP&RP_MEASURE=DWELLINGS&maxResult=1000&page=1"
   },

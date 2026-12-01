@@ -1512,7 +1512,7 @@
       }
     }
   } ],
-  "identifier" : "DS_RP_LOGEMENT_PRINC",
+  "identifier" : "DS_RP_LOGEMENT_PRINC_2023",
   "paging" : {
     "first" : "https://api.insee.fr/melodi/data/DS_RP_LOGEMENT_PRINC?GEO=COM-59350&GEO=DEP-59&GEO=FRANCE-F&RP_MEASURE=DWELLINGS&OCS=DW_MAIN&TDW=_T&CARS=_T&BUILD_END=_T&NRG_SRC=_T&CARPARK=_T&NOR=_T&L_STAY=_T&maxResult=1000&page=1"
   },

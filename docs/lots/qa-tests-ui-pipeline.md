@@ -21,9 +21,13 @@ Fichiers non modifiés à dessein : `README.md`, `ROADMAP.md`, `docs/recommandat
 - **Fixtures réduites** à l'enregistrement (le corps réduit est celui servi dès l'enregistrement, donc identique au rejeu) :
   résultats ADEME et objets GeoJSON tronqués à 40 (Panoramax : 10), mutations DVF à 30 par section, fichiers d'encadrement de
   Loyer Conforme limités au territoire de Lille (CSV à champs multilignes géré). Total ≈ 1,7 Mo (70 réponses).
-- **Correspondance** : clé exacte (méthode, hôte, chemin, paramètres triés), sinon réponse « voisine » de même chemin et mêmes noms
-  de paramètres (paramètres dépendant de la date du jour) — signalée en information, pas en échec.
-- **Parcours** (43 vérifications, ≈ 6 s en local) : accueil (titre, date des agrégats en pied de page) ; **recherche autour d'une
+- **Correspondance** : clé exacte (méthode, hôte, chemin, paramètres triés). Une requête aux paramètres différents est servie par la
+  réponse « voisine » (même chemin, mêmes noms de paramètres) pour que le parcours continue, mais fait **échouer** la suite : un
+  autre numéro de DPE ou une autre commune demandés par régression ne passent jamais en silence (constat M4 de la revue).
+- **CORS** : l'en-tête `Access-Control-Allow-Origin` réel est enregistré (`acao` ; origine de la page remplacée par `<origine>`)
+  et rejoué. Playwright complète cet en-tête sur les réponses simulées : une requête fetch / XHR vers un service qui ne l'envoyait
+  pas fait donc échouer la suite explicitement (vérifié : en-tête retiré de geo.api → KO).
+- **Parcours** (48 vérifications, ≈ 10 s en local) : accueil (titre, date des agrégats en pied de page) ; **recherche autour d'une
   adresse** (suggestion du géocodeur choisie dans la liste, tableau de résultats, lien partageable) ; **fiche** ouverte depuis le
   tableau et ses **7 onglets** chargés (Bien, Photos, Marché, Risques, Immeuble, Historique, Travaux) ; **comparateur de biens** ;
   **Estimer** (Lille, 45 m²) ; **Investir** à Lille (plafond d'encadrement, zone d'après la position, rendement) ; **Commune**
@@ -32,9 +36,11 @@ Fichiers non modifiés à dessein : `README.md`, `ROADMAP.md`, `docs/recommandat
   Sur chaque parcours : **console sans erreur** (dont « Failed to load resource »), **aucune violation CSP** (écouteur
   `securitypolicyviolation` injecté avant les scripts de la page), puis aucune requête inconnue.
 - **Pas d'attente fixe** : uniquement des attentes de conditions (`waitForFunction`, `waitForSelector`, 20 s). Contexte neuf (pas
-  de cache localStorage), fuseau Europe/Paris, `serviceWorkers: "block"`. 5 exécutions consécutives vertes en local ; un essai
+  de cache localStorage), fuseau Europe/Paris, `serviceWorkers: "block"`. Chaque parcours attend le réseau au repos
+  (`networkidle`) avant de relever la console : une erreur tardive est imputée au bon parcours ; avant la fermeture de chaque
+  contexte, les erreurs arrivées après le dernier parcours sont vérifiées. 5 exécutions consécutives vertes en local ; un essai
   avec des fixtures retirées produit bien les échecs attendus (console, requêtes inconnues, parcours Investir).
-- `UI_CAPTURES=<dossier>` : capture pleine page des parcours en échec (artefact `captures-ui` en CI).
+- `UI_CAPTURES=<dossier>` : capture pleine page de tout parcours ayant au moins une vérification en échec (artefact `captures-ui`).
 - `node scripts/qa/ui.js --enregistrer` : interroge réellement les API et le site publié, puis réécrit les fixtures (à relancer quand
   un parcours, une API ou une version de bibliothèque du CDN change — le test SRI le signale).
 
@@ -124,8 +130,11 @@ compressés, à mesurer), empreintes de version (A8), fin des extraits de `sync.
 
 - **Par groupe** (job `build` de la matrice) : sortie de `build.js` recopiée dans `build.log` (`tee`, `set -o pipefail` : le code
   de sortie reste celui de build.js) ; étape `if: always()` : durée (horodatage avant / après), issue de l'étape, **départements en
-  échec** lus dans le récapitulatif (`ÉCHEC <dep> : <erreur>`) → résumé du job + `resume-groupe-<id>.json` (artefact `resume-<id>`,
-  7 jours).
+  échec** lus dans le récapitulatif (`[1h02m03s] ÉCHEC <dep> : <erreur>` ; le test reconstruit l'horodatage avec la fonction `hms`
+  extraite de build.js et vérifie que build.js écrit toujours ces lignes) → résumé du job + `resume-groupe-<id>.json` (artefact
+  `resume-<id>`, 7 jours, `overwrite: true` pour « Re-run failed jobs »).
+- **Le suivi ne bloque jamais la publication** : toutes les étapes de résumé et l'envoi des artefacts de résumé sont en
+  `continue-on-error: true` ; le job `resume` n'entre pas dans la condition de l'alerte.
 - **Job `resume`** (après tous les groupes, `if: always()` dès que le plan a réussi) : tableau unique Groupe / Départements /
   Durée / Issue / Départements en échec, puis la liste des départements en échec. Groupe annulé ou expiré sans résumé : signalé.
 - **Job `publier`** (après le garde-fou, aussi quand il refuse la publication) : version du format (et attendue si différente,
@@ -135,7 +144,8 @@ compressés, à mesurer), empreintes de version (A8), fin des extraits de `sync.
 
 ### Alerte : issue créée si l'exécution planifiée échoue
 
-- Job `alerte` : `needs` de tous les jobs, `if: always() && github.event_name == 'schedule' && (failure ou cancelled parmi les needs)`.
+- Job `alerte` : `needs` de tous les jobs, `if: always() && github.event_name == 'schedule' && (verifier, plan, build ou publier
+  en failure ou cancelled)`.
   Un lancement manuel en échec n'ouvre pas d'issue (suivi par la personne qui l'a lancé).
 - **Déduplication** : liste des issues ouvertes (`gh issue list --state open --limit 500`, pas l'index de recherche qui peut avoir du
   retard) filtrée sur le **titre exact** « Données DVF par commune : échec du contrôle mensuel » → si elle existe, **commentaire**
@@ -148,11 +158,21 @@ compressés, à mesurer), empreintes de version (A8), fin des extraits de `sync.
 
 ## Sonde « fraîcheur » — `js/fraicheur.js` (non chargé par index.html : à intégrer)
 
-- `fraicheurDiagnostic(meta, maintenant, { versionAttendue, maxJours })` (pure) → `{ etat: "inconnu" | "ok" | "alerte", ageJours,
-  alertes: [{ code: "perime" | "version" | "illisible", message }] }`. Seuil : **plus de 45 jours** depuis `genere` (jours entiers,
-  UTC ; horloge en retard → 0) ; version : `meta.v` ≠ `FRAICHEUR_VERSION_ATTENDUE` (= 4, **égalité avec `FORMAT_VERSION` de
-  `scripts/communes/agregats.js` vérifiée par le test**) ; date impossible (31/02) → « illisible ». meta.json absent (file://,
-  développement, hors ligne) : rien.
+- `fraicheurDiagnostic(meta, maintenant, { versionAttendue, maxJours, maxJoursGenere })` (pure) → `{ etat: "inconnu" | "ok" |
+  "alerte", reference: "verifie" | "genere" | null, ageJours, alertes: [{ code: "perime" | "version" | "illisible", message }] }`.
+- **Écart à la demande (45 jours depuis `genere`), après revue (M2)** : `genere` ne change qu'à une reconstruction, qui n'a lieu que
+  si geo-dvf change (≈ 2 fois par an) ou si le format change. Un seuil de 45 jours sur `genere` afficherait « la mise à jour n'a pas
+  abouti » la plupart de l'année alors que le contrôle mensuel réussit. D'où deux références :
+  - **`verifie`** (date du dernier contrôle mensuel réussi) si meta.json la porte : seuil de **45 jours** (un contrôle du 1er manqué) ;
+  - sinon **`genere`** : seuil de **240 jours** (cadence semestrielle de geo-dvf + un contrôle + marge).
+  Aujourd'hui le pipeline ne publie pas `verifie` avec le site : seule la règle des 240 jours joue. Pour activer la règle des
+  45 jours (suite proposée, hors de ce lot car elle touche `publier-site.yml`) : (1) job `verifier` de donnees-communes.yml, quand
+  rien n'a changé : ajouter `verifie` (date du jour) au meta.json de la release (`gh release upload … --clobber`, donc
+  `contents: write` pour ce job) ; job `publier` : `verifie` = `genere` ; (2) `publier-site.yml` : après extraction de l'archive,
+  remplacer `_site/data/communes/meta.json` par l'asset meta.json de la release s'il a le même `genere`.
+- Version : `meta.v` ≠ `FRAICHEUR_VERSION_ATTENDUE` (= 4, **égalité avec `FORMAT_VERSION` de `scripts/communes/agregats.js`
+  vérifiée par le test**). Dates en jours entiers UTC (horloge en retard → 0) ; date impossible (31/02) → « illisible » ;
+  `verifie` illisible → repli sur `genere`. meta.json absent (file://, développement, hors ligne) : rien.
 - `fraicheurInit()` (DOM) : lit `data/communes/meta.json` (`cache: "no-cache"`) au `DOMContentLoaded` et insère une seule fois
   `<p id="fraicheur" class="hint warn" role="status">` en tête du pied de page `#pied`.
 - Tests : `tests/fraicheur.test.js` (seuil 45/46 jours, versions, dates illisibles, absence de fichier, DOM factice sans doublon,
@@ -174,14 +194,38 @@ tous deux meta.json ; les réunir en une seule lecture.
 
 ## Tests et vérifications
 
-- `node --test tests/*.test.js` : **673/673** (nouveaux : `tests/qa-ui.test.js`, `tests/fraicheur.test.js`,
+- `node --test tests/*.test.js` : **676/676** (nouveaux : `tests/qa-ui.test.js`, `tests/fraicheur.test.js`,
   `tests/communes-resume.test.js` ; assertion `gecko_android` dans `tests/extension.test.js`). `node scripts/extension/sync.js --check` : à jour.
-- `node scripts/qa/ui.js` (Chromium 1243 local, playwright-core 1.66) : 44/44 vérifications, 5 exécutions consécutives ; avec
-  `UI_AVEC_FRAICHEUR=1` : 45/45. Serveur et navigateur fermés en fin d'exécution (`finally`).
+- `node scripts/qa/ui.js` (Chromium 1243 local, playwright-core 1.66) : 48/48 vérifications, 5 exécutions consécutives après
+  réenregistrement ; avec `UI_AVEC_FRAICHEUR=1` : 49/49. Serveur et navigateur fermés en fin d'exécution (`finally`).
 - `scripts/extension/essai-navigateur.js` : 75/75 (deux exécutions) après correction de l'instabilité.
 - `web-ext lint` du paquet Firefox : 0 / 0 / 0 avec `--warnings-as-errors`.
 - Chemins et variables compatibles ubuntu-latest : `path.join`, `$RUNNER_TEMP`, aucun chemin Windows ; sans `CHROMIUM`, playwright-core
   utilise le navigateur qu'il a installé.
+
+## Revue indépendante
+
+Relecteur distinct, en lecture seule (fiabilité des tests UI, workflows, permissions, secrets). Aucun BLOQUANT.
+
+| Constat | Correction |
+|---|---|
+| M1 : départements en échec jamais détectés (horodatage réel `[1h02m03s]`, test au format inventé `[01:02:03]`) | Motif corrigé ; test fondé sur la fonction `hms` de build.js et sur ses lignes réelles |
+| M2 : fausses alertes de la sonde (genere ne bouge qu'à une reconstruction) | Références `verifie` (45 j) / `genere` (240 j) ; suite proposée pour publier `verifie` |
+| M3 : une étape de résumé en échec empêchait la publication | `continue-on-error` sur les étapes de suivi ; `resume` hors de la condition d'alerte |
+| M4 : réponse « voisine » acceptée en silence | Échec de la suite |
+| m1 : CORS toujours ouvert | En-tête réel enregistré et rejoué ; fetch / XHR sans CORS → échec |
+| m2 : erreurs tardives non vérifiées ou mal imputées | `networkidle` par parcours ; contrôle avant fermeture des contextes |
+| m3 : pas de capture sur un KO sans exception | Capture dès qu'une vérification du parcours échoue |
+| m4 : artefact `resume-N` en conflit à la relance | `overwrite: true` |
+| NIT : flux de lecture du serveur sans gestionnaire d'erreur | Ajouté |
+
+Contre-vérification des corrections par un second relecteur : voir le compte rendu.
+
+**Non corrigés** : m5 — le nouvel essai du clic de l'essai d'extension couvre les erreurs CDP (nœud détaché), pas un redessin entre
+le calcul de la position et le clic souris (le clic tomberait à côté, l'attente de 120 s échouerait) : job non bloquant, à reprendre
+si l'instabilité réapparaît (clic par `DOM.resolveNode` + `Runtime.callFunctionOn`). NIT : le serveur local sert toute la racine du
+dépôt (boucle locale seulement) ; quelques `verifier(true, …)` sont des jalons ; playwright-core 1.65.1 (CI) non essayé localement
+(1.66 alpha ici) — à confirmer au premier passage en CI.
 
 ## Textes à reporter
 
@@ -206,7 +250,7 @@ tous deux meta.json ; les réunir en une seule lecture.
 > **Données par commune** : chaque exécution de « Données DVF par commune » publie un résumé (durée et départements en échec par
 > groupe, communes, ventes, part des ventes rattachées à un IRIS, version du format) ; un échec du contrôle mensuel planifié ouvre
 > (ou commente) l'issue « Données DVF par commune : échec du contrôle mensuel ». Le site avertit en pied de page si les agrégats
-> ont plus de 45 jours ou ne sont pas au format attendu (`js/fraicheur.js`).
+> ne sont plus à jour (45 jours après le dernier contrôle mensuel publié, sinon 240 jours après la génération) ou ne sont pas au format attendu (`js/fraicheur.js`).
 
 ### ROADMAP.md
 

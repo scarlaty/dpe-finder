@@ -1,8 +1,9 @@
 // Réseau simulé des tests d'interface (scripts/qa/ui.js) : réponses enregistrées une fois (mode --enregistrer, réseau réel), réduites,
 // puis rejouées sans aucun accès au réseau. Fonctions pures (testées par tests/qa-ui.test.js) + lecture / écriture du magasin.
 //
-// Magasin : tests/fixtures/ui/reseau.json = { enregistre, entrees:[{ m, u, s, t, b?, f?, enc? }] }
-//   m : méthode, u : URL complète, s : statut HTTP, t : type de contenu, b : corps (texte, ou base64 si enc = "base64"),
+// Magasin : tests/fixtures/ui/reseau.json = { enregistre, entrees:[{ m, u, s, t, acao?, b?, f?, enc? }] }
+//   m : méthode, u : URL complète, s : statut HTTP, t : type de contenu, acao : en-tête Access-Control-Allow-Origin réel,
+//   b : corps (texte, ou base64 si enc = "base64"),
 //   f : corps volumineux rangé à part (tests/fixtures/ui/corps/<f>), lu tel quel (octets exacts : intégrité SRI des scripts du CDN).
 "use strict";
 const fs = require("node:fs");
@@ -23,8 +24,9 @@ function cleRequete(methode, url) {
 }
 const cleTexte = k => `${k.m} ${k.hote}${k.chemin}?${k.params.map(([a, b]) => `${a}=${b}`).join("&")}`;
 
-// Réponse enregistrée pour une requête : même clé exacte, sinon même méthode + hôte + chemin avec le plus de paramètres identiques
-// (paramètres dépendant de la date du jour, par exemple), à condition que les noms de paramètres soient les mêmes. null : inconnue.
+// Réponse enregistrée pour une requête : même clé exacte, sinon même méthode + hôte + chemin avec le plus de paramètres identiques,
+// à condition que les noms de paramètres soient les mêmes (exacte: false ; scripts/qa/ui.js en fait un échec : la page reste
+// utilisable pour la suite du parcours, mais une requête aux paramètres changés n'est jamais acceptée en silence). null : inconnue.
 function chercher(entrees, methode, url) {
   const k = cleRequete(methode, url), t = cleTexte(k);
   let meilleure = null, score = -1;
@@ -100,13 +102,19 @@ function corpsEntree(dir, e) {
   if (e.b == null) return Buffer.alloc(0);
   return Buffer.from(e.b, e.enc === "base64" ? "base64" : "utf8");
 }
+// En-têtes rejoués : seulement l'en-tête CORS enregistré (le navigateur applique CORS aux réponses simulées comme aux réelles).
+// ORIGINE : valeur enregistrée quand le service renvoyait l'origine de la page (port local variable d'une exécution à l'autre).
+const ORIGINE = "<origine>";
+const entetesEntree = (e, origine) => (e.acao ? { "access-control-allow-origin": e.acao === ORIGINE ? origine : e.acao } : {});
 // Ajout (ou remplacement, même clé exacte) d'une réponse dans le magasin en mémoire ; corps volumineux écrits dans corps/.
-function ajouterEntree(dir, magasin, { m, u, s, t, corps }) {
+// acao : en-tête Access-Control-Allow-Origin de la réponse réelle (absent : non enregistré, la réponse rejouée n'en aura pas).
+function ajouterEntree(dir, magasin, { m, u, s, t, acao, corps }) {
   const texte = /^text\/|json|csv|javascript|css|xml/i.test(t || "");
   let buf = corps;
   // Scripts et feuilles de style du CDN jamais modifiés : octets exacts (intégrité SRI vérifiée par le navigateur).
   if (texte && !/^https:\/\/cdnjs\.cloudflare\.com\//.test(u)) buf = Buffer.from(reduire(u, t, buf.toString("utf8")), "utf8");
   const e = { m, u, s, t };
+  if (acao) e.acao = acao;
   if (buf.length > SEUIL_FICHIER) {
     const ext = /javascript/.test(t) ? ".js" : /css/.test(t) ? ".css" : /json/.test(t) ? ".json" : /csv/.test(t) ? ".csv" : /png/.test(t) ? ".png"
       : /^text\//.test(t) ? ".txt" : ".bin";
@@ -129,4 +137,4 @@ function ecrireMagasin(dir, magasin) {
   if (fs.existsSync(dc)) for (const f of fs.readdirSync(dc)) if (!utiles.has(f)) fs.unlinkSync(path.join(dc, f));
 }
 
-module.exports = { cleRequete, cleTexte, chercher, reduire, enregistrementsCsv, estImageSimulee, lireMagasin, corpsEntree, ajouterEntree, ecrireMagasin, PNG_1PX, MAX_RESULTATS, MAX_MUTATIONS, TERRITOIRES };
+module.exports = { cleRequete, cleTexte, chercher, reduire, enregistrementsCsv, estImageSimulee, lireMagasin, corpsEntree, entetesEntree, ORIGINE, ajouterEntree, ecrireMagasin, PNG_1PX, MAX_RESULTATS, MAX_MUTATIONS, TERRITOIRES };

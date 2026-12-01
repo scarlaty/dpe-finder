@@ -60,7 +60,7 @@ function demarrerServeur() {
     try { f = fichierLocal(new URL(req.url, "http://x").pathname); } catch { f = null; }
     if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404, { "content-type": "text/plain" }); res.end("absent"); return; }
     res.writeHead(200, { "content-type": TYPES[path.extname(f).toLowerCase()] || "application/octet-stream", "cache-control": "no-store" });
-    fs.createReadStream(f).pipe(res);
+    fs.createReadStream(f).on("error", () => res.destroy()).pipe(res);
   });
   return new Promise(r => srv.listen(0, "127.0.0.1", () => r(srv)));
 }
@@ -68,11 +68,12 @@ function demarrerServeur() {
 // ---------- Réseau simulé ----------
 const magasin = ENREGISTRER ? { enregistre: null, entrees: [] } : R.lireMagasin(FX);
 const inconnues = new Set();   // requêtes externes sans réponse enregistrée (mode rejeu)
-const approchees = new Set();  // requêtes servies par une réponse voisine (paramètres différents) : information
-const CORS = { "access-control-allow-origin": "*" };
+const approchees = new Set();  // requêtes servies par une réponse voisine (paramètres différents) : échec en fin de suite
+const sansCors = new Set();    // fetch / XHR dont la réponse enregistrée n'avait pas d'en-tête CORS : échec en fin de suite
+const CORS = { "access-control-allow-origin": "*" }; // images simulées seulement ; les réponses rejouent l'en-tête CORS enregistré
 
 async function gererRequete(route, base) {
-  const req = route.request(), url = req.url();
+  const req = route.request(), url = req.url(), origine = base.replace(/\/$/, "");
   if (url.startsWith(base)) {
     // UI_AVEC_FRAICHEUR=1 : index.html servi avec js/fraicheur.js (essai de l'intégration avant modification du fichier).
     if (AVEC_FRAICHEUR && /^\/(index\.html)?$/.test(new URL(url).pathname) && !INDEX_HTML.includes('src="js/fraicheur.js"')) {
@@ -98,15 +99,20 @@ async function gererRequete(route, base) {
     let rep;
     try { rep = await route.fetch({ timeout: 60000 }); } catch (e) { console.log(`   (réseau) échec ${url} : ${e.message}`); return route.abort(); }
     const t = rep.headers()["content-type"] || "application/octet-stream";
-    R.ajouterEntree(FX, magasin, { m: req.method(), u: url, s: rep.status(), t, corps: await rep.body() });
+    const acao = rep.headers()["access-control-allow-origin"];
+    R.ajouterEntree(FX, magasin, { m: req.method(), u: url, s: rep.status(), t, acao: acao === origine ? R.ORIGINE : acao, corps: await rep.body() });
     const e = R.chercher(magasin.entrees, req.method(), url).entree;
-    return route.fulfill({ status: e.s, contentType: e.t, headers: CORS, body: R.corpsEntree(FX, e) });
+    return route.fulfill({ status: e.s, contentType: e.t, headers: R.entetesEntree(e, origine), body: R.corpsEntree(FX, e) });
   }
   const trouve = R.chercher(magasin.entrees, req.method(), url);
   if (!trouve) { inconnues.add(`${req.method()} ${url}`); return route.fulfill({ status: 404, headers: CORS, contentType: "text/plain", body: "" }); }
   if (!trouve.exacte) approchees.add(`${req.method()} ${url}`);
   const e = trouve.entree;
-  return route.fulfill({ status: e.s, contentType: e.t, headers: CORS, body: R.corpsEntree(FX, e) });
+  // CORS : Chromium ne refuse pas une réponse simulée sans en-tête Access-Control-Allow-Origin (Playwright le complète) ; une
+  // requête fetch / XHR vers un service qui ne l'envoyait pas à l'enregistrement échouerait en production : signalée ici.
+  if (["fetch", "xhr"].includes(req.resourceType()) && !e.acao) sansCors.add(`${req.method()} ${url}`);
+  // En-tête CORS tel qu'enregistré.
+  return route.fulfill({ status: e.s, contentType: e.t, headers: R.entetesEntree(e, origine), body: R.corpsEntree(FX, e) });
 }
 
 // ---------- Console, erreurs de page et CSP ----------
@@ -130,16 +136,28 @@ async function capture(page, nom) {
   try { await page.screenshot({ path: path.join(CAPTURES, `${nom}.png`), fullPage: true }); } catch { /* page fermée */ }
 }
 
-// Exécute un parcours : exception → KO avec capture ; puis console, CSP et requêtes inconnues de la page.
+// Réseau au repos (requêtes en vol terminées) : les erreurs tardives d'un parcours lui sont imputées, pas au suivant.
+const auRepos = page => page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {});
+
+// Exécute un parcours : exception → KO ; puis console et CSP de la page. Capture d'écran dès qu'une vérification a échoué.
 async function parcours(nom, page, journal, fn) {
-  const avant = journal.length;
+  const avant = journal.length, koAvant = ko.length;
   try { await fn(); }
-  catch (e) { verifier(false, `${nom} : déroulement`, e.message.split("\n")[0]); await capture(page, nom.replace(/[^\w-]+/g, "_")); }
+  catch (e) { verifier(false, `${nom} : déroulement`, e.message.split("\n")[0]); }
+  await auRepos(page);
   const csp = await violationsCsp(page);
   const erreurs = journal.slice(avant);
+  journal.lu = journal.length;
   verifier(!erreurs.length, `${nom} : console sans erreur`, erreurs.join(" | "));
   verifier(!csp.length, `${nom} : aucune violation CSP`, csp.join(" | "));
+  if (ko.length > koAvant) await capture(page, nom.replace(/[^\w-]+/g, "_"));
   await page.evaluate(() => { window.__csp = []; }).catch(() => {});
+}
+// Avant la fermeture d'un contexte : erreurs arrivées après la fin de son dernier parcours.
+async function finContexte(nom, page, journal) {
+  await auRepos(page);
+  const tardives = journal.slice(journal.lu || 0);
+  verifier(!tardives.length, `${nom} : aucune erreur tardive avant fermeture`, tardives.join(" | "));
 }
 
 async function nouveauContexte(browser, base, options = {}) {
@@ -265,6 +283,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       await attendre(page, () => { const t = document.getElementById("ccmView").innerText; return /Lille/.test(t) && /Villeneuve/.test(t) && /€/.test(t); });
       verifier(true, "comparateur : Lille et Villeneuve-d'Ascq comparées");
     });
+    await finContexte("bureau", page, journal);
     await ctx.close();
 
     // 8. Mobile 390 × 844 : fiche ouverte par lien direct en haut de l'écran, sans défilement horizontal.
@@ -285,6 +304,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       const deb2 = await pm.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       verifier(deb2 <= 1, "mobile : fiche sans défilement horizontal", `${deb2} px de trop`);
     });
+    await finContexte("mobile", pm, journalM);
     await ctxM.close();
   } finally {
     await browser.close();
@@ -297,7 +317,9 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
     console.log(`\nFixtures écrites : ${magasin.entrees.length} réponses (${path.relative(RACINE, FX)}).`);
   } else {
     verifier(!inconnues.size, "aucune requête externe sans réponse enregistrée (sinon : node scripts/qa/ui.js --enregistrer)", [...inconnues].join(" | "));
-    if (approchees.size) console.log(`   (info) ${approchees.size} requête(s) servie(s) par une réponse voisine : ${[...approchees].slice(0, 5).join(" | ")}`);
+    // Paramètres différents de l'enregistrement (autre bien, autre commune, autre date…) : la réponse voisine masquerait une régression.
+    verifier(!approchees.size, "aucune requête servie par une réponse voisine (paramètres différents de l'enregistrement)", [...approchees].join(" | "));
+    verifier(!sansCors.size, "toutes les API appelées par fetch / XHR autorisent CORS (en-tête enregistré)", [...sansCors].join(" | "));
   }
   console.log(`\n${ok.length} vérifications réussies, ${ko.length} en échec.`);
   process.exit(ko.length ? 1 : 0);

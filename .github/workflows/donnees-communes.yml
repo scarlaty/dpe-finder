@@ -114,6 +114,7 @@ jobs:
           node scripts/communes/build.js --deps "$DEPS" --out data/communes 2>&1 | tee build.log
       - name: Résumé du groupe (durée, issue, départements en échec)
         if: always()
+        continue-on-error: true   # suivi seulement : ne doit jamais faire échouer le groupe ni empêcher la publication
         env:
           DEPS: ${{ matrix.g.deps }}
           GROUPE: ${{ matrix.g.id }}
@@ -124,11 +125,13 @@ jobs:
             "resume/resume-groupe-$GROUPE.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: resume-${{ matrix.g.id }}
           path: resume/
           retention-days: 7
           if-no-files-found: ignore
+          overwrite: true        # « Re-run failed jobs » : remplace le résumé du premier essai du groupe
       - name: Archiver la partie
         run: tar -czf partie.tar.gz -C data communes
       - uses: actions/upload-artifact@v4
@@ -198,6 +201,7 @@ jobs:
       - name: Résumé des données (communes, ventes, % IRIS, version)
         # Aussi quand le garde-fou refuse la publication : le résumé montre ce qui aurait été publié.
         if: always() && hashFiles('data/communes/meta.json') != ''
+        continue-on-error: true   # suivi seulement : un échec d'affichage ne bloque pas la publication
         run: node scripts/communes/resume.js donnees data/communes >> "$GITHUB_STEP_SUMMARY"
       - name: Publier une archive versionnée, puis supprimer les anciennes
         run: |
@@ -241,6 +245,7 @@ jobs:
         with:
           node-version: 22
       - uses: actions/download-artifact@v4
+        continue-on-error: true   # aucun résumé (groupes annulés) : le tableau le signale
         with:
           pattern: resume-*
           path: resumes
@@ -251,7 +256,13 @@ jobs:
     name: Alerte (issue) si l'exécution planifiée échoue
     needs: [verifier, plan, build, publier, resume]
     # Exécution planifiée seulement : un lancement manuel en échec est suivi par la personne qui l'a lancé.
-    if: always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    # (Le job « resume », simple affichage, n'entre pas dans la condition.)
+    if: >-
+      always() && github.event_name == 'schedule' && (
+        contains(fromJSON('["failure","cancelled"]'), needs.verifier.result) ||
+        contains(fromJSON('["failure","cancelled"]'), needs.plan.result) ||
+        contains(fromJSON('["failure","cancelled"]'), needs.build.result) ||
+        contains(fromJSON('["failure","cancelled"]'), needs.publier.result))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -14,11 +14,11 @@ const duree = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 36
 // Texte venant d'un journal ou d'une erreur : une ligne, sans caractère interprété par le Markdown d'un tableau.
 const cellule = s => String(s ?? "").replace(/[\r\n]+/g, " ").replace(/[|<>`]/g, c => ({ "|": "\\|", "<": "&lt;", ">": "&gt;", "`": "'" })[c]).slice(0, 300);
 
-// Départements en échec d'après le récapitulatif de build.js (« [hh:mm:ss] ÉCHEC 69 : message »).
+// Départements en échec d'après le récapitulatif de build.js (« [1h02m03s] ÉCHEC 69 : message », horodatage `hms` de build.js).
 function echecsDuJournal(texte) {
   const out = [];
   for (const l of String(texte || "").split(/\r?\n/)) {
-    const m = l.match(/^\[[\d:]+\] ÉCHEC ([0-9AB]{2,3}) : (.*)$/);
+    const m = l.match(/^\[[^\]]*\] ÉCHEC ([0-9AB]{2,3}) : (.*)$/);
     if (m) out.push({ dep: m[1], erreur: m[2] });
   }
   return out;
