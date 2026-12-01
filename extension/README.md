@@ -34,6 +34,9 @@ d'exporter ou d'importer l'historique (fichier JSON local).
 
 ## Installation (mode développeur)
 
+Pour les utilisateurs : paquets prêts à installer et guides pas à pas (Chrome, Edge, Firefox) sur la page
+https://scarlaty.github.io/dpe-finder/extension.html (`extension.html`). Depuis les sources :
+
 **Chrome, Edge, Brave** : `chrome://extensions` → activer le « Mode développeur » → « Charger l'extension non empaquetée » →
 choisir le dossier `extension/`. Chrome signale deux clés inconnues (`background.scripts`, `browser_specific_settings`, utiles à
 Firefox) : avertissements sans conséquence ; le paquet Chrome (`dist/extension-chrome.zip`) ne les contient pas.
@@ -43,7 +46,10 @@ Firefox) : avertissements sans conséquence ; le paquet Chrome (`dist/extension-
 l'extension affiche un bouton « Accorder l'accès » (Firefox permet de retirer ces autorisations à tout moment).
 
 **Paquets** : `node scripts/extension/pack.js` → `dist/extension-chrome.zip` et `dist/extension-firefox.zip` (dossier ignoré par
-git ; un manifeste adapté à chaque navigateur). Contrôle AMO facultatif : `npx web-ext lint -s extension`.
+git ; un manifeste adapté à chaque navigateur ; le paquet Chrome sert aussi à Edge). À chaque publication du site, le workflow
+`publier-site.yml` les génère et `scripts/extension/publier.js` les copie dans `telechargements/` sous
+`dpe-finder-extension-<chrome|firefox>-<version>.zip` et `dpe-finder-extension-<chrome|firefox>.zip` (lien permanent). En changeant
+`version` dans `manifest.json`, mettez à jour `extension.html` (version et liens : un test et le workflow le vérifient). Contrôle AMO facultatif : `npx web-ext lint -s extension`.
 
 ## Autorisations
 

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extension navigateur — DPE Finder</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Télécharger et installer l'extension DPE Finder pour Chrome, Edge et Firefox : prix au m² face aux ventes DVF, historique des prix et republications sur Leboncoin et SeLoger.">
+<style>
+  :root { color-scheme: light dark; --fond: #fff; --texte: #1f2933; --doux: #52606d; --acc: #0b69a3; --bord: #d9e2ec; --carte: #f5f7fa; --note: #fff8e1; --noteBord: #e0b100; }
+  @media (prefers-color-scheme: dark) { :root { --fond: #1f2933; --texte: #e4e7eb; --doux: #9aa5b1; --acc: #7cc4fa; --bord: #3e4c59; --carte: #27323e; --note: #3a3220; --noteBord: #c9a227; } }
+  body { margin: 0; background: var(--fond); color: var(--texte); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; } h2 { font-size: 1.15rem; margin: 32px 0 8px; } h3 { font-size: 1.02rem; margin: 20px 0 6px; }
+  a { color: var(--acc); } .doux { color: var(--doux); }
+  code, kbd { font-size: .9em; overflow-wrap: anywhere; }
+  ol li, ul li { margin: 3px 0; }
+  .sommaire { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0; margin: 12px 0 0; list-style: none; font-size: .95rem; }
+  .telech { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0 8px; }
+  @media (max-width: 640px) { .telech { grid-template-columns: 1fr; } }
+  .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .carte h3 { margin: 0; }
+  .carte p { margin: 0; font-size: .92rem; }
+  .bouton { display: inline-block; text-align: center; padding: 10px 12px; border-radius: 6px; background: var(--acc); color: var(--fond); font-weight: 600; text-decoration: none; margin-top: auto; }
+  .bouton:hover { filter: brightness(1.08); }
+  .bouton:focus-visible, a:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+  .note { background: var(--note); border-left: 4px solid var(--noteBord); padding: 8px 12px; border-radius: 4px; margin: 12px 0; }
+  .note p { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+<p><a href="./">← DPE Finder</a></p>
+<h1>Extension navigateur DPE Finder</h1>
+<p class="doux">Chrome, Edge, Firefox · version <span data-version-extension>0.8.0</span> · paquets générés le
+  <time data-date-paquets>(date inscrite à la publication du site)</time> · page mise à jour le 1er décembre 2026.</p>
+
+<nav aria-label="Sur cette page">
+  <ul class="sommaire">
+    <li><a href="#a-quoi-sert">À quoi sert-elle ?</a></li>
+    <li><a href="#telecharger">Télécharger</a></li>
+    <li><a href="#chrome">Chrome</a></li>
+    <li><a href="#edge">Edge</a></li>
+    <li><a href="#firefox">Firefox</a></li>
+    <li><a href="#mettre-a-jour">Mettre à jour</a></li>
+    <li><a href="#desinstaller">Désinstaller</a></li>
+    <li><a href="#pourquoi">Pourquoi pas en un clic ?</a></li>
+  </ul>
+</nav>
+
+<h2 id="a-quoi-sert">À quoi sert-elle ?</h2>
+<p>Sur une annonce de vente <b>Leboncoin</b> ou <b>SeLoger</b> que vous consultez, un panneau repliable (en bas à droite) affiche :</p>
+<ul>
+  <li>le <b>prix au m² comparé aux ventes DVF de la commune</b> (médiane et moitié centrale des ventes), ajusté selon l'étiquette DPE
+    comme sur ce site, avec un verdict prudent « sous / dans / au-dessus de la fourchette habituelle » (ce n'est pas une expertise) ;</li>
+  <li>l'<b>historique local du prix</b> : les prix que vous avez vus à chaque visite, la baisse cumulée en euros et en pourcentage ;</li>
+  <li>l'<b>ancienneté</b> de l'annonce (« en ligne depuis N jours ») et les annonces <b>remontées</b> ;</li>
+  <li>les <b>republications probables</b> : une annonce déjà vue avec la même empreinte DPE (étiquettes, consommation, surface, code postal) ;</li>
+  <li>des liens vers <a href="./">DPE Finder</a> pour retrouver le DPE du logement ou estimer le bien.</li>
+</ul>
+
+<h3 id="vie-privee">Vie privée</h3>
+<p>L'extension lit seulement la page d'annonce affichée, <b>n'interroge jamais les portails</b> et garde son historique dans votre
+navigateur. Elle envoie uniquement le code postal (à <code>geo.api.gouv.fr</code>) et le code INSEE de la commune (à ce site) pour
+obtenir les statistiques publiques. Aucun compte, aucune mesure d'audience. Détails :
+<a href="confidentialite.html">politique de confidentialité de l'extension</a>.</p>
+
+<h2 id="telecharger">Télécharger</h2>
+<div class="note" id="horsLigne" hidden>
+  <p>Page ouverte depuis un fichier local : les liens ci-dessous mènent aux paquets publiés sur
+  <a href="https://scarlaty.github.io/dpe-finder/extension.html">scarlaty.github.io/dpe-finder</a>. Pour les générer vous-même :
+  <code>node scripts/extension/pack.js</code> (dossier <code>dist/</code>).</p>
+</div>
+<div class="telech">
+  <section class="carte" aria-labelledby="t-chrome">
+    <h3 id="t-chrome">Google Chrome</h3>
+    <p>Chrome, Brave et autres navigateurs Chromium récents.</p>
+    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.8.0.zip" download>Télécharger pour Chrome (v0.8.0, zip)</a>
+    <p><a href="#chrome">Guide d'installation Chrome</a></p>
+  </section>
+  <section class="carte" aria-labelledby="t-edge">
+    <h3 id="t-edge">Microsoft Edge</h3>
+    <p>Même paquet que Chrome (Edge repose sur le même moteur).</p>
+    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.8.0.zip" download>Télécharger pour Edge (v0.8.0, zip)</a>
+    <p><a href="#edge">Guide d'installation Edge</a></p>
+  </section>
+  <section class="carte" aria-labelledby="t-firefox">
+    <h3 id="t-firefox">Mozilla Firefox</h3>
+    <p>Firefox 140 ou plus récent ; installation temporaire seulement (voir le guide).</p>
+    <a class="bouton" href="telechargements/dpe-finder-extension-firefox-0.8.0.zip" download>Télécharger pour Firefox (v0.8.0, zip)</a>
+    <p><a href="#firefox">Guide d'installation Firefox</a></p>
+  </section>
+</div>
+<p class="doux">Liens permanents vers la dernière version :
+  <a href="telechargements/dpe-finder-extension-chrome.zip" download>dpe-finder-extension-chrome.zip</a> (Chrome et Edge) ·
+  <a href="telechargements/dpe-finder-extension-firefox.zip" download>dpe-finder-extension-firefox.zip</a>.
+  Code source : <a href="https://github.com/scarlaty/dpe-finder/tree/main/extension">dossier <code>extension/</code> sur GitHub</a>.</p>
+
+<div class="note">
+  <p><b>Installation manuelle, sans magasin d'extensions.</b> L'extension n'est pas encore publiée sur le Chrome Web Store, Microsoft
+  Edge Add-ons ni addons.mozilla.org : il faut la charger en <b>mode développeur</b>, et elle <b>ne se met pas à jour automatiquement</b>.
+  Les libellés des menus ci-dessous peuvent varier légèrement selon la version et la langue de votre navigateur.</p>
+</div>
+
+<h2 id="chrome">Installer dans Chrome</h2>
+<ol>
+  <li>Téléchargez le paquet Chrome, puis <b>décompressez-le</b> (clic droit → « Extraire tout… » sous Windows, double-clic sous macOS)
+    dans un dossier <b>au nom fixe, sans numéro de version</b>, par exemple <code>Documents/dpe-finder-extension</code> (modifiez le
+    dossier de destination proposé, qui reprend le nom du fichier). Chrome charge l'extension depuis ce dossier : <b>ne le supprimez
+    pas et ne le déplacez pas</b> ensuite ; les versions suivantes iront au même endroit.</li>
+  <li>Ouvrez un nouvel onglet et saisissez <code>chrome://extensions</code> dans la barre d'adresse.</li>
+  <li>Activez l'interrupteur <b>« Mode développeur »</b> en haut à droite de la page.</li>
+  <li>Cliquez sur <b>« Charger l'extension non empaquetée »</b> (le bouton apparaît une fois le mode développeur activé).</li>
+  <li>Choisissez le dossier décompressé, celui qui contient le fichier <code>manifest.json</code>, puis validez.</li>
+  <li>L'extension « DPE Finder » apparaît dans la liste. Pour l'avoir sous la main, épinglez-la depuis le bouton Extensions
+    (pièce de puzzle) à droite de la barre d'adresse, puis ouvrez une annonce Leboncoin ou SeLoger.</li>
+</ol>
+<p>Chrome peut afficher un avertissement à propos des extensions installées en mode développeur (par exemple au démarrage) : c'est
+normal pour une extension qui ne vient pas du Chrome Web Store. Si vous fermez l'avertissement, l'extension reste active ; si vous
+choisissez de la désactiver, réactivez-la dans <code>chrome://extensions</code>.</p>
+
+<h2 id="edge">Installer dans Edge</h2>
+<ol>
+  <li>Téléchargez le paquet (le même que pour Chrome) et décompressez-le dans un dossier au nom fixe que vous garderez (par exemple <code>Documents/dpe-finder-extension</code>).</li>
+  <li>Saisissez <code>edge://extensions</code> dans la barre d'adresse (ou menu « … » → Extensions → Gérer les extensions).</li>
+  <li>Activez <b>« Mode développeur »</b> (interrupteur dans le volet de gauche ; sur une fenêtre étroite, il peut se trouver en bas de la page).</li>
+  <li>Cliquez sur le bouton de chargement d'une extension décompressée (<b>« Charger l'extension décompressée »</b>, « Charger l'élément décompressé » ou libellé proche selon la version).</li>
+  <li>Choisissez le dossier qui contient <code>manifest.json</code>, puis « Sélectionner un dossier ».</li>
+</ol>
+<p>Comme Chrome, Edge peut signaler les extensions en mode développeur ; elle reste active tant que vous ne la désactivez pas.</p>
+
+<h2 id="firefox">Installer dans Firefox (temporairement)</h2>
+<div class="note">
+  <p>Firefox n'installe durablement que des extensions <b>signées par Mozilla</b>. Tant que DPE Finder n'est pas signée, elle ne peut être
+  chargée que comme <b>module temporaire</b>, <b>retiré à la fermeture de Firefox</b> : il faut refaire la manipulation à chaque
+  redémarrage. <b>Votre historique des prix peut ne pas être conservé</b> d'une session à l'autre : exportez-le depuis le menu de
+  l'extension (« Exporter ») avant de fermer Firefox, et réimportez-le au besoin. L'installation en un clic, durable et avec mises à jour automatiques, arrivera avec la signature Mozilla.</p>
+</div>
+<ol>
+  <li>Téléchargez le paquet Firefox (Firefox 140 ou plus récent). Vous pouvez garder le fichier zip tel quel.</li>
+  <li>Saisissez <code>about:debugging</code> dans la barre d'adresse.</li>
+  <li>Dans le menu de gauche, cliquez sur <b>« Ce Firefox »</b>.</li>
+  <li>Cliquez sur <b>« Charger un module complémentaire temporaire… »</b>.</li>
+  <li>Choisissez le fichier zip téléchargé (ou, si vous l'avez décompressé, le fichier <code>manifest.json</code> du dossier).</li>
+  <li>Ouvrez une annonce. Si le panneau n'apparaît pas, ouvrez le menu de l'extension (bouton Extensions de la barre d'outils) :
+    un bouton « Accorder l'accès » permet d'autoriser Leboncoin, SeLoger et les deux services de données.</li>
+</ol>
+<p>Ne modifiez pas les réglages de sécurité de Firefox (comme la vérification des signatures) pour contourner cette limite : ce n'est
+pas possible sur la version standard de Firefox, et ce serait risqué.</p>
+
+<h2 id="mettre-a-jour">Mettre à jour</h2>
+<p>Revenez sur cette page de temps en temps : la version proposée est indiquée en haut. La version installée figure sur la fiche de
+l'extension dans <code>chrome://extensions</code>, <code>edge://extensions</code> ou <code>about:debugging</code>.</p>
+<ul>
+  <li><b>Par précaution</b>, exportez d'abord votre historique depuis le menu de l'extension (bouton « Exporter » : fichier JSON).</li>
+  <li><b>Chrome et Edge</b> : téléchargez la nouvelle version, <b>videz votre dossier</b> puis décompressez-y le nouveau paquet
+    (<b>même emplacement, même nom</b>), puis cliquez sur le bouton de rechargement (flèche circulaire) de la fiche DPE Finder dans la page des
+    extensions. Au même emplacement, l'historique est conservé. Si vous chargez la nouvelle version depuis un autre dossier, le
+    navigateur la considère comme une autre extension : réimportez votre historique depuis son menu.</li>
+  <li><b>Firefox</b> : chargez le nouveau paquet comme indiqué plus haut (nécessaire de toute façon à chaque démarrage), puis réimportez votre historique si besoin.</li>
+</ul>
+
+<h2 id="desinstaller">Désinstaller</h2>
+<ul>
+  <li><b>Chrome et Edge</b> : page <code>chrome://extensions</code> ou <code>edge://extensions</code> → « Supprimer » sur la fiche DPE Finder,
+    puis supprimez le dossier décompressé.</li>
+  <li><b>Firefox</b> : fermez Firefox (le module temporaire disparaît), ou <code>about:debugging</code> → « Ce Firefox » → « Supprimer ».</li>
+</ul>
+<p>Désinstaller l'extension efface son historique local ; exportez-le avant si vous voulez le garder.</p>
+
+<h2 id="pourquoi">Pourquoi pas d'installation en un clic ?</h2>
+<ul>
+  <li><b>Chrome et Edge</b> n'installent en un clic que les extensions de leur magasin (Chrome Web Store, Microsoft Edge Add-ons) : un
+    fichier d'extension téléchargé ailleurs est bloqué. La publication demande un compte développeur et un examen de l'extension.</li>
+  <li><b>Firefox</b> exige que toute extension installée durablement soit signée par Mozilla, même hors de son catalogue.</li>
+  <li>Prochaines étapes envisagées : signature Mozilla (avec mises à jour automatiques depuis ce site), puis Chrome Web Store et
+    Microsoft Edge Add-ons. En attendant, le mode développeur permet d'essayer l'extension, dont le code est public et vérifiable.</li>
+</ul>
+
+<p class="doux">Questions ou signalements : <a href="https://github.com/scarlaty/dpe-finder/issues">github.com/scarlaty/dpe-finder/issues</a>.</p>
+</main>
+<script>
+  // Page ouverte depuis un fichier (file://) : les paquets ne sont publiés qu'avec le site, liens vers la version en ligne.
+  if (location.protocol === "file:") {
+    var base = "https://scarlaty.github.io/dpe-finder/";
+    document.querySelectorAll('a[href^="telechargements/"]').forEach(function (a) { a.href = base + a.getAttribute("href").replace(/-\d+(\.\d+)*\.zip$/, ".zip"); });
+    document.getElementById("horsLigne").hidden = false;
+  }
+</script>
+</body>
+</html>

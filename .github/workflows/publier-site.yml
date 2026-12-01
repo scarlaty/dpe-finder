@@ -39,6 +39,14 @@ jobs:
             --exclude '*.md' --exclude '.gitignore' \
             ./ _site/
           touch _site/.nojekyll
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Paquets de l'extension publiés dans _site/telechargements/ (le zip Chrome sert aussi à Edge) ; un échec arrête la publication.
+      - name: Paquets de l'extension (téléchargements)
+        run: |
+          node scripts/extension/pack.js
+          node scripts/extension/publier.js _site
       - name: Ajouter les données par commune (archive inexistante tolérée, erreur non)
         env:
           GH_TOKEN: ${{ github.token }}

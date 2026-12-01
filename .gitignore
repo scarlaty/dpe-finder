@@ -7,3 +7,4 @@ data/communes/
 
 # Paquets de l'extension (scripts/extension/pack.js)
 dist/
+.claude/worktrees/

@@ -249,6 +249,9 @@ Les fichiers DVF par commune ne sont pas lisibles depuis le navigateur (pas d'en
 
 Suites de l'extension (à placer selon la demande) : autres portails (PAP, Bien'ici, Logic-Immo), écart entre le dernier prix affiché et le prix de vente DVF une fois la vente publiée (même empreinte, commune, surface), publication sur le Chrome Web Store et addons.mozilla.org (essai manuel sous Firefox, captures, fiche et politique de confidentialité).
 
+- Page de téléchargement `extension.html` ✅ (paquets générés par le workflow de publication, installation manuelle en mode développeur, guides Chrome / Edge / Firefox).
+- Suites : signature Mozilla en distribution non listée + `updates.json` (installation durable en un clic et mises à jour automatiques sous Firefox), Chrome Web Store, Microsoft Edge Add-ons.
+
 Les lots 9 à 12 s'appuient sur l'analyse de faisabilité `docs/analyse-idees.md` (sources interrogées et CORS testés le 30/11/2026, 17 hypothèses à vérifier, dont H2 et H5 tranchées au lot 7, section « Faut-il un serveur ? » : rester statique, petit service optionnel seulement pour des alertes e-mail et sur demande avérée).
 
 ### Lot 8 — détail
