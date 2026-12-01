@@ -65,6 +65,8 @@ function arretesRetenus(arretes, territoire, date) {
   return out.sort((a, b) => String(a.millesime).localeCompare(String(b.millesime)));
 }
 
+// Même lecture qu'encNum (js/encadrement.js, non exportée) : virgule décimale tolérée, null si illisible.
+const nombre = v => { if (v == null || v === "") return null; const x = Number(String(v).replace(",", ".")); return Number.isFinite(x) ? x : null; };
 const empreinte = s => crypto.createHash("sha256").update(s).digest("hex").slice(0, 12);
 
 // Construction (pure) des extraits. textes : { "communes.csv", "arretes.csv", "loyers-reference.csv", "zonages.geojson" } (texte brut).
@@ -102,7 +104,7 @@ function construire(textes, { date = new Date(), genereLe = new Date().toISOStri
       if (!lignes.length) continue; // millésime annoncé mais loyers pas encore publiés : le navigateur interrogera la source
       // Le navigateur n'utilise l'extrait que si son nombre de lignes égale nb_loyers de arretes.csv (lu en direct) : un extrait
       // incohérent dès la génération serait toujours ignoré, inutile de le publier.
-      if (E.encNum(a.nb_loyers) !== lignes.length) { // même comparaison numérique que le navigateur (encExtraitLoyers)
+      if (nombre(a.nb_loyers) !== lignes.length) { // même comparaison numérique que le navigateur (encExtraitLoyers)
         console.warn(`::warning::${t} ${m} : ${lignes.length} lignes de loyers pour nb_loyers=${a.nb_loyers} : millésime non précalculé`);
         continue;
       }
