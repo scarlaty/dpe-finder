@@ -220,6 +220,7 @@ const kv = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
 function showDetail(r, tab = "bien") {
   const ll = rowLL(r), compl = complOf(r);
   const f = fiche = { numero:r.numero_dpe, r, ll, tab:"bien", loaded:new Set(), satReady:false };
+  if (typeof mdetChoix !== "undefined") mdetChoix.clear(); // nouvelle fiche : blocs « Détails » selon le mode (simple ou détaillé)
   f.ctx = { r, ll, isCurrent: () => fiche === f };
   detailToken++; marketToken++; // invalide photos et ventes d'une fiche précédente
   S.sel = r.numero_dpe;

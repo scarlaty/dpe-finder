@@ -208,7 +208,9 @@ $("#tabs").addEventListener("click", e => {
   const p = e.target.closest("a[data-pro]");
   if (p) { // commune affichée, sinon la dernière consultée
     e.preventDefault(); proMenu(false);
-    Router.navigate(lienPassoires(vueOf(location.hash) === "commune" ? location.hash : Router.lastHash.commune), true); // même hash : relancé
+    // Vue Commune affichée : hash remplacé (pas d'entrée d'historique en double, passoires=1 étant aussitôt retiré), vue relancée.
+    if (vueOf(location.hash) === "commune") { history.replaceState(null, "", lienPassoires(location.hash)); route(true); }
+    else Router.navigate(lienPassoires(Router.lastHash.commune));
     return;
   }
   const a = e.target.closest("a[data-tab]");

@@ -51,7 +51,7 @@ test("compléments d'adresse : noms propres seuls écartés (faux négatifs), in
     "Duplex", "Studio", "Côté jardin", "Sous-sol", "Lot B", "T3", "1er étage gauche", "Bâtiment B escalier 2", "Logt 3", "Lgt 12", "Type 2",
     "Niv 2", "Pièce 2", "Second", "Mansarde", "Souplex", "Longère", "Chalet", "N° 12", "L'Orangerie"])
     assert.deepEqual(c(v, null, null), [{ k: "logement", v }], v);
-  for (const v of ["Les Tilleuls", "Le Clos Fleuri", "Résidence Les Tilleuls", "Domaine des Pins", "Parc Monceau", "La Roseraie"])
+  for (const v of ["L’Ermitage", "L'Orangerie", "Les Tilleuls", "Le Clos Fleuri", "Résidence Les Tilleuls", "Domaine des Pins", "Parc Monceau", "La Roseraie"])
     assert.deepEqual(c(null, null, v), [{ k: "residence", v }], v);
   // Limite assumée (documentée) : un nom accompagné d'un mot d'adresse passe encore
   assert.deepEqual(c("Apt Dupont", null, null), [{ k: "logement", v: "Apt Dupont" }]);

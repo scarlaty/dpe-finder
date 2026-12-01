@@ -302,7 +302,7 @@ const RULES_MOTS_ADRESSE = new Set(("bat batiment bt esc escalier entree tour re
   + "haut bas avant arriere dernier premier deuxieme troisieme etage pignon terrasse box cave parking garage local atelier loft penthouse attique "
   + "gardien loge annexe dependance batisse corps logis bis ter quater cage numero num no n palier couloir angle "
   + "pg pd ga dr rdj mezz sdc gche drte logt lgt log type niv piece pieces second seconde appartements etages mitoyen mitoyenne "
-  + "intermediaire extension mansarde mansarde souplex gite grange longere chalet ferme bureau").split(" "));
+  + "intermediaire extension mansarde souplex gite grange longere chalet ferme bureau").split(" "));
 // Articles et mots de nom de résidence (« Les Tilleuls », « Le Clos Fleuri », « Domaine des Pins ») : un nom de lieu, pas de personne.
 const RULES_MOTS_LIEU = new Set(("le la les l du des de d au aux sur sous en et "
   + "domaine clos parc jardins hameau cite castel chateau val mas terrasses quartier hauts coteaux pres prairie verger bois forum "
@@ -312,11 +312,11 @@ const rulesSansAccent = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").
 // (ou un seul mot, quelle que soit la casse) ;
 // les jetons avec chiffres (« 822 », « B12 ») ne comptent ni pour ni contre. « Droite », « RDC », « Les Lilas » : non.
 function rulesNomPropreSeul(t) {
-  const mots = String(t).split(/[^\p{L}\p{N}']+/u).flatMap(m => m.split("'")).filter(Boolean);
+  const mots = String(t).split(/[^\p{L}\p{N}'’]+/u).flatMap(m => m.split(/['’]/)).filter(Boolean);
   const lettres = mots.filter(m => /^\p{L}{2,}$/u.test(m));
   if (!lettres.length) return false;
   // Jetons d'une lettre (initiales « D. », « N. ») ignorés ; « l' » et « d' » (élision) comptent comme articles.
-  if (/(?:^|[^\p{L}])[ld]'\p{L}/iu.test(t)) return false;
+  if (/(?:^|[^\p{L}])[ld]['’]\p{L}/iu.test(t)) return false; // apostrophe droite ou typographique
   if (mots.some(m => m.length >= 2 && (RULES_MOTS_ADRESSE.has(rulesSansAccent(m)) || RULES_MOTS_LIEU.has(rulesSansAccent(m))))) return false;
   return lettres.length === 1 || lettres.every(m => /^\p{Lu}/u.test(m)); // un mot inconnu seul (« dupont ») : masqué aussi
 }

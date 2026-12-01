@@ -70,7 +70,12 @@ Aucun BLOQUANT. Corrigé après revue :
 
 - `js/passoires.js` (hors périmètre de ce lot) affiche et exporte encore le complément **brut** (`pasComplement`) : à brancher sur
   `complementParts` (noms de clients possibles dans la liste des passoires).
-- Un nom accompagné d'un mot d'adresse (« Apt Dupont ») passe encore ; le filtre reste heuristique.
+- Un nom accompagné d'un mot d'adresse (« Apt Dupont ») ou à élision (« D'Amico », « L'Hermite ») passe encore ; le filtre reste
+  heuristique.
+
+Contre-vérification : MAJEUR résolu, aucune régression bloquante ; corrigés ensuite : apostrophe typographique (« L’Ermitage » gardé,
+testé), blocs « Détails » remis au mode à chaque nouvelle fiche, lien Passoires depuis la commune affichée sans entrée d'historique en
+double, doublon dans la liste de mots.
 - `js/estimer.js` (hors périmètre) garde un marqueur `#1f6feb` en dur et n'a pas de bascule « Mode détaillé ».
 
 ## Texte à reporter
