@@ -89,6 +89,7 @@ async function fraicheurInit(fetchFn, maintenant) {
     p.textContent = txt;
     pied.insertBefore(p, pied.firstChild);
   }
+  if (pied && pied.dataset) pied.dataset.fraicheur = diag.etat; // diagnostic terminé (inconnu, ok, alerte) : lu par les tests d'interface
   return diag;
 }
 

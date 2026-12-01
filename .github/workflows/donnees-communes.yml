@@ -40,8 +40,6 @@ jobs:
     name: Les sources DVF ont-elles changé ?
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: write           # seulement pour remplacer l'asset meta.json de la release (date du dernier contrôle, ci-dessous)
     outputs:
       changed: ${{ steps.v.outputs.changed }}
     steps:
@@ -65,16 +63,39 @@ jobs:
             3) echo "Pas d'archive précédente."; node scripts/communes/verifier-maj.js absent.json ;;
             *) echo "::error::lecture de la release impossible (code $rc)"; exit 1 ;;
           esac
-      # Contrôle réussi sans rien de neuf : la date du contrôle (verifie) avance dans l'asset meta.json de la release ; « Publier le
-      # site » (déclenché à la fin de ce workflow) la reporte dans le meta.json publié (sonde de fraîcheur du site, 45 jours).
-      # L'archive n'est pas touchée. Un échec ici fait échouer le contrôle (alerte), comme un contrôle impossible.
-      - name: Date du dernier contrôle réussi (meta.json de la release)
-        if: steps.v.outputs.changed == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
+
+  # Contrôle réussi sans rien de neuf : la date du contrôle (verifie) avance dans l'asset meta.json de la release ; « Publier le site »
+  # (déclenché à la fin de ce workflow) la reporte dans le meta.json publié (sonde de fraîcheur du site, 45 jours). L'archive n'est
+  # pas touchée. Job séparé : seul à recevoir contents: write pendant le contrôle (verifier, qui lit des réponses externes, reste en
+  # lecture). Un échec ici fait échouer l'exécution (alerte), comme un contrôle impossible.
+  marquer:
+    name: Date du dernier contrôle réussi
+    needs: verifier
+    if: needs.verifier.outputs.changed == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write           # remplacer l'asset meta.json de la release, rien d'autre
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: verifie = aujourd'hui dans meta.json de la release (3 essais)
         run: |
+          bash scripts/communes/archive.sh meta precedent
           node scripts/communes/verifie.js marquer precedent/meta.json
-          gh release upload donnees-communes precedent/meta.json --clobber
+          ok=false
+          for essai in 1 2 3; do
+            if gh release upload donnees-communes precedent/meta.json --clobber; then ok=true; break; fi
+            echo "envoi de meta.json en échec (essai $essai/3)"; sleep $((essai * 15))
+          done
+          $ok || { echo "::error::envoi de meta.json impossible"; exit 1; }
 
   plan:
     name: Découpage en groupes de départements
@@ -238,8 +259,13 @@ jobs:
           done
           $ok || { echo "::error::envoi de l'archive impossible"; exit 1; }
           bash scripts/communes/archive.sh liste | grep -qx "$ASSET" || { echo "::error::archive absente de la release après envoi"; exit 1; }
-          # 2. meta.json (lu par le contrôle mensuel) après l'archive
-          gh release upload donnees-communes data/communes/meta.json --clobber
+          # 2. meta.json (lu par le contrôle mensuel) après l'archive (3 essais : sans lui, le contrôle suivant reconstruirait tout)
+          ok=false
+          for essai in 1 2 3; do
+            if gh release upload donnees-communes data/communes/meta.json --clobber; then ok=true; break; fi
+            echo "envoi de meta.json en échec (essai $essai/3)"; sleep $((essai * 15))
+          done
+          $ok || { echo "::error::envoi de meta.json impossible"; exit 1; }
           # 3. suppression des anciennes archives (échec non bloquant)
           for ancien in $(bash scripts/communes/archive.sh liste | grep -E '^communes-[0-9]{8}-[0-9]{4}\.tar\.gz$' | grep -vx "$ASSET"); do
             gh release delete-asset donnees-communes "$ancien" --yes || echo "::warning::suppression de $ancien impossible"
@@ -268,12 +294,13 @@ jobs:
 
   alerte:
     name: Alerte (issue) si l'exécution planifiée échoue
-    needs: [verifier, plan, build, publier, resume]
+    needs: [verifier, marquer, plan, build, publier, resume]
     # Exécution planifiée seulement : un lancement manuel en échec est suivi par la personne qui l'a lancé.
     # (Le job « resume », simple affichage, n'entre pas dans la condition.)
     if: >-
       always() && github.event_name == 'schedule' && (
         contains(fromJSON('["failure","cancelled"]'), needs.verifier.result) ||
+        contains(fromJSON('["failure","cancelled"]'), needs.marquer.result) ||
         contains(fromJSON('["failure","cancelled"]'), needs.plan.result) ||
         contains(fromJSON('["failure","cancelled"]'), needs.build.result) ||
         contains(fromJSON('["failure","cancelled"]'), needs.publier.result))
@@ -286,7 +313,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TITRE: "Données DVF par commune : échec du contrôle mensuel"
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      RESULTATS: "verifier=${{ needs.verifier.result }}, plan=${{ needs.plan.result }}, build=${{ needs.build.result }}, publier=${{ needs.publier.result }}"
+      RESULTATS: "verifier=${{ needs.verifier.result }}, marquer=${{ needs.marquer.result }}, plan=${{ needs.plan.result }}, build=${{ needs.build.result }}, publier=${{ needs.publier.result }}"
     steps:
       # Pas de checkout : seules des valeurs fixes ou fournies par GitHub (URL, résultats des jobs) entrent dans le texte de l'issue.
       - name: Créer l'issue, ou commenter celle déjà ouverte (déduplication par titre exact)

@@ -250,10 +250,12 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       {
         const { fraicheurDiagnostic } = require("../../js/fraicheur.js");
         const meta = JSON.parse(fs.readFileSync(path.join(FX, "communes", "meta.json"), "utf8"));
-        const attendu = fraicheurDiagnostic(meta, new Date()).alertes.length > 0;
-        if (attendu) await page.waitForSelector("#fraicheur", { timeout: DELAI });
+        const diag = fraicheurDiagnostic(meta, new Date()), attendu = diag.alertes.length > 0;
+        // Fin du diagnostic de la page (data-fraicheur posé par fraicheurInit), puis présence ou absence de l'avertissement.
+        await attendre(page, () => !!document.getElementById("pied")?.dataset.fraicheur);
+        const etatPage = await page.$eval("#pied", p => p.dataset.fraicheur);
         const affiche = await page.$("#fraicheur") !== null;
-        verifier(affiche === attendu, `sonde de fraîcheur : avertissement ${attendu ? "affiché" : "absent"} (meta.json v${meta.v}, ${meta.genere}${meta.verifie ? `, contrôlé ${meta.verifie}` : ""})`);
+        verifier(affiche === attendu && etatPage === diag.etat, `sonde de fraîcheur : avertissement ${attendu ? "affiché" : "absent"} (meta.json v${meta.v}, ${meta.genere}${meta.verifie ? `, contrôlé ${meta.verifie}` : ""})`);
       }
       // Bandeau du parcours « J'ai une annonce » : étape 1, puis bouton « trouver le DPE » une fois l'annonce collée.
       await attendre(page, () => { const b = document.getElementById("parcours"); return b && !b.hidden && /étape 1 sur 4/.test(b.innerText); });

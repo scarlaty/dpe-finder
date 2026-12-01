@@ -83,7 +83,7 @@ test("seuils et version paramétrables", () => {
 // DOM minimal : pied de page et création du paragraphe d'avertissement.
 function domFactice() {
   const enfants = [];
-  const pied = { firstChild: null, insertBefore(n) { enfants.unshift(n); this.firstChild = n; } };
+  const pied = { dataset: {}, firstChild: null, insertBefore(n) { enfants.unshift(n); this.firstChild = n; } };
   const doc = {
     getElementById: id => id === "pied" ? pied : enfants.find(n => n.id === id) || null,
     createElement: () => ({ attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }),
@@ -101,6 +101,7 @@ test("fraicheurInit : avertissement inséré une seule fois en tête du pied de 
     assert.equal(enfants.length, 1);
     assert.equal(enfants[0].id, "fraicheur");
     assert.equal(enfants[0].attrs.role, "status");
+    assert.equal(doc.getElementById("pied").dataset.fraicheur, "alerte", "fin du diagnostic signalée sur #pied");
     assert.match(enfants[0].textContent, /il y a 334 jours/);
     await F.fraicheurInit(rep({ v: 3, genere: "2026-01-01" }), J("2026-12-01"));
     assert.equal(enfants.length, 1, "pas de doublon");

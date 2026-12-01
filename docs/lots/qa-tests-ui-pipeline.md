@@ -177,10 +177,14 @@ compressés, à mesurer), empreintes de version (A8), fin des extraits de `sync.
 
 ### Publication de `meta.verifie` — `scripts/communes/verifie.js`
 
-- `marquer <meta.json> [date]` : `verifie` = date du jour (UTC). Appelé (1) par le job `verifier` de donnees-communes.yml quand le
-  contrôle mensuel réussit **sans rien de neuf** (`changed == 'false'`) : asset `meta.json` de la release remplacé
-  (`gh release upload --clobber` ; ce job reçoit `contents: write`, rien d'autre ; l'archive n'est pas touchée) ; (2) par le job
-  `publier`, juste avant de créer l'archive (meta de l'archive et asset meta.json : `verifie` = jour de la publication).
+- `marquer <meta.json> [date]` : `verifie` = date du jour (UTC). Appelé (1) par le job **`marquer`** de donnees-communes.yml
+  (`needs: verifier`, seulement si le contrôle mensuel a réussi **sans rien de neuf**, `changed == 'false'`) : asset `meta.json` de
+  la release remplacé (`gh release upload --clobber`, 3 essais). Job séparé, seul à recevoir `contents: write`, checkout sans
+  identifiants conservés : `verifier`, qui lit des réponses externes, reste en lecture seule ; l'archive n'est pas touchée ; un échec
+  déclenche l'alerte. (2) Par le job `publier`, juste avant de créer l'archive (meta de l'archive et asset meta.json : `verifie` =
+  jour de la publication ; envoi de meta.json désormais aussi en 3 essais, sans quoi le contrôle suivant reconstruirait tout). Une
+  exécution manuelle partielle (`deps`) marque aussi `verifie` (comme elle avance `genere`) : sens « dernière publication ou
+  dernier contrôle réussi ».
 - `reporter <meta du site> <meta de la release>` : dans publier-site.yml, après l'extraction de l'archive, `verifie` de l'asset est
   reporté dans `_site/data/communes/meta.json` **seulement** pour la même génération (même `genere` et même `v`), date valide, pas
   antérieure à `genere` et plus récente que celle déjà présente. Facultatif : asset absent ou illisible → `::warning::`, publication
@@ -207,6 +211,12 @@ compressés, à mesurer), empreintes de version (A8), fin des extraits de `sync.
 - `scripts/extension/essai-navigateur.js` : 75/75 (deux exécutions) après correction de l'instabilité.
 - `web-ext lint` du paquet Firefox : 0 / 0 / 0 avec `--warnings-as-errors`.
 - YAML (3 workflows) chargé avec js-yaml et relu ; étape modifiée de publier-site.yml vérifiée par `bash -n`.
+- Revue indépendante de cette adaptation : aucun BLOQUANT ni MAJEUR. Corrigés : envoi de meta.json en 3 essais (job `marquer` et
+  job `publier`) ; jeton en écriture limité au job `marquer` ; la suite attend la fin du diagnostic de la sonde
+  (`#pied[data-fraicheur]`, posé par `fraicheurInit`) avant de vérifier l'absence d'avertissement. Non corrigés (NIT) : extraits
+  générés avec l'horloge du poste Node (fuseau éventuellement différent d'Europe/Paris : décalage d'un jour possible autour de minuit,
+  sans effet hors d'une limite de millésime) ; `verifie.js marquer` sur un fichier absent sort par une pile d'exception (l'étape
+  échoue bien) ; en exécution partielle, la `source` de meta.json fusionné vient des parties nouvelles (hors de ce lot, à vérifier).
 
 ## Revue indépendante
 

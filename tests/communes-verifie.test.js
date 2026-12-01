@@ -49,8 +49,12 @@ test("ligne de commande : marquer puis reporter ; fichiers absents ou illisibles
 });
 
 test("workflows : verifie marqué au contrôle mensuel (rien de neuf) et à la publication, reporté par « Publier le site »", () => {
-  const d = fs.readFileSync(path.join(RACINE, ".github/workflows/donnees-communes.yml"), "utf8");
-  assert.match(d, /if: steps\.v\.outputs\.changed == 'false'[\s\S]*?verifie\.js marquer precedent\/meta\.json[\s\S]*?gh release upload donnees-communes precedent\/meta\.json --clobber/);
+  const d = fs.readFileSync(path.join(RACINE, ".github/workflows/donnees-communes.yml"), "utf8").replace(/\r\n/g, "\n"); // fins de ligne CRLF (core.autocrlf)
+  assert.match(d, /\n  marquer:\n[\s\S]*?if: needs\.verifier\.outputs\.changed == 'false'[\s\S]*?contents: write[\s\S]*?persist-credentials: false[\s\S]*?verifie\.js marquer precedent\/meta\.json[\s\S]*?for essai in 1 2 3[\s\S]*?gh release upload donnees-communes precedent\/meta\.json --clobber/);
+  // Le job verifier (réponses externes) reste en lecture seule ; l'alerte couvre aussi le job marquer.
+  const verifier = d.slice(d.indexOf("\n  verifier:\n"), d.indexOf("\n  marquer:\n")).replace(/^\s*#.*$/gm, ""); // sans commentaires
+  assert.doesNotMatch(verifier, /contents: write/);
+  assert.match(d, /needs\.marquer\.result/);
   assert.match(d, /verifie\.js marquer data\/communes\/meta\.json/);
   const p = fs.readFileSync(path.join(RACINE, ".github/workflows/publier-site.yml"), "utf8");
   assert.match(p, /archive\.sh meta meta-release[\s\S]*?verifie\.js reporter _site\/data\/communes\/meta\.json meta-release\/meta\.json/);
