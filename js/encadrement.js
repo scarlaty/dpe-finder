@@ -312,8 +312,12 @@ function encCalculLarge(ctx, p) {
   const epoques = encListe(ctx.arrete.epoques_construction);
   if (p.epoque && epoques.includes(p.epoque)) return { ...encCalcul(ctx, { ...p, pieces }), piecesEstimees, epoqueFourchette: false };
   if (!epoques.length) return { manque: ["epoque"] };
-  const tous = epoques.map(e => encCalcul(ctx, { ...p, pieces, epoque: e })), rs = tous.filter(r => r.valeurs);
-  if (!rs.length) return { manque: [], vide: true, zone: tous[0].zone, zoneSource: tous[0].zoneSource, crit: tous[0].crit, piecesEstimees, epoqueFourchette: true };
+  // Époques compatibles avec la date de construction du DPE (fiche) : la fourchette se limite à celles-ci (au moins deux, sinon
+  // l'époque est déjà fixée par l'appelant) ; à défaut, toutes les époques de l'arrêté.
+  const possibles = Array.isArray(p.epoquesPossibles) ? epoques.filter(e => p.epoquesPossibles.includes(e)) : [];
+  const parmi = possibles.length > 1 ? possibles : epoques, epoquesRestreintes = parmi !== epoques ? parmi : null;
+  const tous = parmi.map(e => encCalcul(ctx, { ...p, pieces, epoque: e })), rs = tous.filter(r => r.valeurs);
+  if (!rs.length) return { manque: [], vide: true, zone: tous[0].zone, zoneSource: tous[0].zoneSource, crit: tous[0].crit, piecesEstimees, epoqueFourchette: true, epoquesRestreintes };
   const bornes = (f, g) => { const a = rs.map(f).filter(Number.isFinite), b = rs.map(g).filter(Number.isFinite); return a.length && b.length ? [Math.min(...a), Math.max(...b)] : [null, null]; };
   const bas = x => Array.isArray(x) ? x[0] : x, haut = x => Array.isArray(x) ? x[1] : x;
   const val = k => { const [l, h] = bornes(r => bas(r.valeurs[k]), r => haut(r.valeurs[k])); return l != null && l === h ? l : [l, h]; };
@@ -322,7 +326,7 @@ function encCalculLarge(ctx, p) {
   const [pb, ph] = bornes(r => r.plafond ?? r.plafondBas, r => r.plafond ?? r.plafondHaut);
   const unique = pb != null && Math.abs(pb - ph) < 0.005;
   return { valeurs, zone: rs[0].zone, zoneSource: rs[0].zoneSource, crit: { ...rs[0].crit, epoque: "" },
-    plafond: unique ? pb : null, plafondBas: unique ? null : pb, plafondHaut: unique ? null : ph, piecesEstimees, epoqueFourchette: true };
+    plafond: unique ? pb : null, plafondBas: unique ? null : pb, plafondHaut: unique ? null : ph, piecesEstimees, epoqueFourchette: true, epoquesRestreintes };
 }
 
 // Zonage A/B/C : libellé normalisé (« Abis » → « A bis »), ou "" si inconnu.
@@ -603,7 +607,7 @@ function encBloc(el, params, onChange) {
           : `<p class="enc-plafond">Plafond mensuel hors charges : <b>${encEur(res.plafondBas)} à ${encEur(res.plafondHaut)}</b> <span class="hint">selon ${selon}</span></p>`;
         resume = res.plafond != null ? `Plafond de l'encadrement : ${encEur(res.plafond)} hors charges par mois.` : `Plafond de l'encadrement : de ${encEur(res.plafondBas)} à ${encEur(res.plafondHaut)} hors charges par mois selon ${selon}.`;
       } else { out += `<p class="hint">Saisissez la surface pour calculer le plafond mensuel.</p>`; resume = `Loyer de référence majoré : ${rg(v.majore)}.`; }
-      out += `<p class="hint">Valeurs en €/m² de surface habitable, <b>hors charges</b>, ${res.crit.meuble ? "location meublée" : "location non meublée"}, ${res.crit.pieces === 4 ? "4 pièces et plus" : res.crit.pieces + " pièce" + (res.crit.pieces > 1 ? "s" : "")}${res.piecesEstimees && !P.compact ? " (estimé d'après la surface : précisez le champ « Pièces »)" : ""}, ${res.epoqueFourchette ? "toutes époques de construction (choisissez l'époque pour une valeur unique)" : `construction ${encEsc(res.crit.epoque)}`}${res.crit.type !== "tous" ? `, ${encEsc(res.crit.type)}` : ""}. Un complément de loyer peut s'ajouter au plafond pour des caractéristiques exceptionnelles de localisation ou de confort (justifiées dans le bail, contestables par le locataire).</p>`;
+      out += `<p class="hint">Valeurs en €/m² de surface habitable, <b>hors charges</b>, ${res.crit.meuble ? "location meublée" : "location non meublée"}, ${res.crit.pieces === 4 ? "4 pièces et plus" : res.crit.pieces + " pièce" + (res.crit.pieces > 1 ? "s" : "")}${res.piecesEstimees && !P.compact ? " (estimé d'après la surface : précisez le champ « Pièces »)" : ""}, ${res.epoqueFourchette ? (res.epoquesRestreintes ? `construction ${res.epoquesRestreintes.map(encEsc).join(" ou ")} (époques possibles d'après le DPE ; choisissez l'époque pour une valeur unique)` : "toutes époques de construction (choisissez l'époque pour une valeur unique)") : `construction ${encEsc(res.crit.epoque)}`}${res.crit.type !== "tous" ? `, ${encEsc(res.crit.type)}` : ""}. Un complément de loyer peut s'ajouter au plafond pour des caractéristiques exceptionnelles de localisation ou de confort (justifiées dans le bail, contestables par le locataire).</p>`;
       etat = { plafond: res.plafond, plafondBas: res.plafondBas, plafondHaut: res.plafondHaut, majore: v.majore, etat: ctx.etat, partielle: !!ctx.partielle && !ctx.zoneAuto,
         epoqueFourchette: !!res.epoqueFourchette, piecesEstimees: !!res.piecesEstimees && !P.compact };
     }

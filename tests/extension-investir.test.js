@@ -174,6 +174,17 @@ test("I1 parité réelle : le site relisant « Ouvrir dans Investir » calcule l
   assert.equal(un.epoqueFourchette, false);
   assert.equal(un.plafond, E.encCalcul(ctx, { surf: 45, type: "A", pieces: 2, epoque: "avant 1946", meuble: false, zone: "1" }).plafond);
   assert.deepEqual(E.encCalculLarge(ctx, { surf: null, pieces: null }), { manque: ["pieces"] });
+  // Fiche : fourchette limitée aux époques compatibles avec le DPE (au moins deux), sinon toutes les époques
+  const epoques = E.encListe(ctx.arrete.epoques_construction), deux = epoques.slice(0, 2);
+  const p0 = { surf: 45, type: "A", pieces: 2, epoque: "", meuble: false, zone: "1" };
+  const res = E.encCalculLarge(ctx, { ...p0, epoquesPossibles: deux });
+  assert.deepEqual(res.epoquesRestreintes, deux); assert.equal(res.epoqueFourchette, true);
+  const parEp = deux.map(e => E.encCalcul(ctx, { ...p0, epoque: e }).plafond);
+  proche(res.plafond ?? res.plafondBas, Math.min(...parEp), 1e-9); proche(res.plafond ?? res.plafondHaut, Math.max(...parEp), 1e-9);
+  const toutes = E.encCalculLarge(ctx, p0);
+  assert.equal(toutes.epoquesRestreintes, null);
+  assert.ok(toutes.plafondBas <= (res.plafond ?? res.plafondBas) && toutes.plafondHaut >= (res.plafond ?? res.plafondHaut));
+  assert.equal(E.encCalculLarge(ctx, { ...p0, epoquesPossibles: ["inconnue", deux[0]] }).epoquesRestreintes, null); // une seule valide
 });
 
 test("I1 extension : loyer retenu plafonné (bas de la fourchette), « ignorer l'encadrement », parité avec le site", () => {
@@ -199,6 +210,20 @@ test("I1 extension : loyer retenu plafonné (bas de la fourchette), « ignorer l
   // Vacance : les charges récupérables du mois vacant restent au propriétaire (cash-flow identique à loyer CC − charges totales)
   const v = R.rtCalcul(ANNONCE, ROW, { charges: "1200" });
   proche(v.cf.avantImpot + v.fin.total, 45 * 16.2 * 11 / 12 - 1200 / 12, 1e-6);
+});
+
+test("n6 : sans loyer d'annonce, l'extension retient le plafond seul comme le site (sauf encadrement ignoré)", () => {
+  const enc = { statut: "ok", plafond: null, plafondBas: 600, plafondHaut: 800, epoqueSource: "fourchette", zoneChoisie: "", meuble: false };
+  const c = R.rtCalcul(ANNONCE, null, { charges: "1200" }, { enc });
+  assert.equal(c.loyer.source, "plafond-seul"); assert.equal(c.loyer.mensuel, 600); assert.deepEqual(c.fiabilite, []);
+  proche(c.rend.brut, 600 * 12 / (210000 * 1.075) * 100);
+  assert.ok(c.cf && c.fin);
+  const site = I.invCalcul({ surf: 45, prix: 210000, frais: I.INV_FRAIS_DEFAUT, charges: 1200, chnr: null, precup: I.INV_PART_RECUP.defaut, type: "A" },
+    null, null, { plafond: null, plafondBas: 600, plafondHaut: 800 });
+  proche(site.loyer.mensuel, c.loyer.mensuel); proche(site.rend.brut, c.rend.brut); proche(site.rend.net ?? 0, c.rend.net ?? 0);
+  assert.equal(R.rtCalcul(ANNONCE, null, {}, { enc, ignorer: true }).loyer, null);
+  assert.equal(R.rtCalcul(ANNONCE, null, {}, { enc: { statut: "manque" } }).loyer, null);
+  assert.equal(R.rtCalcul(ANNONCE, null, {}).loyer, null);
 });
 
 test("lien « Ouvrir dans Investir » : hash relu par invParseQuery, coordonnées seulement si précises, lien autorisé", () => {

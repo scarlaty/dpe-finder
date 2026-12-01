@@ -53,8 +53,10 @@ function rtCalcul(annonce, loyerRow, hyp, opts) {
   const l = loyerRow && loyerRow.m2 != null ? loyerRow : RT.invNormLoyer(loyerRow);
   const e = o.enc && o.enc.statut === "ok" && o.enc.plafondBas != null ? { plafond: o.enc.plafond, plafondBas: o.enc.plafondBas, plafondHaut: o.enc.plafondHaut } : null;
   const out = { hyp: h, loyerRef: l || null, loyerCC: null, loyer: null, enc: null, fiabilite: [], rend: null, rendBas: null, rendHaut: null, fin: null, lhc: null, cf: null };
-  if (!l) return out; // sans loyer d'annonce, le panneau ne retient pas le plafond seul (affiché à part)
-  out.fiabilite = RT.invFiabilite(l);
+  // Sans loyer d'annonce : comme le site, invCalcul retient le plafond de l'encadrement seul (source « plafond-seul ») s'il existe
+  // et n'est pas ignoré ; sinon aucun loyer.
+  if (!l && !e) return out;
+  out.fiabilite = l ? RT.invFiabilite(l) : [];
   const S = { surf: RT.invNum(a.surface), prix: RT.invNum(a.prix) > 0 ? RT.invNum(a.prix) : null, frais: h.frais, travaux: null, charges: h.charges, chnr: null,
     taxe: h.taxe, precup: RT.INV_PART_RECUP.defaut, ignenc: !!o.ignorer, type: a.type === "maison" ? "M" : "A" };
   const c = RT.invCalcul(S, l, null, e);

@@ -241,7 +241,8 @@ const ExtInvestir = {
       const hc = L.hc ? "hors charges" : "charges comprises";
       out.push(extH("p", null, "Loyer retenu : ", extH("span", { class: "inv-k" }, `${extEur(L.mensuel)} par mois`), ` ${hc}`,
         L.source === "plafond" ? " (plafond de l'encadrement)" : "",
-        L.base === "part" ? ` : loyer d'annonce ${extEur(c.loyerCC.mensuel)} moins les charges récupérables estimées à ${RT.INV_PART_RECUP.defaut} % des charges de copropriété (hypothèse)`
+        L.source === "plafond-seul" ? ` (plafond de l'encadrement retenu seul, faute de loyer d'annonce pour la commune${E && E.fourchette ? ", bas de la fourchette" : ""} : loyer maximal légal, pas un loyer de marché)` : "",
+        L.base === "part" && c.loyerCC ? ` : loyer d'annonce ${extEur(c.loyerCC.mensuel)} moins les charges récupérables estimées à ${RT.INV_PART_RECUP.defaut} % des charges de copropriété (hypothèse)`
           : L.base === "cc" && L.source === "estime" ? " (approximation : charges de copropriété inconnues, rendement et cash-flow surestimés)" : "", "."));
       if (E && E.depassement >= 0.5) out.push(extH("p", { class: "note orange" }, `Au-dessus du plafond : +${extEur(E.depassement)} par mois${E.fourchette ? " (bas de la fourchette)" : ""}${E.ignore ? " ; encadrement ignoré à votre demande : loyer contestable par le locataire" : " ; loyer ramené au plafond"}${L.base === "cc" ? " (loyer charges comprises comparé à un plafond hors charges : écart surestimé)" : ""}.`));
       out.push(extH("p", null, "Rendement brut : ", extH("span", { class: "inv-k" }, pct(r.brut)),

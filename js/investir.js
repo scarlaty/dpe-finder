@@ -688,12 +688,12 @@ function invRepereHtml(S, l, repDvf, d) {
   const r = d.repere;
   if (S.type !== "M" && r) {
     const rn = invNum(r.rendement_brut_pct), px = invNum(r.prix_m2_appartement);
-    h += `<p class="hint">${dvfMsg} Repère de repli : jeu « Rendement locatif brut estimé des appartements, par commune » publié sur data.gouv.fr par Pillr (producteur privé).</p>
+    h += `<p class="hint inv-repere-msg">${dvfMsg} Repère de repli : jeu « Rendement locatif brut estimé des appartements, par commune » publié sur data.gouv.fr par Pillr (producteur privé).</p>
       <ul class="inv-repere">
       <li>Prix au m² des appartements : <b>${m2(px)}</b> (estimateur robuste sur les ventes DVF de 2022 au 1er semestre 2026, ni moyenne ni médiane${r.ventes_appartement != null ? `, ${invEsc(String(r.ventes_appartement))} ventes` : ""}${String(r.etiquette_prix || "").toLowerCase().startsWith("estim") ? ", estimé d'après les communes voisines" : ""}) : non comparable aux médianes de l'onglet Commune</li>
       <li>Rendement brut du jeu : <b>${invPct(rn)}</b> (loyer d'annonce charges comprises${r.millesime_loyer ? ` de la Carte des loyers ${invEsc(String(r.millesime_loyer))}` : ""} × 12 / prix)</li></ul>`;
-  } else if (S.type !== "M" && d.repereErr) h += `<p class="hint">${dvfMsg} Repère de repli (data.gouv.fr) indisponible (${invEsc(d.repereErr)}).</p>`;
-  else h += `<p class="hint">${dvfMsg}</p>`;
+  } else if (S.type !== "M" && d.repereErr) h += `<p class="hint inv-repere-msg">${dvfMsg} Repère de repli (data.gouv.fr) indisponible (${invEsc(d.repereErr)}).</p>`;
+  else h += `<p class="hint inv-repere-msg">${dvfMsg}</p>`;
   return h;
 }
 
@@ -943,7 +943,7 @@ function routeInvestir(query) {
     if (al) h += `<div class="inv-alert ${invEsc(al.level)}" role="note"><b>Étiquette ${invEsc(al.etiquette)} : ${invEsc(al.label)}</b><br>${invEsc(al.detail)}</div>`;
     h += `<ul class="inv-mentions hint">${invMentions(!!(calc && calc.loyer && calc.loyer.hc)).map(m => `<li>${invEsc(m)}</li>`).join("")}</ul>`;
     out.innerHTML = h;
-    if (data.dvfErr || (!data.dvf && data.repereErr)) invRetry(out, () => load());
+    if (data.dvfErr || (!data.dvf && data.repereErr)) invRetry(out.querySelector(".inv-repere-msg") || out, () => load()); // à côté du message (n3)
   }
 
   // --- financement, cash-flow et fiscalité (bloc repliable) ---
