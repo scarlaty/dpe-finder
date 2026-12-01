@@ -242,7 +242,8 @@ test("index.html : la CSP autorise chaque service appelé par le code (et rien d
   const liens = new Set(["observatoire-dpe-audit.ademe.fr", "www.google.com", "www.geoportail.gouv.fr", "www.service-public.gouv.fr", "www.service-public.fr",
     "www.impots.gouv.fr", "www.anil.org", "lcp.fr", "france-renov.gouv.fr", "errial.georisques.gouv.fr", "www.w3.org", "www.insee.fr", "geoservices.ign.fr",
     "github.com", "catalogue-donnees.insee.fr", "www.openstreetmap.org", "www.esri.com", "www.etalab.gouv.fr", "creativecommons.org", "www.cnil.fr",
-    "tile.openstreetmap.org", "server.arcgisonline.com", "cdnjs.cloudflare.com"]);
+    "tile.openstreetmap.org", "server.arcgisonline.com", "cdnjs.cloudflare.com", "www.dalloz-actualite.fr", "www.legifrance.gouv.fr",
+    "www.assemblee-nationale.fr"]);
   const hotes = new Set();
   for (const f of fs.readdirSync(path.join(RACINE, "js")).filter(f => f.endsWith(".js"))) {
     for (const [, h] of lire("js/" + f).matchAll(/["'`]https:\/\/([a-z0-9.-]+)/g)) if (!liens.has(h)) hotes.add(h);
