@@ -173,3 +173,33 @@ function stDepuisStockage(brut) {
 
 if (typeof module !== "undefined") module.exports = { ST_MAX, ST_PRIX_MAX, ST_CLE, ST_FORMAT, stEtatVide, stNettoyerEntree, stEnregistrer, stPurger,
   stResume, stRapprocher, stExporter, stImporter, stDepuisStockage };
+
+// ---- Badges des pages de résultats (lecture seule : rien n'est enregistré) ----
+// items : [{ cle: "<site>:<id>", fF (empreinte forte lue dans la liste, souvent absente) }] (200 au plus).
+// → { cle: { suivie: { prem, der, premierPrix, premierJour, prixActuel } } | { autre: { site, id, prem } } } pour les seules clés connues.
+function stListe(etat, items) {
+  const out = {};
+  if (!etat || !etat.annonces || !Array.isArray(items)) return out;
+  let parFF = null;
+  for (const it of items.slice(0, 200)) {
+    const cle = it && typeof it.cle === "string" && /^(?:lbc|seloger):[A-Za-z0-9_-]{1,40}$/.test(it.cle) ? it.cle : null;
+    if (!cle || Object.prototype.hasOwnProperty.call(out, cle)) continue;
+    const e = Object.prototype.hasOwnProperty.call(etat.annonces, cle) ? etat.annonces[cle] : null;
+    if (e) {
+      const p = Array.isArray(e.prix) ? e.prix : [];
+      out[cle] = { suivie: { prem: e.prem, der: e.der, premierPrix: p.length ? p[0].p : null, premierJour: p.length ? p[0].j : null,
+        prixActuel: p.length ? p[p.length - 1].p : null } };
+      continue;
+    }
+    const f = typeof it.fF === "string" && it.fF.length < 120 ? it.fF : null;
+    if (!f) continue;
+    if (!parFF) { // index construit à la première empreinte demandée : la 1re vue la plus ancienne par empreinte
+      parFF = new Map();
+      for (const o of Object.values(etat.annonces)) if (o && o.fF && (!parFF.has(o.fF) || o.prem < parFF.get(o.fF).prem)) parFF.set(o.fF, o);
+    }
+    const o = parFF.get(f);
+    if (o) out[cle] = { autre: { site: o.site, id: o.id, prem: o.prem } };
+  }
+  return out;
+}
+if (typeof module !== "undefined") module.exports.stListe = stListe;

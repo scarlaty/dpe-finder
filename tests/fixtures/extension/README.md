@@ -10,6 +10,25 @@ portails).
 | `lbc-annonce-neuf.html` | idem | même annonce sans étiquettes DPE (programme neuf, comme la page capturée) |
 | `sl-annonce-ancien.html` | SeLoger, juin 2026 (URL `/annonces/achat/…/<id>.htm`) | état `__UFRN_LIFECYCLE_SERVERREQUEST__` réduit, JSON-LD `RealEstateListing` |
 | `sl-annonce-nouveau.html` | SeLoger, octobre 2026 (URL `/annonce/achat/…/<REF>`) | état `__UFRN_LIFECYCLE_SERVERREQUEST__` réduit, étiquettes DPE et GES avec valeurs |
+| `lbc-recherche.html` | **synthétique** (lot badges des listes) | page de résultats Leboncoin : `__NEXT_DATA__` → `props.pageProps.searchData.ads` (7 annonces fictives), cartes `data-qa-id="aditem_container"` (dont deux absentes des données, une carte ambiguë à deux annonces, une location, une ville piégée) |
+| `sl-recherche.html` | **synthétique** (idem) | page de résultats SeLoger : `window["__UFRN_FETCHER__"]=JSON.parse("…")` → `data["classified-serp-init-data"].pageProps.classifiedsData`, cartes `data-testid="serp-core-classified-card-testid"` (dont une carte aux identifiants contradictoires, une absente des données, une location) |
+
+Les fixtures de pages de résultats sont générées une fois puis figées (pas de script de génération dans le dépôt).
+
+**Pages de résultats (synthétiques)** : aucune page réelle capturée. Les structures reproduites sont celles documentées par des
+parseurs open source récents, sans reprise de leurs fichiers :
+- Leboncoin, données de la liste (`searchData.ads`, repli `initialProps.searchData.ads`, champs `list_id`, `price`, `attributes`,
+  `location`) : [BonPlan](https://github.com/CharlesBinard/BonPlan) (`packages/scraper/src/parsing/parser.ts`, MIT, août 2026) et
+  [lbc-radar](https://github.com/hoshiyosan/lbc-radar) (`internal/lbc/client.go`, juillet 2026) ;
+- Leboncoin, cartes (`data-qa-id="aditem_container"`, lien `/ad/<catégorie>/<id>`, phrases « Prix: … € » et « Située à … » pour lecteur
+  d'écran, `aria-label` « Maison, 5 pièces, 128 mètres carrés. ») : captures de [lbc-prix-m2](https://github.com/mpek29/lbc-prix-m2)
+  (`src/site/leboncoin/__fixtures__`, MIT, © 2026 Florian P., octobre 2026), concordantes avec celles de
+  [denicheur-breizh](https://github.com/pablitxn/denicheur-breizh) (juillet 2026, sans licence : structure seulement) ;
+- SeLoger (`__UFRN_FETCHER__`, `classified-serp-data` / `classified-serp-init-data`, `classifiedsData` indexé par id, `rawData`,
+  `location.address`, `metadata.legacyId` ; cartes `serp-core-classified-card-testid`, `card-mfe-covering-link-testid`, `cardmfe-price`,
+  `keyfacts`, `address`) : [scrapfly-scrapers](https://github.com/scrapfly/scrapfly-scrapers) (`seloger-scraper/seloger.py`, licence non
+  déclarée : structure seulement) et [appart-scrapper](https://github.com/dRAOUF1/appart-scrapper) (`scraper/seloger.py`, septembre
+  2026, sans licence : structure seulement). Format moins sûr que celui de Leboncoin.
 
 **Anonymisation** : identifiants d'annonce remplacés (Leboncoin 3000000001, 3000000002 ; SeLoger 270000001, 26TESTANCN01,
 26TESTNOUV02), clés UUID des certificats remplacées, descriptions, titres Leboncoin, référence

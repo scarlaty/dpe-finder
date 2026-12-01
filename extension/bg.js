@@ -50,7 +50,7 @@ async function bgCommune({ cp, ville, insee }) {
   if (!c) return { erreur: "commune", message: "Code postal non lu : commune non identifiée." };
   let choix = extChoisirCommune([], { cp: c, ville }); // arrondissements de Paris, Lyon, Marseille
   if (!choix) {
-    const liste = await bgFetchJson(`${BG_GEO}?codePostal=${encodeURIComponent(c)}&fields=nom,code&format=json`);
+    const liste = await bgGeoListe(c);
     choix = extChoisirCommune(liste, { cp: c, ville, indice: insee });
   }
   if (!choix) return { erreur: "commune", message: "Commune non identifiée avec certitude (code postal partagé par plusieurs communes, ou inconnu de l'API Géo)." };
@@ -72,11 +72,29 @@ async function bgAgregats(insee) {
   if (h) return h.d;
   const dep = insee.startsWith("97") ? insee.slice(0, 3) : insee.slice(0, 2);
   const data = mkExtrait(await bgFetchJson(`${BG_DATA}${dep}/${insee}.json`));
-  cache[insee] = { t: Date.now(), d: data };
-  const cles = Object.keys(cache).sort((a, b) => cache[b].t - cache[a].t);
-  for (const k of cles.slice(BG_CACHE_MAX)) delete cache[k];
-  await api.storage.local.set({ [BG_CACHE_CLE]: cache });
+  // Écriture sérialisée, cache relu juste avant : des requêtes parallèles (badges des pages de résultats) ne s'écrasent pas.
+  await bgSerieCache(async () => {
+    const c = await bgCache();
+    c[insee] = { t: Date.now(), d: data };
+    const cles = Object.keys(c).sort((a, b) => c[b].t - c[a].t);
+    for (const k of cles.slice(BG_CACHE_MAX)) delete c[k];
+    await api.storage.local.set({ [BG_CACHE_CLE]: c });
+  });
   return data;
+}
+let bgFileCache = Promise.resolve();
+function bgSerieCache(fn) { const p = bgFileCache.then(fn); bgFileCache = p.catch(() => {}); return p; }
+// Réponses de geo.api.gouv.fr (code postal → communes) gardées en mémoire tant que le service worker vit (une heure au plus,
+// 200 codes postaux au plus) : une même commune n'est pas redemandée à chaque page de résultats.
+const bgGeo = new Map();
+async function bgGeoListe(cp) {
+  const h = bgGeo.get(cp);
+  if (h && Date.now() - h.t < 36e5) return h.p;
+  const p = bgFetchJson(`${BG_GEO}?codePostal=${encodeURIComponent(cp)}&fields=nom,code&format=json`);
+  bgGeo.set(cp, { t: Date.now(), p });
+  p.catch(() => { if (bgGeo.get(cp) && bgGeo.get(cp).p === p) bgGeo.delete(cp); });
+  while (bgGeo.size > 200) bgGeo.delete(bgGeo.keys().next().value);
+  return p;
 }
 
 // Autorisations d'accès (Firefox : l'utilisateur peut retirer les autorisations d'hôte).
@@ -114,17 +132,26 @@ api.runtime.onMessage.addListener(bgReponse(async (msg, sender) => {
       try { return await bgCommune(msg.annonce || {}); }
       catch (e) { return { erreur: "reseau", message: "Données de la commune indisponibles (réseau)." }; }
     }
+    case "histoListe": { // badges d'une page de résultats : annonces déjà vues (lecture seule, rien n'est enregistré)
+      if (!bgContenu(sender)) return { erreur: "contexte" };
+      return bgSerie(async () => ({ annonces: stListe(await bgCharger(), Array.isArray(msg.items) ? msg.items : []) }));
+    }
     case "ouvrir": {
       if (!extLienAutorise(msg.url)) return { erreur: "lien refusé" };
       await api.tabs.create({ url: msg.url, ...(sender.tab ? { index: sender.tab.index + 1 } : {}) });
       return { ok: true };
     }
-    case "prefs": {
+    case "prefs": return bgSerieCache(async () => { // sérialisé : le menu et le panneau n'écrasent pas la préférence de l'autre
       const r = await api.storage.local.get("prefs");
       const p = r.prefs && typeof r.prefs === "object" ? r.prefs : {};
       if (msg.set && typeof msg.set === "object" && typeof msg.set.replie === "boolean") { p.replie = msg.set.replie; await api.storage.local.set({ prefs: p }); }
-      return { replie: !!p.replie };
-    }
+      if (msg.set && typeof msg.set === "object" && typeof msg.set.badges === "boolean") {
+        p.badges = msg.set.badges;
+        await api.storage.local.set({ prefs: p });
+        bgPrevenirBadges(p.badges);
+      }
+      return { replie: !!p.replie, badges: p.badges !== false }; // badges des pages de résultats : activés par défaut
+    });
     // Popup seulement
     case "liste": case "suppr": case "effacer": case "exporter": case "importer": {
       if (!bgPopup(sender)) return { erreur: "contexte" };
@@ -145,6 +172,14 @@ api.runtime.onMessage.addListener(bgReponse(async (msg, sender) => {
   }
   return { erreur: "message inconnu" };
 }));
+
+// Option « badges » modifiée dans le menu : les onglets des portails ouverts l'appliquent sans rechargement (les autorisations
+// d'hôte suffisent pour filtrer par URL ; aucune donnée d'historique n'est transmise).
+function bgPrevenirBadges(badges) {
+  Promise.resolve(api.tabs.query({ url: ["https://www.leboncoin.fr/*", "https://www.seloger.com/*"] })).then(onglets => {
+    for (const o of onglets || []) Promise.resolve(api.tabs.sendMessage(o.id, { t: "prefs", badges })).catch(() => {});
+  }).catch(() => {});
+}
 
 // Navigation interne d'un portail : l'URL change sans rechargement ; on prévient le script de contenu de l'onglet.
 // (Sans autorisation « tabs » : changeInfo.url n'est fourni que pour les onglets des sites autorisés, filtrés ici aussi.)

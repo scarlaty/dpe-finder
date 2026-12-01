@@ -18,13 +18,27 @@ Sur une annonce de vente **Leboncoin** ou **SeLoger** que vous consultez, un pan
 - un bouton **« Analyse complète dans DPE Finder »** (recherche du DPE, `#/dpe?loc=…&surf=…&conso=…`) et un bouton **« Estimer »**
   (`#/estimer?…&prix=…`, adresse à préciser), ouverts dans un nouvel onglet.
 
+Sur une **page de résultats** de recherche immobilière (Leboncoin : `/recherche` sans catégorie ou catégorie 9,
+`/c/ventes_immobilieres…`, `/cl/ventes_immobilieres…` ; SeLoger : `/classified-search`, `/list.htm`,
+`/immobilier/achat/…`), chaque annonce de vente affichée reçoit, sous sa carte, des **badges** discrets :
+
+- **position vs marché** : « sous le marché −12 % », « dans la fourchette », « au-dessus +8 % » ou « données insuffisantes », avec la
+  même référence et le même verdict que le panneau (`mkVerdict` : médiane DVF de la commune et moitié centrale des ventes ; écart
+  affiché = écart à la médiane). Sans ajustement DPE, sauf si l'étiquette figure dans les données de la liste (alors ajustement comme
+  le panneau). Infobulle et texte pour lecteur d'écran : base de comparaison (commune entière, médiane DVF, pas une expertise) ;
+- **historique** : « suivie », « baisse −5 000 € depuis le … » (1er prix vu comparé au prix affiché dans la liste), « vue sous une
+  autre annonce » (empreinte DPE forte : en pratique indisponible dans les listes actuelles, qui ne donnent ni consommation ni émissions). L'historique est seulement consulté, jamais complété.
+
+Option « Badges dans les résultats de recherche » dans le menu (activée par défaut, appliquée sans recharger les onglets).
+
 Le menu de l'extension (icône) liste les annonces suivies (baisses, ancienneté), permet d'en supprimer une, de tout effacer,
 d'exporter ou d'importer l'historique (fichier JSON local).
 
 ## Principes
 
-- **Seulement la page que vous consultez.** Aucune requête vers les portails (ni page, ni API, ni `/_next/data`), aucun parcours des
-  résultats de recherche, aucun export massif : l'extension lit ce que votre navigateur a déjà affiché.
+- **Seulement la page que vous consultez.** Aucune requête vers les portails (ni page, ni API, ni `/_next/data`), aucun chargement
+  d'autres pages de résultats, aucun export massif : l'extension lit ce que votre navigateur a déjà affiché (page d'annonce, ou
+  annonces visibles d'une page de résultats pour les badges, sans rien en conserver).
 - **Tout en local.** Historique dans `storage.local` (2 000 annonces au plus, les moins récemment vues purgées ; 40 changements de
   prix par annonce) ; ni description, ni photo, ni titre, ni coordonnées conservés. Aucun serveur propre, aucune base partagée.
 - **Deux requêtes vers des données publiques**, depuis le service worker : `geo.api.gouv.fr` (code postal → code INSEE, sauf
@@ -49,7 +63,7 @@ git ; un manifeste adapté à chaque navigateur). Contrôle AMO facultatif : `np
 
 | Autorisation | Pourquoi |
 |---|---|
-| `storage` | historique local, préférences (panneau replié), cache des communes |
+| `storage` | historique local, préférences (panneau replié, badges des résultats), cache des communes |
 | `https://www.leboncoin.fr/*`, `https://www.seloger.com/*` | lire la page d'annonce affichée ; suivre la navigation interne (l'URL change sans rechargement) |
 | `https://geo.api.gouv.fr/*` | code postal → code INSEE de la commune |
 | `https://scarlaty.github.io/*` | agrégats DVF de la commune publiés par le site DPE Finder |
@@ -71,6 +85,8 @@ Pas de `tabs`, `webNavigation`, `scripting`, `<all_urls>`, ni ressource exposée
 | `content/adapters/generic.js` | JSON-LD schema.org (dernier repli structuré) |
 | `content/lire.js` | instantané de la page → annonce ; données intégrées périmées détectées (id de l'URL ≠ id du JSON) |
 | `content/panel.js` | panneau en Shadow DOM **fermé**, contenu inséré par `textContent` uniquement (les pages ne sont pas fiables) |
+| `content/liste.js` | pages de résultats (pur) : données intégrées de la liste (Leboncoin `__NEXT_DATA__` → `searchData.ads` ; SeLoger `__UFRN_FETCHER__` → `classifiedsData`), repli sur l'affichage des cartes, rattachement carte ↔ annonce par l'id du lien, textes des badges |
+| `content/badges.js` | badges des pages de résultats : cartes (`MutationObserver`, au plus un parcours toutes les 500 ms, 300 cartes au plus), Shadow DOM fermé par carte, comparaison mutualisée par commune (12 communes au plus par page, 4 requêtes en parallèle au plus, via le message `marche`), historique par lot (message `histoListe`, lecture seule), option du menu (le service worker prévient les onglets des portails ; pas d'écoute du stockage dans les pages) |
 | `content/detect.js` | détection de l'annonce, navigation interne (message du service worker, `popstate`, `<title>`, contrôle de l'URL chaque seconde, anti-rebond), lectures répétées jusqu'à stabilisation |
 | `lib/parse.js`, `lib/site.js` | **copies générées** des modules purs du site (`js/parse.js`, extraits de `js/estimer.js`, `js/verdict.js`, `js/valeurverte.js`) : ne pas modifier, lancer `node scripts/extension/sync.js` après un changement de `js/` (un test échoue sinon) |
 | `popup/` | menu de l'extension |
@@ -85,7 +101,8 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
 ## Tests
 
 - `node --test tests/*.test.js` : adaptateurs sur fixtures réduites (`tests/fixtures/extension/`), page périmée, empreintes,
-  historique (baisses, purge, import hostile), verdict, liens relus par le site, manifeste (permissions), copies de `lib/`, noms globaux.
+  historique (baisses, purge, import hostile), verdict, liens relus par le site, manifeste (permissions), copies de `lib/`, noms globaux ;
+  `tests/extension-liste.test.js` : pages de résultats (extraction, rattachement carte ↔ annonce, données périmées, badges, option).
 - Essai dans Chromium (Playwright, portails interceptés et servis par les fixtures, aucune requête vers eux) :
   `PLAYWRIGHT_CORE=<chemin de playwright-core> [CHROMIUM=<chrome.exe>] node scripts/extension/essai-navigateur.js [--visible]`.
 
@@ -101,4 +118,13 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
 - SeLoger, ancienne forme d'URL lue sans données intégrées (navigation interne) : l'annonce est enregistrée sous son ancien numéro
   et non sous sa référence ; le même bien peut alors avoir deux entrées dans l'historique.
 - Une annonce masquée avec « × » ne réapparaît dans l'onglet qu'après rechargement de la page.
+- Badges des pages de résultats : formats des listes vérifiés dans des parseurs open source récents, pas sur des pages capturées
+  (fixtures synthétiques). Leboncoin : `searchData.ads` et cartes `data-qa-id="aditem_container"` (sources concordantes). SeLoger :
+  `__UFRN_FETCHER__` et cartes `data-testid` moins documentés ; une carte dont les identifiants (lien, id de la carte, données)
+  ne concordent pas exactement n'est pas annotée, et une carte lue dans l'affichage exige prix, surface, type et code postal. Une
+  liste sur plus de 12 communes : les suivantes sont « données insuffisantes ». Pas de DPE dans la plupart des listes : comparaison
+  sans ajustement, et « vue sous une autre annonce » en pratique impossible (consommation et émissions absentes des listes).
+  SeLoger après navigation interne : une carte au lien ancien format (n° legacy) et à l'id nouveau format, absente des données
+  intégrées, n'est pas annotée (identifiants non vérifiables). Badges insérés dans les cartes des portails (après le chargement de
+  la page) : non vérifié sur les vraies pages (hydratation React, mise en page) — essai manuel à faire avant publication.
 - Non testé automatiquement sous Firefox (essai manuel à faire avant publication) ; non publiée sur les magasins d'extensions.
