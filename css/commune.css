@@ -69,3 +69,15 @@
   .comdet summary { min-height:44px; display:flex; align-items:center; }
   .comsort { min-height:44px; }
 }
+/* Graphiques SVG : couleurs des variables du site (plus de couleurs en dur dans js/commune.js). */
+.comsvg .ax { fill:var(--muted); }
+.comsvg .val { fill:var(--ink); }
+.comsvg .grille { stroke:var(--line); }
+.comsvg .base { stroke:var(--graph-base); }
+.comsvg .courbe { stroke:var(--carte); }
+.comsvg .pt { fill:var(--card); stroke:var(--carte); }
+.comsvg .barre { fill:var(--graph-barre); }
+/* Outils pro : passoires F et G repliées dans la vue Commune. */
+.pro-outil { margin:14px 0; border:1px solid var(--line); border-radius:8px; padding:0 12px; }
+.pro-outil > summary { cursor:pointer; padding:10px 0; font-weight:600; min-height:44px; display:flex; align-items:center; }
+.pro-outil[open] > summary { border-bottom:1px solid var(--line); margin-bottom:8px; }

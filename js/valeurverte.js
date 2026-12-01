@@ -385,8 +385,11 @@ function vvHtml(v, res, { R, tl, actualisable }) {
       <td class="num" data-label="Prix médian au m²">${x.med != null ? eur(x.med) : "–"}</td>
       <td class="num" data-label="Fourchette 25–75 %">${x.med != null ? `${eur(x.p25)} – ${eur(x.p75)}` : "–"}</td><td class="num" data-label="Écart vs D–E">${ecart}</td></tr>`;
   }).join("");
+  // Mode simple (js/glossaire.js) : l'écart à surface comparable (modèle) reste visible ; le tableau par groupe d'étiquettes
+  // (médianes et fourchettes 25–75 %) est replié dans « Détails ».
+  const table = `<div class="tbl"><table class="vv-table"><thead><tr><th>Étiquettes</th><th class="num">Ventes</th><th class="num">Prix médian au m²</th><th class="num">Fourchette 25–75 %</th><th class="num">Écart vs D–E</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   return `${warns.map(w => `<div class="note orange" role="alert">${w}</div>`).join("")}
-    <div class="tbl"><table class="vv-table"><thead><tr><th>Étiquettes</th><th class="num">Ventes</th><th class="num">Prix médian au m²</th><th class="num">Fourchette 25–75 %</th><th class="num">Écart vs D–E</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${typeof mdetHtml === "function" ? mdetHtml("vv-table", "Détails : prix par groupe d'étiquettes (médianes, fourchettes 25–75 %)", table) : table}
     ${vvModeleHtml(v.modele)}
     <p class="hint">${v.nRattachees} vente${v.nRattachees > 1 ? "s" : ""} ${tl} rattachée${v.nRattachees > 1 ? "s" : ""} à un DPE sur ${v.nVentes} dans le rayon de ${R} m (${taux} %)${v.nAmbigues ? `, ${v.nAmbigues} écartée${v.nAmbigues > 1 ? "s" : ""} car ambiguë${v.nAmbigues > 1 ? "s" : ""}` : ""}.
       Prix ${v.actualise ? "actualisés à aujourd'hui avec l'indice INSEE-Notaires" : actualisable ? "à la date de vente (actualisation incomplète)" : "à la date de vente (indice INSEE indisponible)"}.

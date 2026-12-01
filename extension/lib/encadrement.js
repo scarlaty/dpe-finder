@@ -16,7 +16,8 @@ const ENC_STATUT = {
     + "La loi n° 2026-1072 du 21 novembre 2026 pour retrouver la confiance et l'équilibre dans les rapports locatifs (Journal officiel du 22 novembre 2026) "
     + "porte sa durée de huit à dix ans, soit jusqu'en novembre 2028, sans étendre la liste des territoires ; elle permet aussi à une commune ou à "
     + "son intercommunalité de demander la fin anticipée du dispositif et porte à un an le délai de contestation du complément de loyer.",
-  source: "https://www.dalloz-actualite.fr/sites/dalloz-actualite.fr/files/resources/2026/11/joe_20261122_0273_0001.pdf",
+  // Légifrance, JORF n° 0273 du 22/11/2026, texte 1 (NOR VLOX2535066L), art. 1er : « huit » → « dix » ; relu le 01/12/2026.
+  source: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000055119241",
 };
 const ENC_STATUT_MAX_JOURS = 30;
 function encStatutAge(today, S = ENC_STATUT) {

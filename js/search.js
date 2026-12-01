@@ -474,14 +474,14 @@ function renderMap(fit) {
   for (const r of S.rows) {
     const ll = rowLL(r); if (!ll) continue;
     resultPts.push(ll);
-    L.circleMarker(ll, { radius:6, weight:1, fillOpacity:.8, color:"#1f6feb" })
+    L.circleMarker(ll, { radius:6, weight:1, fillOpacity:.8, color:cssVar("--carte", "#1f6feb") })
       .bindTooltip(`${esc(r.adresse_ban)} · ${r.surface_habitable_logement ?? "?"} m² · ${esc(r.etiquette_dpe)} ${r.conso_5_usages_par_m2_ep}`)
       .on("click", () => Router.openBien(r.numero_dpe)).addTo(layer);
   }
   // Recherche autour d'une adresse : cercle du rayon (affiché même sans résultat, pour voir la zone couverte).
   const g = S.d ? srchGeoClean(S.d) : {};
   if (g.lat) {
-    const c = L.circle([Number(g.lat), Number(g.lon)], { radius:Number(g.rayon), weight:1, color:"#1f6feb", fillOpacity:.06, interactive:false }).addTo(layer);
+    const c = L.circle([Number(g.lat), Number(g.lon)], { radius:Number(g.rayon), weight:1, color:cssVar("--carte", "#1f6feb"), fillOpacity:.06, interactive:false }).addTo(layer);
     if (fit && !resultPts.length) map.fitBounds(c.getBounds(), { padding:[20,20] });
   }
   if (fit) fitResults();
@@ -503,6 +503,7 @@ function updateStatus() {
     if (S.next) actions.push([`Charger plus (${n - shown} restants)`, loadMore]);
   } else text = `${n} DPE trouvé${n > 1 ? "s" : ""}.`;
   setStatus(S.note + text, actions);
+  if (typeof parcoursMaj === "function") parcoursMaj(); // parcours « J'ai une annonce » : DPE trouvés ou non
 }
 function renderAll(fit) { renderTable(); renderMap(fit); updateStatus(); }
 
