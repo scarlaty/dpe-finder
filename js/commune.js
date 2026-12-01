@@ -278,6 +278,70 @@ function comRuesTable(rues, key = "n", dir = "desc") {
   const body = sorted.map(r => `<tr><td data-label="Rue">${comEsc(r.voie)}</td><td data-label="Ventes">${comEsc(comNf(r.n))}</td><td data-label="Prix médian">${comEsc(comEurM2(r.med))}</td></tr>`).join("");
   return `<table class="comtbl" id="comRuesTbl"><caption class="sr">Classement des rues, triable par prix médian ou par nombre de ventes</caption><thead><tr><th scope="col">Rue</th>${th("n", "Ventes")}${th("med", "Prix médian au m²")}</tr></thead><tbody>${body}</tbody></table>`;
 }
+// ---------- Pures : prix par quartier (IRIS, format v3) ----------
+
+const COM_IRIS_TYPES = { H: "habitat", A: "activité", D: "divers" };
+// État du niveau quartier d'un fichier : "ok" (champ iris présent, format v3), "non-decoupee" (v3 sans iris : commune non découpée
+// en IRIS, en pratique moins de 5 000 habitants environ), "a-regenerer" (fichier v2 publié avant le lot 9 bis : pas encore de quartiers).
+function comIrisEtat(data) {
+  if (data && Array.isArray(data.iris)) return "ok";
+  return data && Number(data.v) >= 3 ? "non-decoupee" : "a-regenerer";
+}
+// Fiabilité d'une médiane selon le nombre de ventes (mêmes seuils que le comparateur de communes).
+function comIrisFiab(n) {
+  if (!(n >= COM_MIN_N)) return { k: "nulle", rang: 0, label: "Données insuffisantes" };
+  if (n < 30) return { k: "faible", rang: 1, label: "Faible" };
+  if (n < 100) return { k: "moyenne", rang: 2, label: "Moyenne" };
+  return { k: "bonne", rang: 3, label: "Bonne" };
+}
+const comNbOuNull = v => v == null || !Number.isFinite(Number(v)) ? null : Number(v);
+// Lignes IRIS d'un type (A / M) : IRIS publiés ayant au moins une vente du type. Valeurs non numériques ramenées à null.
+function comIrisLignes(data, type) {
+  const t = type === "M" ? "M" : "A";
+  const out = [];
+  for (const z of (data && Array.isArray(data.iris) ? data.iris : [])) {
+    const s = z && z[t];
+    if (!s || !(Number(s.n) > 0)) continue;
+    const n = Number(s.n), r = s.recent || {};
+    out.push({ c: String(z.c || ""), nom: String(z.nom || z.c || ""), t: String(z.t || ""), n, med: comNbOuNull(s.med), p25: comNbOuNull(s.p25),
+      p75: comNbOuNull(s.p75), medNow: comNbOuNull(s.medNow), nRecent: Number(r.n) || 0, medRecent: comNbOuNull(r.med), fiab: comIrisFiab(n) });
+  }
+  return out;
+}
+// Tri des IRIS : "nom", "n", "med", "medNow", "fiab" ; valeurs absentes en fin ; pour les prix, quartiers de moins de 30 ventes après
+// les autres (sinon un quartier de 11 ventes occuperait la tête du classement) ; stable ; ne modifie pas l'entrée.
+function comSortIris(rows, key = "med", dir = "desc") {
+  const k = ["nom", "n", "med", "medNow", "fiab"].includes(key) ? key : "med", sgn = dir === "asc" ? 1 : -1;
+  const val = r => k === "fiab" ? r.fiab.rang * 1e7 + r.n : r[k];
+  return (rows || []).map((r, i) => ({ r, i })).sort((a, b) => {
+    const va = val(a.r), vb = val(b.r), na = va == null || va === "", nb = vb == null || vb === "";
+    if (na !== nb) return na ? 1 : -1;
+    if (na) return a.i - b.i;
+    if (k === "med" || k === "medNow") { const fa = a.r.fiab.rang <= 1, fb = b.r.fiab.rang <= 1; if (fa !== fb) return fa ? 1 : -1; }
+    const c = k === "nom" ? String(va).localeCompare(String(vb), "fr", { numeric: true }) : va - vb;
+    return c ? c * sgn : a.i - b.i;
+  }).map(x => x.r);
+}
+// Tableau des IRIS (en-têtes triables, aria-sort ; lignes peu fiables grisées). id : identifiant du tableau.
+function comIrisTable(rows, key = "med", dir = "desc", id = "comIrisTbl") {
+  const aria = k => key === k ? (dir === "asc" ? "ascending" : "descending") : "none";
+  const th = (k, lab) => `<th scope="col" aria-sort="${aria(k)}"><button type="button" class="comsort" data-sort="${k}">${lab}<span aria-hidden="true">${key === k ? (dir === "asc" ? " ▲" : " ▼") : ""}</span></button></th>`;
+  const body = comSortIris(rows, key, dir).map(r => `<tr${r.fiab.rang <= 1 ? ` class="comfaible"` : ""}><th scope="row" data-label="Quartier (IRIS)">${comEsc(r.nom)}${r.t && r.t !== "H" && COM_IRIS_TYPES[r.t] ? ` <span class="hint">(${comEsc(COM_IRIS_TYPES[r.t])})</span>` : ""}</th>
+    <td data-label="Ventes">${comEsc(comNf(r.n))}</td>
+    <td data-label="Prix médian">${r.med != null ? comEsc(comEurM2(r.med)) : `<span class="hint">moins de ${COM_MIN_N} ventes</span>`}</td>
+    <td data-label="Fourchette 25–75 %">${r.p25 != null && r.p75 != null ? `${comEsc(comNf(r.p25))} à ${comEsc(comNf(r.p75))}` : "–"}</td>
+    <td data-label="Prix actualisé">${comEsc(comEurM2(r.medNow))}</td>
+    <td data-label="Fiabilité">${comEsc(r.fiab.label)}</td></tr>`).join("");
+  return `<table class="comtbl" id="${comEsc(id)}"><caption class="sr">Prix médian au m² par quartier IRIS, toute la période ; les en-têtes de colonne sont des boutons de tri</caption><thead><tr>${th("nom", "Quartier (IRIS)")}${th("n", "Ventes")}${th("med", "Prix médian au m²")}<th scope="col">Fourchette 25–75 %</th>${th("medNow", "Prix actualisé")}${th("fiab", "Fiabilité")}</tr></thead><tbody>${body}</tbody></table>`;
+}
+// Phrase de couverture : IRIS publiés et ventes hors contours.
+function comIrisCouverture(data) {
+  const c = data && data.irisCouverture;
+  if (!c || !(c.iris > 0)) return "";
+  const pct = c.ventes > 0 ? Math.round((1 - c.hors / c.ventes) * 1000) / 10 : null;
+  return `${comNf(c.publies)} quartier${c.publies > 1 ? "s" : ""} IRIS publié${c.publies > 1 ? "s" : ""} sur ${comNf(c.iris)} (au moins ${COM_MIN_N} ventes)${pct != null ? ` ; ${pct.toLocaleString("fr-FR")} % des ventes situées dans un IRIS` : ""}.`;
+}
+
 // Lecture du hash d'un lien « Estimer / Investir / Prospection » depuis la commune.
 const comLiensHash = (insee, type, codesPostaux) => ({
   estimer: "#/estimer",
@@ -291,6 +355,7 @@ if (typeof module !== "undefined") {
     comDepartement, comValidInsee, comDataPath, comIsArrondissement, comParseQuery, comBuildQuery, comHash, comQuantile, comClassBreaks,
     comClassOf, comLegend, comColorFor, comNiceScale, comLinePath, comEvolutionModel, comBarsModel, comSortRues, comFeatureKey,
     comJoinSections, comEcart, comValeurVerteRows, comAnneesPeriode, comEvolutionSvg, comBarsSvg, comEvolutionTable, comRuesTable, comLiensHash,
+    COM_IRIS_TYPES, comIrisEtat, comIrisFiab, comIrisLignes, comSortIris, comIrisTable, comIrisCouverture,
   };
 }
 
@@ -451,8 +516,23 @@ if (typeof document !== "undefined") {
       <li>Prix actualisé : prix ramenés au dernier trimestre de l'indice INSEE-Notaires des prix des logements anciens de la zone la plus locale disponible (${comEsc(comZone(data, type) || "zone non précisée")}).</li>
       <li>Valeur verte : rapprochement des ventes et des DPE (ADEME, base « DPE Logements existants », depuis juillet 2021) par adresse et date ; groupes d'étiquettes A–C, D–E, F–G ; écart affiché seulement avec ${COM_MIN_ECART} ventes ou plus dans chaque groupe comparé.</li>
       <li>Carte : contours des sections cadastrales (cadastre Etalab) ; une section de moins de ${COM_MIN_N} ventes est en gris (données insuffisantes).</li>
+      <li>Quartiers : IRIS de l'INSEE (contours IGN « Contours… IRIS », Licence Ouverte 2.0) ; chaque vente est rattachée au quartier qui contient sa parcelle (position geo-dvf). Contours généralisés : une vente proche d'une limite peut être rattachée au quartier voisin. Un quartier n'est publié qu'à partir de ${COM_MIN_N} ventes ; seules les communes découpées en IRIS (en général 5 000 habitants et plus) en ont.</li>
       <li>Tension locative : zone tendue (zonage « TLV » du ministère, data.gouv), recensement de l'INSEE (API Melodi) et rotation, c'est-à-dire ventes retenues par année complète rapportées au parc de logements du recensement (voir le bloc « Tension locative »).</li>
       <li>Données générées ${meta && meta.genere ? `le ${comEsc(comFmtDate(meta.genere))}` : data.genere ? `le ${comEsc(comFmtDate(data.genere))}` : "automatiquement"}, mises à jour par une action GitHub planifiée. Statistiques indicatives, pas une expertise.</li></ul></details>`;
+  }
+
+  // ---------- Prix par quartier (IRIS) ----------
+
+  function comIrisHtml(data, type, tri) {
+    let h = `<h3 id="comIrisTitre">Prix par quartier (IRIS)</h3>`;
+    const etat = comIrisEtat(data);
+    if (etat === "a-regenerer") return h + `<p class="hint" role="note">Prix par quartier pas encore disponibles pour cette commune : les données publiées datent d'avant leur ajout et seront régénérées à la prochaine mise à jour.</p>`;
+    if (etat === "non-decoupee") return h + `<p class="hint" role="note">Commune non découpée en quartiers IRIS par l'INSEE (en général moins de 5 000 habitants) : le niveau quartier est la commune elle-même.</p>`;
+    const rows = comIrisLignes(data, type);
+    const cv = comIrisCouverture(data);
+    if (!rows.length) return h + `<p class="hint">Aucun quartier publié n'a de vente de ${type === "M" ? "maisons" : "appartements"} sur la période.${cv ? " " + comEsc(cv) : ""}</p>`;
+    return h + `<div id="comIris">${comIrisTable(rows, tri.key, tri.dir)}</div>
+      <p class="hint">Ventes de toute la période${data.periode ? ` (${comEsc(comAnneesPeriode(data.periode))})` : ""}, affectées au quartier IRIS (INSEE, contours IGN) par la position de la parcelle. Quartiers d'au moins ${COM_MIN_N} ventes (tous types) ; médiane non publiée sous ${COM_MIN_N} ventes du type ; lignes grisées sous 30 ventes, classées après les autres dans les tris par prix. ${comEsc(cv)}</p>`;
   }
 
   // ---------- Carte par section ----------
@@ -529,6 +609,7 @@ if (typeof document !== "undefined") {
     if (comResize) { window.removeEventListener("resize", comResize); comResize = null; }
     let nom = "", plm = "", cur = null;   // nom saisi, parent PLM en attente d'arrondissement, { data } courant
     let ruesSort = { key: "n", dir: "desc" };
+    let irisSort = { key: "med", dir: "desc" };
 
     host.innerHTML = `
       <h2 id="comTitle" tabindex="-1">Marché de la commune</h2>
@@ -585,6 +666,7 @@ if (typeof document !== "undefined") {
           <details class="comdet"><summary>Données du graphique (tableau)</summary>${comEvolutionTable(t.trimestres)}</details>`;
         h += `<h3>Prix par nombre de pièces</h3>${comPiecesTable(t.pieces)}`;
         h += `<h3>Classement des rues</h3>${t.rues && t.rues.length ? `<div id="comRues">${comRuesTable(t.rues, ruesSort.key, ruesSort.dir)}</div><p class="hint">Rues d'au moins ${COM_MIN_N} ventes, 30 au plus ; cliquez sur un en-tête pour trier.</p>` : `<p class="hint">Aucune rue n'atteint ${COM_MIN_N} ventes.</p>`}`;
+        h += comIrisHtml(data, S.type, irisSort);
         h += comMapSectionHtml();
         h += comValeurVerteHtml(data, S.type);
       }
@@ -603,6 +685,14 @@ if (typeof document !== "undefined") {
           ruesSort = { key: k, dir: ruesSort.key === k && ruesSort.dir === "desc" ? "asc" : "desc" };
           $c("comRues").innerHTML = comRuesTable(cur.data.types[S.type].rues, ruesSort.key, ruesSort.dir);
           const nb = $c("comRues").querySelector(`button[data-sort="${k}"]`); if (nb) nb.focus();
+        });
+        $c("comIris") && $c("comIris").addEventListener("click", e => {
+          const b = e.target.closest("button[data-sort]");
+          if (!b) return;
+          const k = b.dataset.sort;
+          irisSort = { key: k, dir: irisSort.key === k ? (irisSort.dir === "desc" ? "asc" : "desc") : (k === "nom" ? "asc" : "desc") };
+          $c("comIris").innerHTML = comIrisTable(comIrisLignes(cur.data, S.type), irisSort.key, irisSort.dir);
+          const nb = $c("comIris").querySelector(`button[data-sort="${k}"]`); if (nb) nb.focus();
         });
         comDrawMap(out, data, S.type, () => actif() && cur && cur.data === data);
       }

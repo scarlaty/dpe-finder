@@ -3,11 +3,12 @@
 "use strict";
 const { toSales, quantile, normVoie, prepSales } = require("../../js/market.js");
 const { valeurVerte } = require("../../js/valeurverte.js");
+const { encPip } = require("../../js/encadrement.js"); // point-dans-polygone du site (zonage de l'encadrement des loyers)
 
 // Version du format des fichiers (meta.json et <insee>.json, voir FORMAT.md). À incrémenter à chaque champ ajouté ou modifié :
 // le contrôle mensuel (verifier-maj.js) reconstruit alors tout, même si les fichiers geo-dvf n'ont pas changé.
-// v2 (lot 6) : valeurVerte.<type>.groupes.tous.
-const FORMAT_VERSION = 2;
+// v2 (lot 6) : valeurVerte.<type>.groupes.tous. v3 (lot 9 bis) : iris et irisCouverture (prix par quartier IRIS).
+const FORMAT_VERSION = 3;
 const MIN_N = 5;          // sous 5 ventes : médiane et quantiles à null
 const MAX_RUES = 30;
 const RECENT_MOIS = 24;
@@ -238,11 +239,91 @@ function valeurVerteType(sales, dpes) {
   return o;
 }
 
+// ---- IRIS (quartiers INSEE, contours IGN) ----------------------------------------------------------------------------------
+// Un IRIS n'est publié qu'avec au moins IRIS_MIN_VENTES ventes (tous types) ; sous 5 ventes d'un type, n seul (quantiles null), comme partout.
+const IRIS_MIN_VENTES = 5;
+// Part minimale des ventes des communes découpées affectées à un IRIS dans un département : en dessous, contours incohérents
+// (axes inversés, autre système de coordonnées, contours d'un autre millésime) → le département échoue (build.js).
+const IRIS_MIN_AFFECTATION = 0.8;
+
+// Boîte englobante [minLon, minLat, maxLon, maxLat] d'un Polygon / MultiPolygon (anneaux extérieurs).
+function bboxGeom(g) {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+  for (const p of polys) for (const pt of (p && p[0]) || []) {
+    const x = pt[0], y = pt[1];
+    if (x < a) a = x;
+    if (y < b) b = y;
+    if (x > c) c = x;
+    if (y > d) d = y;
+  }
+  return [a, b, c, d];
+}
+
+// Contours IRIS (features GeoJSON du WFS IGN, propriétés code_insee, code_iris, nom_iris, type_iris) → Map insee → [{ c, nom, t, geom, bb }],
+// triés par code. Seules les communes découpées (au moins 2 IRIS, type ≠ Z) sont retenues : ailleurs IRIS = commune, rien à ajouter.
+// stats (facultatif, rempli) : { contours, z, nonZ, retenus, rejetes } — rejetes : contours hors type Z inexploitables (code ou géométrie
+// invalide, doublon) ; build.js s'en sert pour refuser des contours anormaux au lieu de publier des communes « sans quartiers ».
+function indexIris(features, stats = {}) {
+  const by = new Map(), vus = new Set();
+  Object.assign(stats, { contours: 0, z: 0, nonZ: 0, retenus: 0, rejetes: 0 });
+  for (const f of features || []) {
+    stats.contours++;
+    const p = (f && f.properties) || {}, g = f && f.geometry;
+    if (p.type_iris === "Z") { stats.z++; continue; }
+    stats.nonZ++;
+    const insee = String(p.code_insee || "").toUpperCase(), c = String(p.code_iris || "").toUpperCase();
+    if (!/^([0-9]{5}|2[AB][0-9]{3})$/.test(insee) || !/^([0-9]{5}|2[AB][0-9]{3})[0-9]{4}$/.test(c) || !c.startsWith(insee) || vus.has(c)) { stats.rejetes++; continue; }
+    if (!g || (g.type !== "Polygon" && g.type !== "MultiPolygon")) { stats.rejetes++; continue; }
+    const bb = bboxGeom(g);
+    if (!bb.every(Number.isFinite)) { stats.rejetes++; continue; }
+    vus.add(c);
+    stats.retenus++;
+    let l = by.get(insee);
+    if (!l) by.set(insee, l = []);
+    l.push({ c, nom: String(p.nom_iris || c).slice(0, 120), t: String(p.type_iris || "").slice(0, 1), geom: g, bb });
+  }
+  for (const [k, l] of [...by]) { if (l.length < 2) by.delete(k); else l.sort((x, y) => x.c < y.c ? -1 : 1); }
+  return by;
+}
+
+// IRIS contenant le point (lon, lat) parmi ceux d'une commune ; null si aucun (point hors des contours).
+function irisDe(liste, lon, lat) {
+  if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
+  for (const z of liste || []) {
+    const bb = z.bb;
+    if (lon < bb[0] || lon > bb[2] || lat < bb[1] || lat > bb[3]) continue;
+    if (encPip(lon, lat, z.geom)) return z;
+  }
+  return null;
+}
+
+// Agrégats par IRIS d'une commune découpée. sales : ventes toSales préparées (m2Now), pos = [lat, lon] (parcelle, geo-dvf).
+// → { iris: [{ c, nom, t, A?: { ...bloc, recent }, M?: … }], couverture: { iris, publies, ventes, hors } }
+function parIris(sales, liste, recentDe) {
+  const by = new Map(liste.map(z => [z.c, { z, A: [], M: [] }]));
+  let hors = 0;
+  for (const s of sales) {
+    const pos = s.pos || [];
+    const z = irisDe(liste, Number(pos[1]), Number(pos[0]));
+    if (!z) { hors++; continue; }
+    by.get(z.c)[s.type === TYPE_LOCAL.A ? "A" : "M"].push(s);
+  }
+  const iris = [];
+  for (const { z, A: a, M: m } of by.values()) {
+    if (a.length + m.length < IRIS_MIN_VENTES) continue;
+    const o = { c: z.c, nom: z.nom, t: z.t };
+    for (const [t, l] of [["A", a], ["M", m]]) if (l.length) o[t] = { ...bloc(l), recent: simple(l.filter(s => s.date > recentDe)) };
+    iris.push(o);
+  }
+  return { iris, couverture: { iris: liste.length, publies: iris.length, ventes: sales.length, hors } };
+}
+
 // ---- Agrégation d'une commune -----------------------------------------------------------------------------------------
 // entrée : { insee, nom, dep, sales (toSales, m2 non actualisés), dpes (lignes ADEME de la commune, ou null), indices: { A, M } (parseSdmxIndex ou null),
-//   zones: { A:{zone,idbank}, M:{…} } (pickIndex), periode: { debut, fin }, genere }
+//   zones: { A:{zone,idbank}, M:{…} } (pickIndex), periode: { debut, fin }, genere, iris (liste indexIris de la commune ; null : non découpée) }
 // Les ventes sont modifiées (m2Now par prepSales). → objet FORMAT.md, ou null si moins de 5 ventes.
-function aggregateCommune({ insee, nom, dep, sales, dpes = null, indices = {}, zones = {}, periode, genere }) {
+function aggregateCommune({ insee, nom, dep, sales, dpes = null, indices = {}, zones = {}, periode, genere, iris = null }) {
   if (!sales || sales.length < MIN_N) return null;
   const trimestres = quartersBetween(periode.debut, periode.fin);
   const recentDe = addMonths(periode.fin, -RECENT_MOIS);
@@ -265,6 +346,11 @@ function aggregateCommune({ insee, nom, dep, sales, dpes = null, indices = {}, z
   for (const t of TYPES) indice[t] = indices[t] ? indices[t].last.q : null;
   const o = { v: FORMAT_VERSION, insee, nom, dep, genere, periode: { debut: periode.debut, fin: periode.fin }, indice, types, sections: parSection(sectionsSales) };
   if (Object.keys(valeurVerte).length) o.valeurVerte = valeurVerte;
+  if (iris && iris.length >= 2) {
+    const r = parIris(sectionsSales, iris, recentDe);
+    o.iris = r.iris;
+    o.irisCouverture = r.couverture;
+  }
   return o;
 }
 
@@ -288,4 +374,5 @@ function compactDpe(r, dateMax) {
 }
 
 module.exports = { FORMAT_VERSION, parseCsvLine, CsvJoiner, DVF_COLS, keepRow, groupMutations, salesFromMutations, parseSdmxIndex, quarter, addMonths,
-  quartersBetween, bloc, parTrimestre, parPieces, parRues, parAnnee, parSection, valeurVerteType, aggregateCommune, ADEME_CHAMPS, compactDpe, MIN_N, communeDansDep, dpeComplet };
+  quartersBetween, bloc, parTrimestre, parPieces, parRues, parAnnee, parSection, valeurVerteType, aggregateCommune, ADEME_CHAMPS, compactDpe, MIN_N, communeDansDep, dpeComplet,
+  IRIS_MIN_VENTES, IRIS_MIN_AFFECTATION, bboxGeom, indexIris, irisDe, parIris };

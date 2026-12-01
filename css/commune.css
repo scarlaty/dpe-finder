@@ -51,7 +51,17 @@
   #comRues .comtbl thead th { display:block; padding:0; border:0; width:auto; }
   #comRues .comtbl thead th:first-child { display:none; }
   #comRues .comsort { min-height:44px; padding:0 12px; border:1px solid var(--accent); border-radius:6px; color:var(--accent); }
+  /* Quartiers IRIS : même principe (barre de tri visible), nom du quartier en tête de carte */
+  #comIris .comtbl tbody th { display:block; border:0; padding:4px 0; text-align:left; }
+  #comIris .comtbl thead { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+  #comIris .comtbl thead tr { display:flex; flex-wrap:wrap; gap:8px; border:0; padding:0; margin:0; background:none; }
+  #comIris .comtbl thead th { display:block; padding:0; border:0; width:auto; }
+  #comIris .comtbl thead th:not([aria-sort]) { display:none; }
+  #comIris .comsort { min-height:44px; padding:0 12px; border:1px solid var(--accent); border-radius:6px; color:var(--accent); }
 }
+/* Quartiers IRIS peu fiables (moins de 30 ventes) : gris lisible (contraste ≥ 4,5:1), italique, fond teinté */
+.comfaible td, .comfaible th { color:#5d6676; font-style:italic; background:#f6f7f9; }
+#comIris .comtbl tbody th { font-weight:600; text-align:left; }
 @media (max-width:700px), (pointer:coarse) {
   #comList li { min-height:44px; display:flex; align-items:center; }
   .comtype button, #comView .btnlink, #comView button.sec { min-height:44px; }

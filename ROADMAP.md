@@ -31,7 +31,7 @@ Légende — Public : 🏠 particuliers · 💼 professionnels. Effort : **S** (
 | Loyer Conforme `loyerconforme.com/open-data/encadrement-des-loyers` (ODbL, producteur privé), vérifié le 01/12/2026 | Communes, arrêtés, loyers de référence, zonages de l'encadrement des loyers (lot 7) | ✅ |
 | API tabulaire data.gouv — Zonage TLV du ministère de la Transition écologique (jeu `657c88da…`, colonne `^Zonage TLV` lue dans le profil), vérifiée le 01/12/2026 | Zone tendue de la commune (lot 9) | ✅ |
 | INSEE Melodi — `DS_RP_SERIE_HISTORIQUE`, `DS_RP_LOGEMENT_PRINC` (RP 2023, sans clé), vérifiée le 01/12/2026 | Vacance, résidences secondaires, locataires, population, rotation (lot 9) | ✅ |
-| WFS Géoplateforme — contours IRIS (`STATISTICALUNITS.IRIS:contours_iris`), mesuré le 01/12/2026 | Niveau quartier (étude du lot 9, non implémenté) | ✅ |
+| WFS Géoplateforme — contours IRIS (`STATISTICALUNITS.IRIS:contours_iris`), mesuré le 01/12/2026 | Prix par quartier IRIS (lot 9 bis, lu par le pipeline de données) | ✅ |
 | Géorisques API v1 | Risques naturels et technologiques | ✅ |
 | BDNB (`api.bdnb.io`) | Caractéristiques du bâtiment | ✅ |
 | API Adresse / géocodage Géoplateforme | Saisie d'adresse, autocomplétion | ✅ |
@@ -246,6 +246,7 @@ Les fichiers DVF par commune ne sont pas lisibles depuis le navigateur (pas d'en
 | 7 ✅ | Investir : encadrement des loyers, financement et fiscalité, zonage A/B/C | Rentabilité « automatique » d'un bien sélectionné avec le plafond de l'encadrement, cash-flow et impôt selon trois régimes |
 | 8 ✅ | Extension navigateur Chrome / Firefox (Leboncoin, SeLoger) | Sur l'annonce consultée : prix au m² face à la commune, baisses de prix, ancienneté, republications probables |
 | 9 ✅ | Retour utilisateur investisseur : comparateur de communes, tension locative, extension 0.9.0 (badges dans les résultats, section « Investir », PAP, vente DVF probable) | Prix au m² par type et par commune avec évolutions, zone tendue et demande locative, renta et encadrement sur l'annonce, sort de l'annonce |
+| 9 bis ✅ | Prix par quartier (IRIS) : pipeline de données au format v3, onglet Commune et comparateur | Prix médian au m² par quartier INSEE dans les villes découpées |
 | 10 | DPE neufs, profil de la commune (niveau de vie, part de passoires), urbanisme (GPU) | Couverture des logements récents, lecture du marché local |
 | 11 | Coûts de rénovation constatés (audits ADEME, précalcul), immeuble enrichi (BDNB, obligations de copropriété) | Arbitrage « rénover ou vendre » |
 | 12 | Liste de visite, cadre de vie, PWA | Usage en visite |
@@ -253,7 +254,7 @@ Les fichiers DVF par commune ne sont pas lisibles depuis le navigateur (pas d'en
 
 Suites ouvertes (à placer selon la demande ; détail dans `docs/lots/*.md`) :
 
-- **Niveau quartier (IRIS)** : plan chiffré à ≈ 3 à 4 jours (pipeline, `FORMAT_VERSION` 3, tests, interface, reconstruction complète manuelle), voir `docs/lots/comparateur-communes.md` § B. Carte dans le comparateur (facultative).
+- **Quartiers IRIS, suites** : carte des quartiers (contours chargés à la demande depuis le WFS IGN, CORS ouvert ; aucune géométrie publiée aujourd'hui), évolution par quartier (séries annuelles, si la taille le permet), quartier de la vente dans la fiche et dans l'estimation.
 - **Tension locative** : rotation par type et sur le parc privé, niveau de vie (Filosofi), ancienneté d'emménagement ; **avant le 01/01/2027, vérifier sur Légifrance** la réforme de la taxe sur les logements vacants (TVLH, décret n° 2026-831, annexe et renvois de l'article 17 de la loi de 1989) ; reporter chaque été le décret sur l'évolution des loyers à la relocation (`TEN_RELOC`, échéance 31/07/2027).
 - **Extension, vérifications réelles** : formats des portails relevés dans des parseurs open source et sur une seule page PAP (fixtures synthétiques) ; essai sur de vraies pages Leboncoin, SeLoger et PAP, notamment l'insertion des badges dans les cartes React (hydratation, mise en page) ; captures anonymisées pour remplacer les fixtures ; **essai manuel sous Firefox** (seul Chromium est essayé automatiquement).
 - **Extension, fonctionnalités** : badges sur les résultats PAP ; étiquette DPE lue sur les cartes de résultats ; cache persistant de geo.api.gouv.fr ; hypothèses de financement conservées, TMI et régime fiscal, option « plafond comme loyer » dans le panneau ; année de construction et charges lues sur Leboncoin. Bien'ici, Logic-Immo et Figaro Immobilier écartés (données hors de la page ou protection anti-robots), à revoir si leurs pages changent.
@@ -261,11 +262,15 @@ Suites ouvertes (à placer selon la demande ; détail dans `docs/lots/*.md`) :
 
 Les lots 10 à 13 s'appuient sur l'analyse de faisabilité `docs/analyse-idees.md` (sources interrogées et CORS testés le 30/11/2026, 17 hypothèses à vérifier, dont H2 et H5 tranchées au lot 7, section « Faut-il un serveur ? » : rester statique, petit service optionnel seulement pour des alertes e-mail et sur demande avérée).
 
+### Lot 9 bis — détail
+
+Prix par quartier (IRIS de l'INSEE), demandé après le lot 9 ([`docs/lots/comparateur-communes.md`](docs/lots/comparateur-communes.md) § B). Pipeline : contours IGN lus par département sur le WFS de la Géoplateforme (Licence Ouverte 2.0, 5 essais, panne → département en échec), ventes rattachées au quartier par point-dans-polygone sur la position de la parcelle, contrôle d'affectation (≥ 80 %) avant écriture, agrégats par IRIS et par type (médiane, quartiles, prix actualisé, 24 mois) à partir de 5 ventes, `FORMAT_VERSION` 3 (reconstruction complète, partiel refusé, `--no-iris` jamais publié). Site : tableau des quartiers dans l'onglet Commune et dans le détail du comparateur, avec repli tant que les données en ligne sont en v2 ; extension inchangée (lit v2 et v3). Mesures : + ≈ 1 s par département, ≈ + 0,8 Mo sur l'archive compressée. **Après fusion : relancer « Données DVF par commune » à la main, départements vides.**
+
 ### Lot 9 — détail
 
 Retour d'un investisseur : relier les annonces aux données (baisses de prix, annonces vieillissantes, republications), prix au m² par type et par quartier ou ville avec les évolutions et les « affaires », renta automatique avec l'encadrement des loyers (Lille), demande locative. Cinq sous-lots menés en parallèle, chacun décrit dans `docs/lots/`.
 
-1. **Comparateur de communes** (`#/communes`, [`docs/lots/comparateur-communes.md`](docs/lots/comparateur-communes.md)) : communes une à une ou par EPCI (arrondissements PLM), médiane au m² par type sur 24 mois, évolutions 1 an et 3 ans calculées depuis les séries trimestrielles, écart à la médiane du groupe, fiabilité sous 30 ventes, détail par section et par rue, CSV, état dans l'URL. Sans changement du pipeline. IRIS étudié et chiffré, non implémenté.
+1. **Comparateur de communes** (`#/communes`, [`docs/lots/comparateur-communes.md`](docs/lots/comparateur-communes.md)) : communes une à une ou par EPCI (arrondissements PLM), médiane au m² par type sur 24 mois, évolutions 1 an et 3 ans calculées depuis les séries trimestrielles, écart à la médiane du groupe, fiabilité sous 30 ventes, détail par section et par rue, CSV, état dans l'URL. Sans changement du pipeline. IRIS étudié et chiffré, puis réalisé au lot 9 bis.
 2. **Tension locative** (Investir et onglet Commune, [`docs/lots/tension-locative.md`](docs/lots/tension-locative.md)) : zonage TLV du ministère (décret du 22/12/2025) lu en direct (le précalcul de la liste DILA, périmée, a été retiré), recensement INSEE 2023 par Melodi (vacance, résidences secondaires, locataires dont HLM, population), rotation dans l'onglet Commune ; repères ville, département, France ; aucun indice synthétique.
 3. **Extension : badges dans les résultats** ([`docs/lots/ext-badges-listes.md`](docs/lots/ext-badges-listes.md)) : sur les pages de résultats Leboncoin et SeLoger affichées, position face au marché de la commune et rappel de l'historique sous chaque annonce ; option du menu.
 4. **Extension : section « Investir » du panneau** ([`docs/lots/ext-renta-panneau.md`](docs/lots/ext-renta-panneau.md)) : loyer d'annonce estimé, plafond de l'encadrement, rendements, cash-flow, « Ouvrir dans Investir » ; calculs recopiés du site par `sync.js`.

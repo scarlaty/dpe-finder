@@ -235,3 +235,50 @@ test("la fixture respecte FORMAT.md", () => {
   }
   assert.ok(D.types.A.rues.length <= 30);
 });
+
+// ---- Prix par quartier (IRIS, format v3) : le site lit v2 (publié avant le lot 9 bis) et v3 ----
+const V3 = { ...D, v: 3, iris: [
+  { c: "693830101", nom: "Part-Dieu <1>", t: "H", A: { n: 120, med: 4800, p25: 4200, p75: 5300, medNow: 4700, nNow: 120, recent: { n: 40, med: 4600 } } },
+  { c: "693830102", nom: "Gare", t: "A", A: { n: 12, med: 4100, p25: 3900, p75: 4500, medNow: null, nNow: 0, recent: { n: 2, med: null } },
+    M: { n: 3, med: null, p25: null, p75: null, medNow: null, nNow: 3, recent: { n: 0, med: null } } },
+  { c: "693830103", nom: "Montchat", t: "H", M: { n: 8, med: "x", p25: 1, p75: 2 } },
+], irisCouverture: { iris: 25, publies: 3, ventes: 2000, hors: 7 } };
+
+test("comIrisEtat : v3 avec iris, v3 sans iris (non découpée), v2 (à régénérer)", () => {
+  assert.equal(C.comIrisEtat(V3), "ok");
+  assert.equal(C.comIrisEtat({ ...D, v: 3 }), "non-decoupee");
+  assert.equal(C.comIrisEtat(D), "a-regenerer");
+  assert.equal(C.comIrisEtat(null), "a-regenerer");
+});
+
+test("comIrisLignes / comSortIris / comIrisFiab : type, valeurs non numériques, tri, fiabilité", () => {
+  const a = C.comIrisLignes(V3, "A");
+  assert.deepEqual(a.map(r => r.c), ["693830101", "693830102"]);
+  assert.equal(a[0].fiab.k, "bonne"); assert.equal(a[1].fiab.k, "faible");
+  assert.equal(a[0].nRecent, 40); assert.equal(a[1].medNow, null);
+  const m = C.comIrisLignes(V3, "M");
+  assert.deepEqual(m.map(r => [r.c, r.med]), [["693830102", null], ["693830103", null]]); // "x" → null
+  assert.equal(m[0].fiab.k, "nulle");
+  assert.deepEqual(C.comIrisLignes(D, "A"), []);
+  // prix : quartiers de moins de 30 ventes (Gare, 12 ventes, 4 100 €/m²) après les autres, dans les deux sens ; par ventes : ordre brut
+  assert.deepEqual(C.comSortIris(a, "med", "asc").map(r => r.c), ["693830101", "693830102"]);
+  assert.deepEqual(C.comSortIris(a, "med", "desc").map(r => r.c), ["693830101", "693830102"]);
+  assert.deepEqual(C.comSortIris(a, "n", "asc").map(r => r.c), ["693830102", "693830101"]);
+  const deuxFiables = [{ ...a[0] }, { ...a[0], c: "x", med: 9000 }];
+  assert.deepEqual(C.comSortIris(deuxFiables, "med", "asc").map(r => r.c), ["693830101", "x"]);
+  assert.deepEqual(C.comSortIris(a, "nom", "asc").map(r => r.nom), ["Gare", "Part-Dieu <1>"]);
+  assert.deepEqual(C.comSortIris(a, "medNow", "asc").map(r => r.c), ["693830101", "693830102"]); // absente en fin
+  assert.deepEqual(C.comSortIris(m, "med", "desc").map(r => r.c), ["693830102", "693830103"]);
+  assert.equal(C.comIrisFiab(30).k, "moyenne"); assert.equal(C.comIrisFiab(4).k, "nulle");
+});
+
+test("comIrisTable et comIrisCouverture : en-têtes triables, aria-sort, échappement, lignes peu fiables", () => {
+  const h = C.comIrisTable(C.comIrisLignes(V3, "A"), "med", "desc");
+  assert.match(h, /aria-sort="descending"><button type="button" class="comsort" data-sort="med">/);
+  assert.match(h, /Part-Dieu &lt;1&gt;/);
+  assert.ok(!h.includes("<1>"));
+  assert.match(h, /<tr class="comfaible"><th scope="row" data-label="Quartier \(IRIS\)">Gare <span class="hint">\(activité\)<\/span>/);
+  assert.ok(h.indexOf("Part-Dieu") < h.indexOf("Gare"));
+  assert.equal(C.comIrisCouverture(V3), "3 quartiers IRIS publiés sur 25 (au moins 5 ventes) ; 99,7 % des ventes situées dans un IRIS.");
+  assert.equal(C.comIrisCouverture(D), "");
+});

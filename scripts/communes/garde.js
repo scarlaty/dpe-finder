@@ -8,6 +8,9 @@
 // faute de pouvoir vérifier la version des fichiers avec lesquels il serait fusionné.
 function verifierBaisse(nouveau, ancien, { forcer = false, seuil = 0.10, partiel = false, ancienAttendu = false } = {}) {
   const n = Number(nouveau && nouveau.communes) || 0;
+  // Données produites avec --no-iris (développement local) : jamais publiées, même forcées (les fichiers v3 n'auraient pas de quartiers).
+  if (nouveau && nouveau.sansIris)
+    return { ok: false, message: "données produites sans les contours IRIS (--no-iris) : publication refusée ; relancez sans --no-iris" };
   if (partiel && ancienAttendu && !ancien)
     return { ok: false, message: "exécution partielle refusée : meta.json de l'archive précédente absent ou illisible ; relancez sans départements (reconstruction complète)" };
   if (partiel && ancien && nouveau && ancien.v !== nouveau.v)

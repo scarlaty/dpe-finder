@@ -354,9 +354,9 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "communes-test-"));
 const ecrire = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof o === "string" ? o : JSON.stringify(o)); };
 
 test("parseArgs", () => {
-  assert.deepEqual(B.parseArgs([]), { deps: null, out: "data/communes", dpe: true, tolererDpe: false, years: null });
-  const o = B.parseArgs(["--deps", "69, 2a,971", "--out", "x", "--no-dpe", "--tolerer-dpe", "--years", "2024,2025"]);
-  assert.deepEqual(o, { deps: ["69", "2A", "971"], out: "x", dpe: false, tolererDpe: true, years: [2024, 2025] });
+  assert.deepEqual(B.parseArgs([]), { deps: null, out: "data/communes", dpe: true, tolererDpe: false, years: null, iris: true });
+  const o = B.parseArgs(["--deps", "69, 2a,971", "--out", "x", "--no-dpe", "--tolerer-dpe", "--years", "2024,2025", "--no-iris"]);
+  assert.deepEqual(o, { deps: ["69", "2A", "971"], out: "x", dpe: false, tolererDpe: true, years: [2024, 2025], iris: false });
   assert.throws(() => B.parseArgs(["--deps", "99"]), /invalide/);
   assert.throws(() => B.parseArgs(["--deps", "20"]), /invalide/);
   assert.throws(() => B.parseArgs(["--bidon"]), /inconnu/);
@@ -427,7 +427,12 @@ test("fusion : un département d'une partie remplace l'ancien (pas de mélange),
 
 test("version du format : v2 (groupe « tous »), reconstruction complète si elle change, partiel refusé", () => {
   const { decider } = require("../scripts/communes/verifier-maj.js");
-  assert.equal(A.FORMAT_VERSION, 2);
+  assert.equal(A.FORMAT_VERSION, 3);
+  // migration v2 → v3 (lot 9 bis, IRIS) : l'archive publiée en v2 déclenche la reconstruction complète, un partiel est refusé
+  const v2v3 = decider({ v: 2, source: { annees: [2025], fichiers: { "2025/69": "a" } } }, { annees: [2025], fichiers: { "2025/69": "a" } });
+  assert.equal(v2v3.changed, true); assert.match(v2v3.raison, /v2 → v3/);
+  assert.equal(verifierBaisse({ v: 3, communes: 31500 }, { v: 2, communes: 31500 }, { partiel: true }).ok, false);
+  assert.equal(verifierBaisse({ v: 3, communes: 31500 }, { v: 2, communes: 31500 }).ok, true);
   const sig = { annees: [2025], fichiers: { "2025/69": "a" } };
   assert.deepEqual(decider({ v: A.FORMAT_VERSION, source: sig }, sig), { changed: false, raison: "inchangé" });
   const ancien = decider({ v: 1, source: sig }, sig);
@@ -491,12 +496,18 @@ async function avecReseau(stubs, fn) {
   finally { Object.assign(B.reseau, sauve); console.log = log; console.warn = warn; }
 }
 const dvfAn = (rows, dateMin, dateMax) => async () => ({ mutations: A.groupMutations(rows.filter(A.keepRow)), lignes: rows.length, dateMin, dateMax });
+// Contour IRIS carré [x0, y0] – [x1, y1] (longitude, latitude).
+const carre = (code, x0, y0, x1, y1, o = {}) => ({ type: "Feature", properties: { code_insee: code.slice(0, 5), code_iris: code, nom_iris: "Quartier " + code.slice(5), type_iris: "H", ...o },
+  geometry: { type: "Polygon", coordinates: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]] } });
+// Lyon 3e découpé en deux IRIS ; les ventes fabriquées (4,85 ; 45,76) tombent dans le premier.
+const IRIS_69383 = [carre("693830101", 4.84, 45.75, 4.855, 45.77), carre("693830102", 4.855, 45.75, 4.87, 45.77)];
 const stubOk = (extra = {}) => ({
   anneesDvf: async () => [2024, 2025],
   lireDvf: dvfAn(lot(6, 4000, { date_mutation: "2024-02-14" }), "2024-01-02", "2025-12-30"),
   regionDe: async () => "84",
   indexInsee: async () => indexFixe(),
   lireDpe: async () => new Map(),
+  contoursIris: async () => IRIS_69383,
   ...extra,
 });
 const optsTest = (out, o = {}) => ({ out, dpe: true, tolererDpe: false, ...o });
@@ -623,4 +634,199 @@ test("main : un département en échec donne un code de sortie non nul, les autr
   assert.ok(m.source);
   const ok = await avecReseau(stubOk({ signatureDvf: async () => ({ annees: [], fichiers: {} }) }), () => B.main(["--deps", "69", "--out", out, "--no-dpe"]));
   assert.equal(ok, 0);
+});
+
+// ---- IRIS (lot 9 bis) : contours IGN, affectation par point-dans-polygone, agrégats par quartier -------------------------------------
+test("indexIris : communes découpées seulement (≥ 2 IRIS, type ≠ Z), codes validés, triés", () => {
+  const idx = A.indexIris([
+    carre("693830102", 4.855, 45.75, 4.87, 45.77), carre("693830101", 4.84, 45.75, 4.855, 45.77),
+    carre("010010000", 5, 46, 5.1, 46.1, { type_iris: "Z" }),                // commune non découpée
+    carre("010020101", 5, 46, 5.1, 46.1),                                    // un seul IRIS : ignorée
+    carre("693840101", 4, 45, 4.1, 45.1, { code_insee: "69383" }),           // code IRIS d'une autre commune
+    { type: "Feature", properties: { code_insee: "69385", code_iris: "693850101" }, geometry: null },
+    { type: "Feature", properties: { code_insee: "69385", code_iris: "693850102" }, geometry: { type: "Point", coordinates: [4, 45] } },
+    carre("2A0040101", 8.7, 41.9, 8.8, 42, { code_insee: "2A004" }), carre("2A0040102", 8.8, 41.9, 8.9, 42, { code_insee: "2A004" }),
+    null,
+  ]);
+  assert.deepEqual([...idx.keys()].sort(), ["2A004", "69383"]);
+  assert.deepEqual(idx.get("69383").map(z => z.c), ["693830101", "693830102"]);
+  assert.deepEqual(idx.get("69383")[0].bb, [4.84, 45.75, 4.855, 45.77]);
+  assert.equal(idx.get("69383")[0].nom, "Quartier 0101");
+  assert.equal(idx.get("69383")[0].t, "H");
+});
+
+test("irisDe : intérieur, extérieur, trou, multipolygone, coordonnées invalides", () => {
+  const trou = { type: "Feature", properties: { code_insee: "69383", code_iris: "693830201", nom_iris: "Anneau", type_iris: "H" },
+    geometry: { type: "Polygon", coordinates: [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]] } };
+  const multi = { type: "Feature", properties: { code_insee: "69383", code_iris: "693830202", nom_iris: "Îles", type_iris: "H" },
+    geometry: { type: "MultiPolygon", coordinates: [[[[20, 0], [21, 0], [21, 1], [20, 1], [20, 0]]], [[[30, 0], [31, 0], [31, 1], [30, 1], [30, 0]]]] } };
+  const l = A.indexIris([trou, multi]).get("69383");
+  assert.equal(A.irisDe(l, 1, 1).c, "693830201");
+  assert.equal(A.irisDe(l, 5, 5), null);           // dans le trou
+  assert.equal(A.irisDe(l, 30.5, 0.5).c, "693830202");
+  assert.equal(A.irisDe(l, 25, 0.5), null);         // entre les deux parties (dans la boîte englobante, hors polygones)
+  assert.equal(A.irisDe(l, 50, 50), null);
+  assert.equal(A.irisDe(l, NaN, 1), null);
+  assert.equal(A.irisDe(null, 1, 1), null);
+});
+
+test("parIris : seuil de diffusion (5 ventes par IRIS, quantiles null sous 5 par type), ventes hors contours, récent", () => {
+  const l = A.indexIris(IRIS_69383).get("69383");
+  const v = (n, lon, o = {}) => ventes(lot(n, 4000, { longitude: String(lon), latitude: "45.76", ...o }));
+  const s = [...v(6, 4.85), ...v(3, 4.85, { type_local: "Maison", surface_reelle_bati: "100", valeur_fonciere: "400000", date_mutation: "2021-03-01" }),
+    ...v(4, 4.86), ...v(2, 4.99)];
+  require("../js/market.js").prepSales(s, { index: null });
+  const r = A.parIris(s, l, "2023-12-31");
+  assert.deepEqual(r.couverture, { iris: 2, publies: 1, ventes: 15, hors: 2 });
+  assert.equal(r.iris.length, 1);                   // le 2e IRIS (4 ventes) n'est pas publié
+  const z = r.iris[0];
+  assert.equal(z.c, "693830101"); assert.equal(z.nom, "Quartier 0101"); assert.equal(z.t, "H");
+  assert.equal(z.A.n, 6); assert.equal(z.A.med, 4000); assert.equal(z.A.p25, 4000);
+  assert.deepEqual(z.A.recent, { n: 6, med: 4000 });
+  assert.equal(z.M.n, 3); assert.equal(z.M.med, null); assert.equal(z.M.p25, null); assert.equal(z.M.medNow, null); // n seul sous 5
+  assert.deepEqual(z.M.recent, { n: 0, med: null });
+});
+
+test("aggregateCommune : iris et irisCouverture si la commune est découpée, absents sinon", () => {
+  const l = A.indexIris(IRIS_69383).get("69383");
+  const a = A.aggregateCommune({ insee: "69383", nom: "Lyon 3e", dep: "69", sales: ventes(lot(6, 4000)), periode: PERIODE, genere: "g", iris: l });
+  assert.equal(a.v, 3);
+  assert.equal(a.iris.length, 1);
+  assert.equal(a.irisCouverture.hors, 0);
+  const b = A.aggregateCommune({ insee: "69383", nom: "Lyon 3e", dep: "69", sales: ventes(lot(6, 4000)), periode: PERIODE, genere: "g" });
+  assert.equal(b.iris, undefined); assert.equal(b.irisCouverture, undefined);
+  // champs v2 inchangés
+  assert.deepEqual(Object.keys(b), Object.keys(a).filter(k => k !== "iris" && k !== "irisCouverture"));
+});
+
+test("traiterDepartement : IRIS publiés ; panne IGN → département en échec sans rien écrire ; contours incohérents refusés", async () => {
+  const out = tmp();
+  const r = await avecReseau(stubOk(), () => B.traiterDepartement("69", optsTest(out), [2024, 2025], "g"));
+  assert.equal(r.iris.communes, 1); assert.equal(r.iris.publies, 1); assert.equal(r.iris.hors, 0);
+  const j = JSON.parse(fs.readFileSync(path.join(out, "69", "69383.json"), "utf8"));
+  assert.equal(j.v, 3); assert.equal(j.iris[0].c, "693830101"); assert.equal(j.irisCouverture.iris, 2);
+  const out2 = tmp();
+  await avecReseau(stubOk({ contoursIris: async () => { throw new Error("IGN IRIS 69 : HTTP 503"); } }), async () => {
+    await assert.rejects(B.traiterDepartement("69", optsTest(out2), [2024, 2025], "g"), /IGN IRIS 69/);
+  });
+  assert.equal(fs.existsSync(path.join(out2, "69")), false);
+  // contours décalés (ex. axes inversés) : moins de 80 % des ventes affectées → échec (à partir de 100 ventes)
+  const out3 = tmp();
+  const decales = [carre("693830101", 45.75, 4.84, 45.77, 4.855), carre("693830102", 45.75, 4.855, 45.77, 4.87)];
+  await avecReseau(stubOk({ contoursIris: async () => decales, lireDvf: dvfAn(lot(120, 4000, { date_mutation: "2024-02-14" }), "2024-01-02", "2025-12-30") }), async () => {
+    await assert.rejects(B.traiterDepartement("69", optsTest(out3), [2024, 2025], "g"), /contours incohérents/);
+  });
+  assert.equal(fs.existsSync(path.join(out3, "69")), false);
+  // --no-iris : aucun appel à l'IGN, pas de champ iris
+  const out4 = tmp();
+  let appels = 0;
+  await avecReseau(stubOk({ contoursIris: async () => { appels++; return IRIS_69383; } }), () => B.traiterDepartement("69", optsTest(out4, { iris: false }), [2024, 2025], "g"));
+  assert.equal(appels, 0);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out4, "69", "69383.json"), "utf8")).iris, undefined);
+});
+
+test("--no-iris : meta.json marqué sansIris, propagé par la fusion, publication refusée par garde.js (même forcée)", async () => {
+  const out = path.join(tmp(), "c");
+  const code = await avecReseau(stubOk({ signatureDvf: async () => ({ annees: [2024, 2025], fichiers: {} }) }), () => B.main(["--deps", "69", "--out", out, "--no-dpe", "--no-iris"]));
+  assert.equal(code, 0);
+  const m = JSON.parse(fs.readFileSync(path.join(out, "meta.json"), "utf8"));
+  assert.equal(m.sansIris, true); assert.equal(m.v, 3);
+  assert.equal(verifierBaisse(m, null).ok, false);
+  assert.equal(verifierBaisse(m, { v: 3, communes: 1 }, { forcer: true }).ok, false);
+  assert.match(verifierBaisse(m, null).message, /no-iris/);
+  // fusion : une partie sans IRIS marque l'ensemble
+  const parties = tmp();
+  ecrire(path.join(parties, "1", "communes", "meta.json"), { v: 3, genere: "g", sansIris: true });
+  ecrire(path.join(parties, "1", "communes", "69", "69383.json"), { v: 3 });
+  ecrire(path.join(parties, "2", "communes", "meta.json"), { v: 3, genere: "g" });
+  ecrire(path.join(parties, "2", "communes", "01", "01001.json"), { v: 3 });
+  const dest = path.join(tmp(), "f");
+  fusion(parties, dest);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dest, "meta.json"), "utf8")).sansIris, true);
+  // build complet (avec IRIS) : pas de marque
+  const out2 = path.join(tmp(), "c");
+  await avecReseau(stubOk({ signatureDvf: async () => ({ annees: [2024, 2025], fichiers: {} }) }), () => B.main(["--deps", "69", "--out", out2, "--no-dpe"]));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out2, "meta.json"), "utf8")).sansIris, undefined);
+});
+
+test("reseau.contoursIris : pagination triée, 5 essais, réponses dégradées → erreur", async () => {
+  const rep = j => ({ json: async () => j });
+  const urls = [];
+  const page = (feats, nm) => rep({ type: "FeatureCollection", features: feats, numberMatched: nm });
+  const f = i => carre("69383" + String(i % 10000).padStart(4, "0"), 4, 45, 4.1, 45.1);
+  // deux pages de 5000 + une de 3
+  await avecReseau({ fetchRetry: async (url, o) => { urls.push([url, o.essais]); const s = Number(new URL(url).searchParams.get("startIndex")); return page(Array.from({ length: s < 10000 ? 5000 : 3 }, (_, k) => f(s + k)), 10003); } }, async () => {
+    const r = await B.reseau.contoursIris("69");
+    assert.equal(r.length, 10003);
+  });
+  assert.equal(urls.length, 3);
+  const u = new URL(urls[0][0]);
+  assert.equal(u.searchParams.get("CQL_FILTER"), "code_insee LIKE '69%'");
+  assert.equal(u.searchParams.get("sortBy"), "code_iris");
+  assert.equal(u.searchParams.get("TYPENAMES"), "STATISTICALUNITS.IRIS:contours_iris");
+  assert.equal(urls[0][1], 5);
+  assert.deepEqual(urls.map(x => new URL(x[0]).searchParams.get("startIndex")), ["0", "5000", "10000"]);
+  // plafond de page du serveur inférieur à 5 000 (ici 2 000) : on avance du nombre reçu, rien n'est perdu
+  const vus = [];
+  await avecReseau({ fetchRetry: async url => { const s = Number(new URL(url).searchParams.get("startIndex")); vus.push(s); return page(Array.from({ length: Math.min(2000, 4500 - s) }, (_, k) => f(s + k)), 4500); } }, async () => {
+    assert.equal((await B.reseau.contoursIris("69")).length, 4500);
+  });
+  assert.deepEqual(vus, [0, 2000, 4000]);
+  // Corse et outre-mer : filtre sur le préfixe du département
+  await avecReseau({ fetchRetry: async url => { urls.push([url]); return page([carre("2A0040101", 8, 41, 8.1, 41.1, { code_insee: "2A004" })], 1); } }, async () => {
+    await B.reseau.contoursIris("2A");
+  });
+  assert.equal(new URL(urls[urls.length - 1][0]).searchParams.get("CQL_FILTER"), "code_insee LIKE '2A%'");
+  // réponses dégradées (attentes à 0 : chaque page est reprise 3 fois)
+  const essai = (fn, re) => avecReseau({ fetchRetry: fn, attentesMs: [0, 0, 0, 0] }, () => assert.rejects(B.reseau.contoursIris("69"), re));
+  await essai(async () => null, /404/);
+  await essai(async () => rep({ erreur: 1 }), /sans contours/);
+  await essai(async () => ({ json: async () => { throw new SyntaxError("x"); } }), /illisible/);
+  await essai(async () => page([], 0), /aucun contour/);
+  await essai(async () => page([f(1)], undefined), /numberMatched/);       // total absent (« unknown ») : refusé
+  await essai(async () => page([f(1)], "unknown"), /numberMatched/);
+  await essai(async url => page(new URL(url).searchParams.get("startIndex") === "0" ? [f(1), f(2)] : [], 3), /tronquée/);
+  let n = 0;
+  await essai(async () => page(Array.from({ length: 5000 }, (_, k) => f(k)), n++ ? 9000 : 10000), /modifié/);
+  await essai(async () => { throw new Error("IGN IRIS 69 (0) : HTTP 503"); }, /HTTP 503/);
+  // reprise d'une page dont la lecture échoue une fois (coupure pendant le corps, exception XML en 200) : succès
+  let lectures = 0;
+  await avecReseau({ attentesMs: [0, 0, 0, 0], fetchRetry: async () => (++lectures === 1 ? { json: async () => { throw new SyntaxError("<ows:ExceptionReport>"); } } : page([f(1), f(2)], 2)) }, async () => {
+    assert.equal((await B.reseau.contoursIris("69")).length, 2);
+  });
+  assert.equal(lectures, 2);
+  // échec persistant : 3 reprises de la page, puis erreur
+  let appels = 0;
+  await essai(async () => { appels++; return null; }, /404/);
+  assert.equal(appels, 3);
+  // après un échec, les départements suivants de la même exécution échouent aussitôt (pas de nouvelles attentes)
+  appels = 0;
+  await avecReseau({ attentesMs: [0, 0, 0, 0], fetchRetry: async () => { appels++; throw new Error("IGN IRIS 59 (0) : délai dépassé"); } }, async () => {
+    await assert.rejects(B.reseau.contoursIris("59"), /délai dépassé/);
+    await assert.rejects(B.reseau.contoursIris("62"), /non interrogé, WFS en échec plus tôt/);
+  });
+  assert.equal(appels, 3);
+  assert.equal(B.reseau.ignEnPanne, null); // état restauré hors de l'exécution simulée
+});
+
+test("traiterDepartement : contours IRIS anormaux (format changé, géométries absentes, rejets) → département en échec", async () => {
+  const st = {};
+  A.indexIris([...IRIS_69383, carre("010010000", 5, 46, 5.1, 46.1, { type_iris: "Z" }), { properties: { code_insee: "69383", code_iris: "bad", type_iris: "H" }, geometry: null },
+    carre("693830101", 4, 45, 4.1, 45.1)], st); // doublon
+  assert.deepEqual(st, { contours: 5, z: 1, nonZ: 4, retenus: 2, rejetes: 2 });
+  const essai = (contours, re) => {
+    const out = tmp();
+    return avecReseau(stubOk({ contoursIris: async () => contours }), async () => {
+      await assert.rejects(B.traiterDepartement("69", optsTest(out), [2024, 2025], "g"), re);
+      assert.equal(fs.existsSync(path.join(out, "69")), false);
+    });
+  };
+  // géométries absentes partout : aucun IRIS exploitable (et non « commune non découpée » publiée en silence)
+  await essai(IRIS_69383.map(c => ({ ...c, geometry: null })), /aucun IRIS découpé exploitable/);
+  // tout en type Z (champ type_iris modifié) ou codes au nouveau format
+  await essai(IRIS_69383.map(c => ({ ...c, properties: { ...c.properties, type_iris: "Z" } })), /aucun IRIS découpé exploitable/);
+  await essai(IRIS_69383.map(c => ({ ...c, properties: { ...c.properties, code_iris: "IRIS-" + c.properties.code_iris } })), /aucun IRIS découpé exploitable/);
+  // quelques contours inexploitables au-delà de 1 % (et de 2) : échec
+  const mauvais = Array.from({ length: 3 }, (_, i) => ({ properties: { code_insee: "69383", code_iris: "69383990" + i, type_iris: "H" }, geometry: null }));
+  await essai([...IRIS_69383, ...mauvais], /3 contours inexploitables/);
 });
