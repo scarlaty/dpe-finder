@@ -12,8 +12,8 @@
 <title>DPE Finder</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.min.js" integrity="sha384-/afhbJsRXHGy6vxnKzUwacQTDFat0eLiUZYYZT+ejWlu3RQytlhScgS3zO42xtMj" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.min.js" integrity="sha384-/afhbJsRXHGy6vxnKzUwacQTDFat0eLiUZYYZT+ejWlu3RQytlhScgS3zO42xtMj" crossorigin="anonymous" defer></script>
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/vues.css">
 <link rel="stylesheet" href="css/marche.css">
@@ -225,39 +225,43 @@
   <p id="lbCap"></p>
 </div>
 
-<script src="js/core.js"></script>
-<script src="js/attribution.js"></script>
-<script src="js/glossaire.js"></script>
-<script src="js/formulaires.js"></script>
-<script src="js/cache.js"></script>
-<script src="js/ademe.js"></script>
-<script src="js/parse.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/historique.js"></script>
-<script src="js/travaux.js"></script>
-<script src="js/energie.js"></script>
-<script src="js/technique.js"></script>
-<script src="js/risques.js"></script>
-<script src="js/immeuble.js"></script>
-<script src="js/indices.js"></script>
-<script src="js/export.js"></script>
-<script src="js/favoris.js"></script>
-<script src="js/sauvegarde.js"></script>
-<script src="js/router.js"></script>
-<script src="js/search.js"></script>
-<script src="js/parcelle.js"></script>
-<script src="js/detail.js"></script>
-<script src="js/market.js"></script>
-<script src="js/natures.js"></script>
-<script src="js/valeurverte.js"></script>
-<script src="js/estimer.js"></script>
-<script src="js/verdict.js"></script>
-<script src="js/encadrement.js"></script>
-<script src="js/tension.js"></script>
-<script src="js/investir.js"></script>
-<script src="js/prospection.js"></script>
-<script src="js/passoires.js"></script>
-<script src="js/commune.js"></script>
-<script src="js/comparateur-communes.js"></script>
+<!-- Tous les scripts (Leaflet et proj4 en tête compris) sont en « defer » : téléchargés sans bloquer l'affichage, exécutés dans
+     l'ordre du document avant DOMContentLoaded (aussi en file://). Ne pas mélanger avec un script sans defer : il s'exécuterait avant
+     les autres (core.js suppose proj4 chargé). À la publication, ?v=<empreinte> est ajouté à chaque js/ et css/ (scripts/site/empreintes.js :
+     un index.html neuf ne charge plus d'anciens js/css en cache ; l'inverse reste possible pendant les 10 min de cache de Pages). -->
+<script src="js/core.js" defer></script>
+<script src="js/attribution.js" defer></script>
+<script src="js/glossaire.js" defer></script>
+<script src="js/formulaires.js" defer></script>
+<script src="js/cache.js" defer></script>
+<script src="js/ademe.js" defer></script>
+<script src="js/parse.js" defer></script>
+<script src="js/rules.js" defer></script>
+<script src="js/historique.js" defer></script>
+<script src="js/travaux.js" defer></script>
+<script src="js/energie.js" defer></script>
+<script src="js/technique.js" defer></script>
+<script src="js/risques.js" defer></script>
+<script src="js/immeuble.js" defer></script>
+<script src="js/indices.js" defer></script>
+<script src="js/export.js" defer></script>
+<script src="js/favoris.js" defer></script>
+<script src="js/sauvegarde.js" defer></script>
+<script src="js/router.js" defer></script>
+<script src="js/search.js" defer></script>
+<script src="js/parcelle.js" defer></script>
+<script src="js/detail.js" defer></script>
+<script src="js/market.js" defer></script>
+<script src="js/natures.js" defer></script>
+<script src="js/valeurverte.js" defer></script>
+<script src="js/estimer.js" defer></script>
+<script src="js/verdict.js" defer></script>
+<script src="js/encadrement.js" defer></script>
+<script src="js/tension.js" defer></script>
+<script src="js/investir.js" defer></script>
+<script src="js/prospection.js" defer></script>
+<script src="js/passoires.js" defer></script>
+<script src="js/commune.js" defer></script>
+<script src="js/comparateur-communes.js" defer></script>
 </body>
 </html>
