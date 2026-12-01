@@ -28,6 +28,7 @@ Une annonce immobilière affiche une consommation, des émissions de GES, une su
 | Savoir si un logement pourra encore être loué (loi Climat et Résilience) | Repérer les passoires énergétiques d'un secteur |
 | Estimer un bien sans DPE à partir des ventes voisines | Mesurer l'écart de prix selon l'étiquette DPE |
 | Comparer plusieurs biens côte à côte | Exporter en CSV, imprimer avec le logo de l'agence |
+| Repérer sur les portails les baisses de prix et les annonces republiées | Comparer les prix au m² des communes d'une métropole |
 
 > Les chiffres sont indicatifs : ce n'est **pas une expertise** ni un conseil en investissement.
 
@@ -70,6 +71,7 @@ Loyer estimé selon le type et le nombre de pièces, **rendement brut et net** (
 
 - **Encadrement des loyers** (Paris, Lyon-Villeurbanne, Lille-Hellemmes-Lomme, Bordeaux, Montpellier, Grenoble, Est Ensemble, Plaine Commune, Pays basque) : arrêté en vigueur à la date du jour, zone trouvée à partir de l'adresse (ou choisie, ou fourchette de toutes les zones), loyer de référence, majoré et minoré en €/m² **hors charges**, **plafond mensuel** = majoré × surface, mention du complément de loyer. Option « utiliser le plafond comme loyer » pour le rendement et le cash-flow. Statut juridique daté (prolongation de deux ans adoptée le 19/11/2026) ; seul l'arrêté préfectoral fait foi. Le même bloc figure sur la fiche du bien (onglet Marché), avec l'époque déduite du DPE et un lien vers Investir prérempli.
 - **Zonage A/B/C** de la commune (repère de tension du marché).
+- **Tension locative** (bloc repliable) : zone tendue selon le zonage dit « TLV » du ministère (décret du 22/12/2025) et ses conséquences (préavis, taxe sur les logements vacants, encadrement de l'évolution des loyers à la relocation), part de logements vacants, de résidences secondaires, de résidences principales louées (dont HLM) et évolution de la population (recensement INSEE 2023), comparées à la ville (pour un arrondissement), au département et à la France. Aucun indice synthétique : ces chiffres ne mesurent ni les loyers ni le délai de relocation.
 - **Financement et fiscalité** (bloc repliable) : mensualité, assurance emprunteur, vacance, gestion, PNO, charges non récupérables, **cash-flow** et effort d'épargne, repères HCSF (35 %, 25 ans), impôt estimé et **rendement net-net** en micro-foncier, régime réel et micro-BIC meublé (barèmes des revenus 2026, datés et sourcés). Simulation simplifiée, hors situation personnelle : pas un conseil fiscal.
 
 ### 6. Le marché d'une commune
@@ -78,6 +80,10 @@ Loyer estimé selon le type et le nombre de pièces, **rendement brut et net** (
 |---|---|
 | ![Onglet Commune : prix médians et évolution trimestrielle](docs/captures/07-commune.png) | Prix médian récent et sur 5 ans, **évolution trimestrielle**, prix par nombre de pièces, **classement des rues**. |
 | ![Carte du prix au m² par section cadastrale et valeur verte de la commune](docs/captures/08-commune-carte.png) | **Carte du prix au m² par section cadastrale** et **valeur verte de la commune** : écart de prix selon l'étiquette DPE, calculé sur l'ensemble des ventes. |
+
+**Tension locative** de la commune (le même bloc que dans Investir), avec en plus le **taux de rotation** : ventes par année complète rapportées au parc de logements.
+
+**Comparateur de communes** (`#/communes`, lien « Comparer plusieurs communes » de l'onglet) : communes choisies une à une ou toutes celles d'une intercommunalité (ex. Métropole Européenne de Lille), Paris, Lyon et Marseille étant détaillées par arrondissement ; une ligne par commune et par type (appartement, maison) avec la médiane au m² sur 24 mois, la fourchette, le nombre de ventes, l'**évolution sur 1 et 3 ans** et l'**écart à la médiane du groupe** pour repérer les secteurs sous le niveau des voisins (un prix bas n'est pas forcément une affaire). Tri sur toutes les colonnes, lignes de moins de 30 ventes signalées ou masquables, détail par section cadastrale et par rue, export CSV, état dans l'URL.
 
 ### 7. Prospection et gisement de passoires
 
@@ -100,9 +106,15 @@ Interface pensée pour le téléphone : tableaux en cartes, cibles tactiles de 4
 
 *Captures réalisées à Lyon 3e ; les adresses sont volontairement floutées.*
 
-### 9. Extension navigateur (Leboncoin, SeLoger)
+### 9. Extension navigateur (Leboncoin, SeLoger, PAP)
 
-Sur une annonce de vente que vous consultez, un panneau affiche le **prix au m² face aux ventes DVF de la commune** (médiane et moitié centrale des ventes, ajustement selon l'étiquette DPE comme sur le site), l'**historique des prix vus** sur votre ordinateur (baisses en € et en %), l'**ancienneté** de l'annonce (« en ligne depuis N jours », annonce remontée) et les **republications probables** (même empreinte DPE sous une autre annonce déjà vue), avec un bouton vers l'analyse complète dans DPE Finder. L'extension lit seulement la page affichée, n'interroge jamais les portails et garde tout dans le navigateur. **Téléchargement (Chrome, Edge, Firefox) et guides d'installation : [page Extension navigateur](https://scarlaty.github.io/dpe-finder/extension.html)** (installation manuelle en mode développeur tant que l'extension n'est pas sur les magasins). Autorisations et limites : [extension/README.md](extension/README.md) · [confidentialité](https://scarlaty.github.io/dpe-finder/confidentialite.html).
+Sur une annonce de vente que vous consultez, un panneau affiche le **prix au m² face aux ventes DVF de la commune** (médiane et moitié centrale des ventes, ajustement selon l'étiquette DPE comme sur le site), l'**historique des prix vus** sur votre ordinateur (baisses en € et en %), l'**ancienneté** de l'annonce (« en ligne depuis N jours », annonce remontée) et les **republications probables** (même empreinte DPE sous une autre annonce déjà vue), avec un bouton vers l'analyse complète dans DPE Finder.
+
+- **Badges dans les résultats de recherche** (Leboncoin, SeLoger) : sous chaque annonce de la page affichée, position face au marché de la commune (« sous le marché −12 % », « dans la fourchette »…) et rappel de l'historique (annonce suivie, baisse depuis la première visite). Désactivables dans le menu.
+- **Section « Investir »** du panneau (repliée par défaut) : loyer d'annonce estimé, plafond de l'**encadrement des loyers** dans les communes encadrées (zone trouvée par la position de l'annonce si elle est précise), rendements brut et net, cash-flow avant impôt avec hypothèses modifiables, et bouton « Ouvrir dans Investir » prérempli.
+- **Vente DVF probable** : pour une annonce suivie placée à la rue près (Leboncoin avec adresse, PAP), recherche espacée dans les ventes DVF publiées, à partir de 4 mois après la publication ; une seule vente compatible donne « vendue probablement le … à … € (écart avec le dernier prix affiché) », avec un niveau de confiance. Désactivable dans le menu.
+
+L'extension lit seulement la page affichée, n'interroge jamais les portails et garde tout dans le navigateur. **Téléchargement (Chrome, Edge, Firefox) et guides d'installation : [page Extension navigateur](https://scarlaty.github.io/dpe-finder/extension.html)** (installation manuelle en mode développeur tant que l'extension n'est pas sur les magasins). Autorisations et limites : [extension/README.md](extension/README.md) · [confidentialité](https://scarlaty.github.io/dpe-finder/confidentialite.html).
 
 ---
 
@@ -129,16 +141,18 @@ flowchart LR
 | Source | Usage | Licence |
 |---|---|---|
 | [ADEME – DPE logements existants](https://data.ademe.fr/datasets/dpe03existant), DPE avant juillet 2021, audits énergétiques | DPE, historique, travaux, prospection | Licence Ouverte 2.0 |
-| [DVF – DGFiP / Etalab](https://app.dvf.etalab.gouv.fr/) | Ventes immobilières | Licence Ouverte 2.0 |
+| [DVF – DGFiP / Etalab](https://app.dvf.etalab.gouv.fr/) | Ventes immobilières ; vente probable d'une annonce suivie (extension) | Licence Ouverte 2.0 |
 | [INSEE – indices des prix des logements anciens](https://www.insee.fr/fr/statistiques/serie/010567059) | Actualisation des prix | Licence Ouverte 2.0 |
-| [Carte des loyers](https://www.data.gouv.fr/fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2024/) et rendement locatif (data.gouv) | Loyers, rendement | Licence Ouverte 2.0 |
+| [INSEE – recensement de la population 2023](https://portail-api.insee.fr/) (API Melodi, `DS_RP_SERIE_HISTORIQUE`, `DS_RP_LOGEMENT_PRINC`) | Tension locative : vacance, résidences secondaires, locataires, population, rotation | Licence Ouverte 2.0 |
+| [Carte des loyers](https://www.data.gouv.fr/fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2024/) et rendement locatif (data.gouv) | Loyers, rendement (site et extension) | Licence Ouverte 2.0 |
 | [Registre national des copropriétés](https://www.data.gouv.fr/fr/datasets/registre-national-dimmatriculation-des-coproprietes/) | Syndic, lots | Licence Ouverte 2.0 |
 | [Géorisques](https://www.georisques.gouv.fr/) | Risques naturels et technologiques | Licence Ouverte 2.0 |
-| [IGN Géoplateforme](https://geoservices.ign.fr/), [API Carto cadastre](https://apicarto.ign.fr/api/doc/cadastre), [cadastre Etalab](https://cadastre.data.gouv.fr/) | Orthophotos, géocodage, parcelles, sections | Licence Ouverte 2.0 |
+| [IGN Géoplateforme](https://geoservices.ign.fr/), [API Carto cadastre](https://apicarto.ign.fr/api/doc/cadastre), [cadastre Etalab](https://cadastre.data.gouv.fr/) | Orthophotos, géocodage, parcelles, sections ; API Carto aussi dans l'extension (vente probable) | Licence Ouverte 2.0 |
 | [geo.api.gouv.fr](https://geo.api.gouv.fr/) | Communes, départements | Licence Ouverte 2.0 |
 | [Panoramax](https://panoramax.fr/) | Photos de rue | Licence Ouverte 2.0 |
 | [Zonage A/B/C](https://www.data.gouv.fr/fr/datasets/656715871172d08f8f680063/) (ministère du Logement, data.gouv) | Tension du marché de la commune | Licence Ouverte 2.0 |
-| [Loyer Conforme – encadrement des loyers](https://loyerconforme.com/open-data/encadrement-des-loyers) (producteur privé, agrégation des arrêtés préfectoraux) | Loyers de référence, zones, arrêtés | **ODbL** — attribution « Loyer Conforme, ODbL » affichée dans l'application |
+| [Zonage TLV](https://www.data.gouv.fr/datasets/liste-des-communes-selon-le-zonage-tlv-1) (ministère de la Transition écologique, data.gouv) | Zone tendue de la commune | Licence Ouverte 2.0 |
+| [Loyer Conforme – encadrement des loyers](https://loyerconforme.com/open-data/encadrement-des-loyers) (producteur privé, agrégation des arrêtés préfectoraux) | Loyers de référence, zones, arrêtés (site et extension) | **ODbL** — attribution « Loyer Conforme, ODbL » affichée dans l'application et l'extension |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Fond de plan | ODbL |
 | Esri World Imagery | Fond satellite | Conditions Esri |
 
@@ -185,7 +199,7 @@ python -m http.server 8000    # puis http://localhost:8000/#/commune?insee=69383
 
 ## Développement
 
-Aucune étape de build : `index.html` charge des scripts classiques (`js/core.js`, `cache.js`, `ademe.js`, `parse.js`, `rules.js`, `historique.js`, `travaux.js`, `energie.js`, `risques.js`, `immeuble.js`, `indices.js`, `export.js`, `favoris.js`, `router.js`, `search.js`, `parcelle.js`, `detail.js`, `market.js`, `natures.js`, `valeurverte.js`, `estimer.js`, `verdict.js`, `encadrement.js`, `investir.js`, `prospection.js`, `passoires.js`, `commune.js`, dans l'ordre d'`index.html`) et les feuilles de style de `css/`.
+Aucune étape de build : `index.html` charge des scripts classiques (`js/core.js`, `formulaires.js`, `cache.js`, `ademe.js`, `parse.js`, `rules.js`, `historique.js`, `travaux.js`, `energie.js`, `technique.js`, `risques.js`, `immeuble.js`, `indices.js`, `export.js`, `favoris.js`, `sauvegarde.js`, `router.js`, `search.js`, `parcelle.js`, `detail.js`, `market.js`, `natures.js`, `valeurverte.js`, `estimer.js`, `verdict.js`, `encadrement.js`, `tension.js`, `investir.js`, `prospection.js`, `passoires.js`, `commune.js`, `comparateur-communes.js`, dans l'ordre d'`index.html`) et les feuilles de style de `css/`.
 
 Les fonctions métier (lecture d'annonce, règles DPE et recalcul 2026, score, rapprochement vente ↔ DPE, pondération des comparables, rendements, agrégats par commune…) sont testées :
 
@@ -205,5 +219,7 @@ Feuille de route : [ROADMAP.md](ROADMAP.md).
 - Ventes DVF sur les 5 dernières années, avec environ 6 mois de décalage ; pas de DVF en Alsace-Moselle (livre foncier) ni à Mayotte.
 - Prix au m² calculé sur les ventes d'un seul logement ; le prix DVF inclut les dépendances vendues avec (option pour les déduire).
 - Loyers d'annonce, charges comprises, et non loyers signés. Encadrement des loyers : valeurs hors charges issues d'un agrégateur privé (Loyer Conforme), indicatives ; un territoire dont l'arrêté est échu affiche les dernières valeurs connues avec un avertissement.
+- Tension locative : recensement au 1er janvier 2023, zonage TLV en géographie 2025 (seule la liste annexée au décret fait foi) ; rotation sous-estimée (ventes d'un seul logement, parc HLM compris). Comparateur : évolutions approchées à partir des médianes trimestrielles.
+- Extension : structure des pages de portails relevée sur peu d'exemples (PAP sur une seule page) ; la vente DVF retrouvée n'est qu'une correspondance probable, publiée environ 6 mois après la signature.
 - Fiscalité simplifiée : taux marginal saisi, première année, sans LMNP au réel ni plafond de déficit majoré pour rénovation énergétique.
 - Le champ « étage » de l'ADEME est souvent mal renseigné ; la couverture Panoramax est inégale hors des villes.

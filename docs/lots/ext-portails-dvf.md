@@ -118,8 +118,7 @@ section cadastrale ; code postal si besoin), fréquence, désactivation. Firefox
 
 ## Limites
 
-- Version du manifeste inchangée (0.8.0, consigne du lot) : les nouveaux hôtes (pap.fr, apicarto, DVF) feront demander à Chrome
-  l'acceptation des nouvelles autorisations à la mise à jour ; à faire avec le changement de version et les notes de version.
+- Version du manifeste passée à 0.9.0 à l'intégration (lot 9) : les nouveaux hôtes (pap.fr, apicarto, DVF) sont à accepter à la mise à jour, signalé dans `extension.html`.
 - Une mutation qui s'étend à une section non lue (au-delà des 4 sections ou dans une autre commune) peut encore être vue tronquée.
 
 - PAP : structure relevée sur une seule page ; un changement du JSON-LD ou des classes fait retomber sur le repli (fiabilité faible).

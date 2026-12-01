@@ -1,6 +1,6 @@
 # Extension : badges « position vs marché » dans les pages de résultats
 
-Branche `feature/ext-badges-listes`. À reporter dans README.md et ROADMAP.md lors de la fusion (non modifiés ici).
+Branche `feature/ext-badges-listes`. Reporté au README et à la ROADMAP (lot 9) ; extension 0.9.0.
 
 ## Fonctionnalité
 
