@@ -2,14 +2,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const I = require("../js/investir.js");
 const FM = require("../js/formulaires.js");
+const { peremption } = require("./_peremption");
 Object.assign(globalThis, { formCommuneErreur: FM.formCommuneErreur, formMontantOk: FM.formMontantOk });
 
 const proche = (a, b, eps = 0.01) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`);
 
-test("INV_FISCAL : rappel de maintenance (millésime de moins de 18 mois)", () => {
+test("INV_FISCAL : rappel de maintenance (millésime de moins de 18 mois)", t => {
   // Échoue 18 mois après le 1er janvier de l'année des revenus du barème : revoir INV_FISCAL après la loi de finances.
   const debut = new Date(I.INV_FISCAL.millesime, 0, 1), limite = new Date(debut); limite.setMonth(limite.getMonth() + 18);
-  assert.ok(new Date() < limite, `INV_FISCAL (revenus ${I.INV_FISCAL.millesime}) a plus de 18 mois : mettre à jour les barèmes et leurs sources.`);
+  peremption(t, new Date() < limite, `INV_FISCAL (revenus ${I.INV_FISCAL.millesime}) a plus de 18 mois : mettre à jour les barèmes et leurs sources.`);
   assert.match(I.INV_FISCAL.verifie_le, /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(I.INV_FISCAL.source.length >= 3 && I.INV_FISCAL.source.every(s => /^https:\/\/www\.(service-public\.gouv|impots\.gouv|legifrance\.gouv|assemblee-nationale)\.fr\//.test(s.url) && s.lib));
 });

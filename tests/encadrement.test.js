@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { peremption } = require("./_peremption");
 const fs = require("node:fs");
 const path = require("node:path");
 const E = require("../js/encadrement.js");
@@ -174,10 +175,10 @@ test("ENC_STATUT : statut juridique daté, sourcé, prolongation mentionnée", (
   assert.equal(E.ENC_ATTRIBUTION, "Loyer Conforme, ODbL");
 });
 
-test("ENC_STATUT : péremption — revérifier le statut juridique de l'encadrement tous les 30 jours", () => {
+test("ENC_STATUT : péremption — revérifier le statut juridique de l'encadrement tous les 30 jours", t => {
   const age = E.encStatutAge(new Date());
   assert.ok(age >= 0, `ENC_STATUT.verifie_le (${E.ENC_STATUT.verifie_le}) est dans le futur.`);
-  assert.ok(age <= E.ENC_STATUT_MAX_JOURS, `ENC_STATUT vérifié il y a ${age} jours (plus de ${E.ENC_STATUT_MAX_JOURS}) : revérifier le statut juridique de l'encadrement des loyers (Légifrance, Journal officiel), puis mettre à jour ENC_STATUT (texte, résumé, source, verifie_le) dans js/encadrement.js et relancer node scripts/extension/sync.js.`);
+  peremption(t, age <= E.ENC_STATUT_MAX_JOURS, `ENC_STATUT vérifié il y a ${age} jours (plus de ${E.ENC_STATUT_MAX_JOURS}) : revérifier le statut juridique de l'encadrement des loyers (Légifrance, Journal officiel), puis mettre à jour ENC_STATUT (texte, résumé, source, verifie_le) dans js/encadrement.js et relancer node scripts/extension/sync.js.`);
 });
 
 test("encStatutAge : bornes du test de péremption ; encStatutHtml replié", () => {

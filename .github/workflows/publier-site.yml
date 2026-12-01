@@ -34,7 +34,10 @@ jobs:
         with:
           node-version: 22
       # Aucun déploiement si un test échoue (copies extension/lib/, noms globaux, version de la page extension…).
+      # Rappels de péremption (barèmes, statut juridique) : avertissement ici, échec sur les PR (tests.yml).
       - name: Tests
+        env:
+          PEREMPTION: avertir
         run: |
           node scripts/extension/sync.js --check
           node --test tests/*.test.js
