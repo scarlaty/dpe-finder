@@ -45,6 +45,9 @@ function lbcDepuisNextData(texteJson, url) {
     inseeIndice: val("district_id"), // probablement le code INSEE, non garanti : seulement un indice pour geo.api.gouv.fr, jamais stocké
     lat: typeof loc.lat === "number" ? loc.lat : null,
     lng: typeof loc.lng === "number" ? loc.lng : null,
+    // Position à la rue près si l'annonceur a donné une adresse (location.source « address », type « street » / « address » /
+    // « housenumber ») ; sinon centre de la commune.
+    precPos: loc.source === "address" && /^(street|address|housenumber)$/.test(String(loc.type || "")) ? "rue" : "commune",
     datePub: ad.first_publication_date,
     dateMaj: ad.index_date,
     oldPrice: val("old_price"),

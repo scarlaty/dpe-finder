@@ -2,13 +2,15 @@
 
 *Version du 1er décembre 2026. Page publiée : https://scarlaty.github.io/dpe-finder/confidentialite.html*
 
-L'extension DPE Finder affiche, sur les annonces de vente de Leboncoin et de SeLoger que **vous consultez vous-même**, une analyse
-du prix (comparé aux ventes DVF de la commune), l'historique des prix que vous avez vus et les republications probables.
+L'extension DPE Finder affiche, sur les annonces de vente de Leboncoin, de SeLoger et de PAP que **vous consultez vous-même**, une
+analyse du prix (comparé aux ventes DVF de la commune), l'historique des prix que vous avez vus, les republications probables et,
+plus tard, la vente probable du bien si elle a été publiée dans les données publiques DVF.
 
 ## Ce que l'extension lit
 
 - Uniquement la page d'annonce affichée dans votre onglet, au moment où vous la consultez : prix, surface, pièces, type de bien,
-  étiquettes et valeurs du DPE, code postal, commune, dates de publication et de mise à jour, ancien prix affiché par le portail.
+  étiquettes et valeurs du DPE, code postal, commune, dates de publication et de mise à jour, ancien prix affiché par le portail,
+  position de l'annonce (point sur le plan du portail) et sa précision.
 - Sur une page de **résultats de recherche** que vous affichez (badges « position vs marché », désactivables dans le menu de
   l'extension) : les annonces visibles de cette page (identifiant, prix, surface, type de bien, étiquette DPE si elle est fournie, code
   postal, commune). Rien de ces listes n'est conservé, et l'historique n'est que consulté, jamais complété.
@@ -20,7 +22,10 @@ du prix (comparé aux ventes DVF de la commune), l'historique des prix que vous 
 
 - Dans le stockage local de votre navigateur (`storage.local`), sur votre ordinateur seulement : pour chaque annonce vue, son
   identifiant et son adresse sur le portail, les critères ci-dessus, la date de première et de dernière visite et les prix vus.
-- **Ni description, ni photo, ni titre, ni coordonnées, ni coordonnées de l'annonceur** ne sont conservés.
+- Si le portail place l'annonce **à la rue près** (Leboncoin quand l'annonceur a donné une adresse, PAP), sa position **arrondie à
+  environ 100 m** (3 décimales) ; jamais la position précise, ni celle d'une annonce placée au quartier ou à la commune. Et le
+  résultat de la dernière recherche de sa vente DVF (date, prix, surface, position de la vente publiée, niveau de confiance).
+- **Ni description, ni photo, ni titre, ni coordonnées de l'annonceur** ne sont conservés.
 - 2 000 annonces au plus : au-delà, les moins récemment vues sont effacées.
 - Un cache des statistiques des communes des annonces consultées (données publiques, mais la liste révèle les communes consultées ; 40 au plus), effacé au-delà de 7 jours dès que l'extension est active ; et des préférences d'affichage (panneau replié ou non, badges des résultats activés ou non).
 - Le menu de l'extension permet de supprimer une annonce, de tout effacer, d'exporter ou d'importer l'historique (fichier JSON
@@ -35,8 +40,24 @@ Pour comparer le prix aux ventes de la commune, l'extension envoie :
 | `geo.api.gouv.fr` (API Géo de l'État) | le **code postal** de l'annonce (page de résultats : de chacune des communes de la liste, 12 au plus par page) | trouver le code INSEE de la commune |
 | `scarlaty.github.io` (site DPE Finder, hébergé par GitHub Pages) | le **code INSEE** (dans l'adresse du fichier demandé) | télécharger les statistiques publiques de la commune |
 
+Pour rechercher la **vente probable** d'une annonce suivie placée à la rue près (case « Rechercher la vente des annonces suivies dans
+DVF » du menu, cochée par défaut et décochable), l'extension envoie en plus, **une fois par semaine au plus et par annonce**,
+seulement à partir de 4 mois après sa publication et jusqu'à 18 mois après votre dernière visite (une recherche sans résultat n'est
+refaite qu'au bout de 30 jours), par lots de 3 annonces au plus espacés d'au moins 6 heures (à l'ouverture du menu de l'extension ou
+au démarrage du navigateur) :
+
+| Destinataire | Donnée envoyée | Pourquoi |
+|---|---|---|
+| `apicarto.ign.fr` (API Carto de l'IGN, cadastre) | un **rectangle d'environ 500 m** autour de la position arrondie de l'annonce | trouver les sections cadastrales voisines |
+| `app.dvf.etalab.gouv.fr` (API DVF d'Etalab, la même que le site DPE Finder) | le **code INSEE** de la commune et le **code de section cadastrale** (4 sections au plus) | télécharger les ventes publiques de ces sections |
+| `geo.api.gouv.fr` | le **code postal**, si la commune n'est pas déjà connue | trouver le code INSEE |
+
+La comparaison (même commune, même type, surface à ±5 %, vente postérieure à la 1re publication, à moins de 250 m, prix plausible)
+est faite dans votre navigateur ; le résultat (« correspondance probable », avec un niveau de confiance) n'est qu'une probabilité.
+Les ventes ne sont publiées dans DVF qu'environ 6 mois après la signature, par mises à jour semestrielles.
+
 Ces services reçoivent aussi, comme pour toute requête web, votre adresse IP ; l'extension n'envoie ni cookie ni en-tête
-`Referer`. Aucune autre donnée (prix, surface, adresse de l'annonce, historique) ne quitte votre navigateur. Il n'y a **aucun
+`Referer`. Aucune autre donnée (prix, surface, identifiant ou adresse de l'annonce, historique) ne quitte votre navigateur. Il n'y a **aucun
 serveur propre à l'extension**, aucun compte, aucune mesure d'audience, aucune publicité, aucune revente de données.
 
 Le bouton « Analyse complète dans DPE Finder » ouvre le site dans un nouvel onglet avec les critères de l'annonce dans le
@@ -46,11 +67,16 @@ son pied de page.
 ## Autorisations demandées
 
 - `storage` : historique local décrit ci-dessus.
-- Accès à `www.leboncoin.fr` et `www.seloger.com` : lire la page d'annonce affichée et suivre la navigation interne du portail.
-- Accès à `geo.api.gouv.fr` et `scarlaty.github.io` : les deux requêtes décrites ci-dessus.
+- Accès à `www.leboncoin.fr`, `www.seloger.com` et `www.pap.fr` : lire la page d'annonce affichée et suivre la navigation interne
+  du portail (aucune requête vers ces sites).
+- Accès à `geo.api.gouv.fr`, `scarlaty.github.io`, `apicarto.ign.fr` et `app.dvf.etalab.gouv.fr` : les requêtes décrites ci-dessus.
 
 Sous Firefox, la déclaration de collecte de données indique « contenu des sites web » (`websiteContent`) : c'est l'envoi du code
-postal et du code INSEE décrit ci-dessus.
+postal, du code INSEE, de la section cadastrale et de la position arrondie de l'annonce décrit ci-dessus.
+
+Le bouton « Voir la vente dans DPE Finder » ouvre l'onglet Estimer du site centré sur la vente DVF retenue (position publique de la
+vente, dans le fragment de l'adresse, non transmis au serveur) ; le site interroge alors lui-même le cadastre et DVF autour de cette
+vente.
 
 ## Contact
 

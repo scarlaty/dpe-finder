@@ -9,6 +9,7 @@
 // - lib/site.js  : déclarations de premier niveau extraites par leur nom (valeur verte de la commune, ajustement DPE, verdict).
 //   Une déclaration s'étend de sa première ligne à la ligne qui précède la prochaine ligne non vide commençant en colonne 0 par
 //   autre chose que « } », « ) » ou « ] » (convention de style du dépôt : le corps est indenté).
+// - lib/dvf.js   : même principe, extraits de js/market.js (sections cadastrales, ventes DVF), chargés par l'arrière-plan seulement.
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -22,6 +23,11 @@ const EXTRAITS = [
   ["js/estimer.js", ["EST_VV_MIN", "EST_GROUPES", "EST_Z95", "estGroupeEtiq", "estNb", "estGroupesDe", "estGroupesCommune", "estPct",
     "estFacteurInclus", "estErreurType", "estAjustementDpe", "estAppliquerAjustement"]],
   ["js/verdict.js", ["VD_M2_MIN", "vdEur", "vdPct", "verdictCalcul"]],
+];
+// lib/dvf.js (arrière-plan seulement) : sections cadastrales autour d'un point et ventes DVF d'un seul logement (js/market.js),
+// pour l'écart annonce / vente DVF (core/dvf.js).
+const EXTRAITS_DVF = [
+  ["js/market.js", ["bboxCadastre", "geomBbox", "distToBbox", "sectionsFromFeatures", "DVF_ABSENT", "dvfIndisponible", "dv", "dn", "toSales", "carrezOf"]],
 ];
 
 const ENTETE = src => `// FICHIER GÉNÉRÉ par scripts/extension/sync.js à partir de ${src} : ne pas modifier à la main.\n`;
@@ -38,7 +44,7 @@ function extraireDeclaration(source, nom, fichier = "") {
   return lignes.slice(debut, fin).join("\n");
 }
 
-// Contenu attendu de chaque copie : { "parse.js": texte, "site.js": texte }.
+// Contenu attendu de chaque copie : { "parse.js": texte, "site.js": texte, "dvf.js": texte }.
 function copiesAttendues() {
   const lire = f => fs.readFileSync(path.join(RACINE, f), "utf8").replace(/\r\n/g, "\n");
   const out = {};
@@ -53,6 +59,16 @@ function copiesAttendues() {
   }
   site += `\nif (typeof module !== "undefined") module.exports = { ${noms.join(", ")} };\n`;
   out["site.js"] = site;
+  let dvf = `// FICHIER GÉNÉRÉ par scripts/extension/sync.js : ne pas modifier à la main.\n`
+    + `// Fonctions pures du site DPE Finder recopiées à l'identique (sections cadastrales autour d'un point, ventes DVF d'un seul logement).\n`;
+  const nomsDvf = [];
+  for (const [f, liste] of EXTRAITS_DVF) {
+    const src = lire(f);
+    dvf += `\n// ---- ${f}\n`;
+    for (const nom of liste) { dvf += extraireDeclaration(src, nom, f) + "\n"; nomsDvf.push(nom); }
+  }
+  dvf += `\nif (typeof module !== "undefined") module.exports = { ${nomsDvf.join(", ")} };\n`;
+  out["dvf.js"] = dvf;
   return out;
 }
 
@@ -83,4 +99,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { extraireDeclaration, copiesAttendues, copiesPerimees, EXTRAITS };
+module.exports = { extraireDeclaration, copiesAttendues, copiesPerimees, EXTRAITS, EXTRAITS_DVF };

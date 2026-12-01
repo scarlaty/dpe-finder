@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Script de contenu principal : détecte une page d'annonce (Leboncoin, SeLoger), lit la page affichée, enregistre la vue (service
+// Script de contenu principal : détecte une page d'annonce (Leboncoin, SeLoger, PAP), lit la page affichée, enregistre la vue (service
 // worker), affiche le panneau puis la comparaison avec la commune.
 // Navigation interne (SPA) : message « url » du service worker (tabs.onUpdated), popstate, changement de <title>, et vérification de
 // l'URL chaque seconde ; anti-rebond ; le panneau est refait quand l'id d'annonce change. Aucune requête vers le portail.
@@ -44,7 +44,8 @@
     const prix = document.querySelector('[data-qa-id="adview_price"]');
     const blocs = [...document.querySelectorAll(BLOCS)].map(el => (el.innerText || el.textContent || "").slice(0, 10000)).join("\n").slice(0, 30000);
     return { url, scripts, criteres, prixTexte: prix ? (prix.innerText || prix.textContent || "").slice(0, 200) : "",
-      titre: document.title.slice(0, 300), texteVisible: blocs };
+      titre: document.title.slice(0, 300), texteVisible: blocs,
+      pap: typeof papInstantane === "function" ? papInstantane(document, url) : null }; // PAP : éléments propres à l'annonce
   }
   // Empreinte de l'affichage : tant qu'elle est celle de l'annonce lue précédemment, l'affichage n'a pas encore changé.
   const signature = inst => JSON.stringify([inst.criteres, inst.prixTexte, inst.titre, inst.texteVisible.slice(0, 2000)]);
@@ -86,6 +87,7 @@
       if (!valide()) return;
       let inst = null;
       try { inst = instantane(url); lu = extLire(inst); } catch (e) { lu = null; }
+      if (lu && lu.horsVente) break; // PAP : location, hors du champ de l'extension
       sig = inst ? signature(inst) : null;
       const ancienne = lu && lu.annonce.source !== "json" && extAffichageAncien(vus, sig, cle);
       if (!ancienne) extMemoriser(vus, sig, cle);
@@ -93,19 +95,22 @@
       if (lu && lu.annonce.prix && lu.annonce.surface) break;
     }
     if (!valide()) return;
+    if (lu && lu.horsVente) { ExtPanneau.retirer(); return; }
     if (!lu || (!lu.annonce.prix && !lu.annonce.surface)) {
       cleAffichee = null; // nouvelle tentative possible (bouton, ou prochain signal de navigation)
       ExtPanneau.rendre({ annonce: null, relire: true, message: "Annonce non lue : page encore en chargement ou format non reconnu." }, actions);
       return;
     }
     const a = lu.annonce;
-    const { description, lat, lng, inseeIndice, ...transmis } = a; // ni description ni coordonnées ne quittent le script de contenu
+    const { description, lat, lng, inseeIndice, precPos, ...transmis } = a; // ni description ni coordonnées précises ne quittent le script de contenu
+    const pos = extPosApprox(a); // position arrondie (≈ 100 m), seulement si le portail la donne à la rue près : écart annonce / vente DVF
+    if (pos) transmis.pos = pos;
     vue.annonce = a; vue.lecture = lu;
     const histo = await envoyer({ t: "vu", annonce: transmis });
     if (!valide()) return;
     vue.histo = histo && !histo.erreur ? histo : { erreur: (histo && histo.erreur) || "stockage indisponible" };
     ExtPanneau.rendre(vue, actions);
-    const m = await envoyer({ t: "marche", annonce: { cp: a.cp, ville: a.ville, insee: inseeIndice } });
+    const m = await envoyer({ t: "marche", annonce: { cp: a.cp, ville: a.ville, insee: inseeIndice }, cle }); // cle : code INSEE validé gardé dans l'historique
     if (!valide()) return;
     if (!m) vue.marche = { erreur: "indisponible", message: "Données de la commune indisponibles." };
     else if (m.erreur) vue.marche = m;

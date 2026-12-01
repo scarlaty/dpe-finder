@@ -12,6 +12,8 @@ li .d { flex: 1; min-width: 0; }
 li a { color: var(--acc); text-decoration: none; font-weight: 600; }
 li a:hover, li a:focus-visible { text-decoration: underline; }
 .baisse { color: var(--vert); font-weight: 600; }
+.dvf { color: var(--texte); font-weight: 600; }
+li a.lien { font-weight: 400; text-decoration: underline; }
 button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--bord); background: transparent; color: var(--texte); padding: 3px 8px; }
 button:hover { border-color: var(--doux); }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }

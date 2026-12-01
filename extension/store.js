@@ -1,16 +1,20 @@
 // ---------------------------------------------------------------------------
 // Historique local des annonces vues (storage.local, clé « historique ») : logique pure + accès au stockage.
 // Utilisé par le service worker (seul à écrire : les écritures sont sérialisées) et par les tests Node.
-// Aucune description, photo, titre ni coordonnée n'est conservé : seulement les critères utiles aux empreintes et à l'historique des prix.
+// Aucune description, photo ni titre n'est conservé : seulement les critères utiles aux empreintes et à l'historique des prix ; la
+// position de l'annonce seulement si le portail la donne à la rue près, arrondie à ≈ 100 m (recherche de la vente DVF, core/dvf.js).
 // État : { v: 1, annonces: { "<site>:<id>": entrée } } ;
 // entrée : { cle, site, id, url, type, surface, pieces, dpe, ges, conso, gesVal, cp, ville, insee, datePub, dateMaj, oldPrice,
-//   prem (1re vue, « AAAA-MM-JJ »), der (dernière vue), derTs (ms), prix: [{ j, p }] (changements de prix vus), fF, ff (empreintes) }
+//   prem (1re vue, « AAAA-MM-JJ »), der (dernière vue), derTs (ms), prix: [{ j, p }] (changements de prix vus), fF, ff (empreintes),
+//   pos ({ lat, lng, prec: "rue" }, facultatif), dvf (dernière recherche de la vente DVF, facultatif : core/dvf.js) }
 // ---------------------------------------------------------------------------
 
-const stDeps = typeof module !== "undefined" && typeof require === "function" ? require("./core/annonce.js") : null;
+const stDeps = typeof module !== "undefined" && typeof require === "function" ? { ...require("./core/annonce.js"), ...require("./core/dvf.js") } : null;
 function stF(nom) {
   if (stDeps) return stDeps[nom];
   switch (nom) {
+    case "dvfNettoyer": return dvfNettoyer;
+    case "dvfConfronter": return dvfConfronter;
     case "extNettoyer": return extNettoyer;
     case "extEmpreinteForte": return extEmpreinteForte;
     case "extEmpreinteFaible": return extEmpreinteFaible;
@@ -26,7 +30,11 @@ const ST_PRIX_MAX = 40;     // changements de prix conservés par annonce (le pr
 const ST_CLE = "historique";
 const ST_FORMAT = "dpe-finder-extension-historique";
 const ST_CHAMPS = ["type", "surface", "pieces", "dpe", "ges", "conso", "gesVal", "cp", "ville", "insee", "datePub", "dateMaj", "oldPrice"];
-const ST_SITES = ["lbc", "seloger"];
+const ST_SITES = ["lbc", "seloger", "pap"];
+const ST_HOTES = { lbc: /(^|\.)leboncoin\.fr$/, seloger: /(^|\.)seloger\.com$/, pap: /^(www\.)?pap\.fr$/ };
+// Position approximative (core/annonce.js, extPosApprox : à la rue près, arrondie à 3 décimales) ; null si invalide.
+const stPos = p => p && typeof p === "object" && p.prec === "rue" && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90
+  && Math.abs(p.lng) <= 180 && (p.lat || p.lng) ? { lat: Math.round(p.lat * 1000) / 1000, lng: Math.round(p.lng * 1000) / 1000, prec: "rue" } : null;
 
 const stEtatVide = () => ({ v: 1, annonces: {} });
 const stCle = (site, id) => `${site}:${id}`;
@@ -35,7 +43,7 @@ const stId = v => { const s = String(v ?? ""); return /^[A-Za-z0-9_-]{1,40}$/.te
 const stUrl = (site, v) => {
   try {
     const u = new URL(String(v || ""));
-    const ok = u.protocol === "https:" && (site === "lbc" ? /(^|\.)leboncoin\.fr$/.test(u.hostname) : /(^|\.)seloger\.com$/.test(u.hostname));
+    const ok = u.protocol === "https:" && !!ST_HOTES[site] && ST_HOTES[site].test(u.hostname);
     return ok ? (u.origin + u.pathname).slice(0, 500) : "";
   } catch { return ""; }
 };
@@ -59,6 +67,10 @@ function stNettoyerEntree(e) {
   out.prix = (Array.isArray(e.prix) ? e.prix : [])
     .map(x => x && stJour(x.j) && x.j <= auj && Number.isFinite(x.p) && x.p >= 1000 && x.p <= 1e8 ? { j: x.j, p: Math.round(x.p) } : null)
     .filter(Boolean).sort((a, b) => a.j.localeCompare(b.j)).slice(-ST_PRIX_MAX);
+  const pos = stPos(e.pos);
+  if (pos) out.pos = pos;
+  const dvf = pos ? stF("dvfNettoyer")(e.dvf) : null;
+  if (dvf) out.dvf = dvf;
   out.fF = stF("extEmpreinteForte")(out);
   out.ff = stF("extEmpreinteFaible")(out);
   return out;
@@ -76,6 +88,11 @@ function stEnregistrer(etat, annonce, maintenant = Date.now()) {
   e.url = stUrl(site, annonce.url) || e.url || "";
   for (const k of ST_CHAMPS) if (n[k] != null) e[k] = n[k]; // une valeur connue n'est pas effacée par une lecture incomplète
   e.der = jour; e.derTs = maintenant;
+  const pos = stPos(annonce.pos);
+  if (pos) e.pos = pos;
+  // Vente DVF retenue mais annonce encore vue en ligne plus de 30 jours après : ce n'était pas ce bien (nouvelle recherche plus tard).
+  // L'état est retiré : la recherche est refaite au prochain lot avec la nouvelle date de dernière visite.
+  if (e.dvf && e.dvf.s === "trouvee" && e.dvf.v && stF("extJours")(e.dvf.v.date, jour) > 30) delete e.dvf;
   if (n.prix) {
     const dernier = e.prix[e.prix.length - 1];
     if (!dernier || dernier.p !== Math.round(n.prix)) e.prix.push({ j: jour, p: Math.round(n.prix) });
@@ -133,6 +150,26 @@ function stRapprocher(etat, e) {
   return { fortes: fortes.sort(tri), faibles: faibles.sort(tri).slice(0, 5) };
 }
 
+// Code INSEE validé (geo.api.gouv.fr ou arrondissement déduit du code postal) gardé dans l'entrée : commune de la recherche DVF.
+// Seulement pour l'entrée de même code postal que celui qui a servi à trouver la commune. → true si l'entrée a changé.
+function stFixerInsee(etat, cle, insee, cp) {
+  const e = etat && etat.annonces && Object.prototype.hasOwnProperty.call(etat.annonces, String(cle)) ? etat.annonces[String(cle)] : null;
+  const i = stF("extNettoyer")({ insee }).insee;
+  if (!e || !i || !e.cp || e.cp !== cp || e.insee === i) return false;
+  e.insee = i;
+  return true;
+}
+// Résultat d'une recherche DVF (core/dvf.js, dvfApparier → { s, n, v }) enregistré dans l'entrée, si elle existe encore.
+function stDvfEnregistrer(etat, cle, res, maintenant = Date.now()) {
+  const e = etat && etat.annonces && etat.annonces[String(cle)];
+  if (!e || !e.pos) return false;
+  // Résultat revu avec l'entrée actuelle (visite pendant la recherche) ; résultat invalide → « erreur » horodatée : jamais de
+  // nouvelle recherche avant l'intervalle minimal.
+  const d = stF("dvfNettoyer")({ ...stF("dvfConfronter")(e, res), t: maintenant }, maintenant) || { t: maintenant, s: "erreur", n: 0 };
+  e.dvf = d;
+  return true;
+}
+
 // ---- Export / import (fichier JSON de l'utilisateur, local) ----
 function stExporter(etat, maintenant = Date.now()) {
   return { format: ST_FORMAT, v: 1, exporte: new Date(maintenant).toISOString(),
@@ -155,6 +192,9 @@ function stImporter(etat, donnees) {
     const m = { ...anc, ...Object.fromEntries(ST_CHAMPS.filter(k => recent[k] != null).map(k => [k, recent[k]])),
       url: recent.url || anc.url, prem: e.prem < anc.prem ? e.prem : anc.prem, der: e.der > anc.der ? e.der : anc.der,
       derTs: Math.max(e.derTs || 0, anc.derTs || 0), prix: prix.length > ST_PRIX_MAX ? [prix[0], ...prix.slice(-(ST_PRIX_MAX - 1))] : prix };
+    const pos = recent.pos || anc.pos || e.pos, dvf = ((e.dvf && e.dvf.t) || 0) > ((anc.dvf && anc.dvf.t) || 0) ? e.dvf : anc.dvf;
+    if (pos) m.pos = pos; else delete m.pos;
+    if (pos && dvf) m.dvf = dvf; else delete m.dvf;
     m.fF = stF("extEmpreinteForte")(m); m.ff = stF("extEmpreinteFaible")(m);
     etat.annonces[e.cle] = m; fusionnees++;
   }
@@ -172,7 +212,7 @@ function stDepuisStockage(brut) {
 }
 
 if (typeof module !== "undefined") module.exports = { ST_MAX, ST_PRIX_MAX, ST_CLE, ST_FORMAT, stEtatVide, stNettoyerEntree, stEnregistrer, stPurger,
-  stResume, stRapprocher, stExporter, stImporter, stDepuisStockage };
+  stResume, stRapprocher, stExporter, stImporter, stDepuisStockage, stFixerInsee, stDvfEnregistrer };
 
 // ---- Badges des pages de résultats (lecture seule : rien n'est enregistré) ----
 // items : [{ cle: "<site>:<id>", fF (empreinte forte lue dans la liste, souvent absente) }] (200 au plus).

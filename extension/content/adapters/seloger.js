@@ -87,6 +87,7 @@ function slDepuisScripts(textes, url) {
     cp: adr.zipCode || p.estate_postalcode,
     ville: adr.city,
     lat: ll ? ll[0] : null, lng: ll ? ll[1] : null, // centroïde du quartier : approximatif, jamais stocké
+    precPos: ll ? "quartier" : null,
     datePub: meta.creationDate,
     dateMaj: meta.updateDate,
     description: sec.description && typeof sec.description.description === "string" ? sec.description.description : "",

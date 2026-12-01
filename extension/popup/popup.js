@@ -7,7 +7,8 @@
   const enOnglet = new URLSearchParams(location.search).has("onglet");
   if (enOnglet) document.body.classList.add("onglet");
   const firefox = api.runtime.getURL("").startsWith("moz-extension:");
-  const ORIGINES = ["https://www.leboncoin.fr/*", "https://www.seloger.com/*", "https://geo.api.gouv.fr/*", "https://scarlaty.github.io/*"];
+  const ORIGINES = ["https://www.leboncoin.fr/*", "https://www.seloger.com/*", "https://www.pap.fr/*", "https://geo.api.gouv.fr/*",
+    "https://scarlaty.github.io/*", "https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*"];
   const msg = t => { $("#msg").textContent = t; };
   const el = (tag, attrs, ...enfants) => {
     const e = document.createElement(tag);
@@ -32,7 +33,12 @@
       const ligne3 = el("div", { class: "h" }, `Vue le ${extDateFr(e.der)}${s.enLigneJours != null ? ` · ${s.origine === "portail" ? "en ligne depuis" : "suivie depuis"} ${s.enLigneJours} j` : ""}${s.remontee ? ` · remontée le ${extDateFr(s.remontee.maj)}` : ""}`);
       const suppr = el("button", { type: "button", class: "x", "aria-label": `Supprimer ${e.libelle} de l'historique`, title: "Supprimer" }, "×");
       suppr.addEventListener("click", async () => { await envoyer({ t: "suppr", cle: e.cle }); msg("Annonce supprimée de l'historique."); afficher(); });
-      ul.append(el("li", null, el("div", { class: "d" }, titre, ligne2, ligne3), suppr));
+      // Vente DVF probable (core/dvf.js) : seulement un résultat (trouvée ou ambiguë), pas l'attente
+      const t = e.dvf && (e.dvf.s === "trouvee" || e.dvf.s === "ambigu") ? dvfTexte(e) : null;
+      const ligne4 = t ? el("div", { class: t.classe === "orange" ? "h dvf" : "h" }, t.titre) : null;
+      if (t && t.lien && extLienAutorise(t.lien)) ligne4.append(" ", el("a", { href: t.lien, target: "_blank", rel: "noopener noreferrer", class: "lien" }, "Voir dans DPE Finder"));
+      if (t && t.details[0] && t.classe) ligne4.append(el("div", { class: "h" }, t.details[0]));
+      ul.append(el("li", null, el("div", { class: "d" }, titre, ligne2, ligne3, ligne4), suppr));
     }
     if (r.annonces.length > 300) ul.append(el("li", { class: "h" }, `… et ${r.annonces.length - 300} autres (exportez pour tout voir).`));
     let ok = true;
@@ -97,5 +103,19 @@
     msg(`Import : ${r.ajoutees} ajoutée(s), ${r.fusionnees} fusionnée(s)${r.rejetees ? `, ${r.rejetees} ignorée(s) (invalides)` : ""}.`);
     afficher();
   });
+  // Recherche des ventes DVF : préférence, puis lot de vérifications dues (le service worker limite à une fois par semaine et par
+  // annonce, trois annonces par lot, un lot toutes les six heures) ; la liste est rafraîchie s'il a vérifié quelque chose.
+  (async () => {
+    const p = await envoyer({ t: "dvfPref" });
+    const c = $("#dvfActif");
+    c.checked = !!(p && p.actif);
+    c.addEventListener("change", async () => {
+      await envoyer({ t: "dvfPref", actif: c.checked });
+      msg(c.checked ? "Recherche des ventes DVF activée." : "Recherche des ventes DVF désactivée.");
+    });
+    if (!c.checked) return;
+    const r = await envoyer({ t: "dvf" });
+    if (r && r.fait > 0) afficher();
+  })();
   afficher();
 })();
