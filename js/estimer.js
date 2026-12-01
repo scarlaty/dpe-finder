@@ -734,9 +734,10 @@ function estPondere(p, data) {
 }
 // Lignes du tableau : les EST_MAX_COMPARABLES ventes de plus fort poids, puis les ventes atypiques de rang plus lointain (sinon une
 // vente atypique hors des premières lignes ne pourrait pas être recochée). comps : par poids décroissant (estMoteur).
-function estLignesAffichees(comps, max = EST_MAX_COMPARABLES) {
+const EST_ATYP_LIGNES_MAX = 20; // ventes atypiques lointaines ajoutées au tableau, au plus (les plus fort poids)
+function estLignesAffichees(comps, max = EST_MAX_COMPARABLES, maxAtyp = EST_ATYP_LIGNES_MAX) {
   const l = comps || [], top = l.slice(0, max);
-  return top.concat(l.slice(max).filter(s => s.atypique));
+  return top.concat(l.slice(max).filter(s => s.atypique).slice(0, maxAtyp));
 }
 // Motif d'une vente hors du calcul : "décochée" (choix de l'utilisateur), "atypique" (écartée par défaut), "" (retenue).
 function estMotifEcart(s, excl, incl) {
@@ -822,7 +823,7 @@ function estRefresh() {
       <div class="kpi"><div class="k">Comparables retenus</div><div class="v">${c.n}</div>
         <div class="s">Nombre effectif : ${c.nEff.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} · rayon ${p.R} m<br>${estEsc(idxTxt)}</div></div>
     </div>
-    <p class="hint estcount">Le tableau montre les ${Math.min(EstS.comps.length, EST_MAX_COMPARABLES)} comparables de plus fort poids sur ${EstS.comps.length} pondérés${EstS.shown.length > Math.min(EstS.comps.length, EST_MAX_COMPARABLES) ? `, plus ${EstS.shown.length - EST_MAX_COMPARABLES} vente${EstS.shown.length - EST_MAX_COMPARABLES > 1 ? "s" : ""} atypique${EstS.shown.length - EST_MAX_COMPARABLES > 1 ? "s" : ""} de rang plus lointain (à recocher au besoin)` : ""} (${c.n} retenus dans le calcul) ; l'export CSV les contient tous.</p>`;
+    <p class="hint estcount">Le tableau montre les ${Math.min(EstS.comps.length, EST_MAX_COMPARABLES)} comparables de plus fort poids sur ${EstS.comps.length} pondérés${EstS.shown.length > Math.min(EstS.comps.length, EST_MAX_COMPARABLES) ? `, plus ${EstS.shown.length - EST_MAX_COMPARABLES} vente${EstS.shown.length - EST_MAX_COMPARABLES > 1 ? "s" : ""} atypique${EstS.shown.length - EST_MAX_COMPARABLES > 1 ? "s" : ""} de rang plus lointain (à recocher au besoin ; ${EST_ATYP_LIGNES_MAX} au plus)` : ""} (${c.n} retenus dans le calcul) ; l'export CSV les contient tous.</p>`;
   const ajuste = estRefreshAdj();
   estRefreshVerdict(ajuste);
   document.getElementById("estInvest").href = estLienInvestir(p, (ajuste || c).valeur);

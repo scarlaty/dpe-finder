@@ -419,6 +419,10 @@ test("tableau d'Estimer : ventes atypiques au-delà des 40 premières lignes ajo
   assert.deepEqual(l.slice(40).map(s => s.id), ["s45", "s47"]);
   assert.deepEqual(estLignesAffichees(comps.slice(0, 10)).map(s => s.id), comps.slice(0, 10).map(s => s.id));
   assert.deepEqual(estLignesAffichees(null), []);
+  // au plus 20 atypiques lointaines (les plus fort poids), pour borner le tableau
+  const beaucoup = Array.from({ length: 300 }, (_, i) => ({ id: "b" + i, atypique: i >= 40 && i % 3 === 0 }));
+  const lb = estLignesAffichees(beaucoup);
+  assert.equal(lb.length, 60); assert.equal(lb[40].id, "b42"); assert.ok(lb.slice(40).every(s => s.atypique));
   const excl = new Set(["s1", "s3"]), incl = new Set(["s45"]);
   assert.equal(estMotifEcart(comps[1], excl, incl), "décochée");
   assert.equal(estMotifEcart(comps[3], excl, incl), "décochée"); // atypique et décochée : choix de l'utilisateur

@@ -141,7 +141,8 @@ const pasFn = name => pasDeps ? pasDeps[name] : (typeof globalThis[name] === "fu
 //  - "modele" (données v4, valeurVerte.<type>.modele) : même calcul que la fiche et Estimer (estAjustementDpe sur l'étiquette F,
 //    source « commune ») : écart à surface et quartier IRIS comparables, mêmes garde-fous (20 ventes et 10 adresses par groupe,
 //    significativité à 95 %, signe). ratio = exp(γ_FG − p_AC γ_AC − p_FG γ_FG) (écart à l'ensemble, comme la fiche : Lille
-//    appartements −7 %) ; ratioDE = ratio × exp(−γ_FG). Si l'ajustement de la fiche est refusé, pas de décote (motif = son message).
+//    appartements −7 %) ; ratioDE = ratio que la fiche applique à un bien D ou E (estAjustementDpe("D") : Lille −2 %), 1 si elle
+//    n'ajuste pas (écart non significatif). Si l'ajustement F de la fiche est refusé, pas de décote (motif = son message).
 //  - "medianes" (repli explicite, données antérieures au format v4 sans modèle) : ratio brut médiane F–G / médiane D–E de la
 //    commune si les deux groupes ont ≥ PAS_SEUIL ventes (biaisé par la composition des groupes : surface, quartier) ; ratioDE = 1.
 //    La fiche, elle, n'applique alors aucun ajustement depuis la commune : le texte le signale.
@@ -159,7 +160,9 @@ function pasContext(data, type) {
     const a = ajuster("F", groupesDe(data, t), "agrégats de la commune", "c");
     out.motif = a.message || "";
     if (a.statut === "ok" && a.ratio > 0 && a.ratio < 1 && m.bFG != null && m.bFG < 0) {
-      const ratioDE = a.ratio * Math.exp(-m.bFG);
+      // Niveau D–E : ratio que la fiche applique à un bien D ou E (1 si elle n'ajuste pas : écart D–E non significatif).
+      const d = ajuster("D", groupesDe(data, t), "agrégats de la commune", "c");
+      const ratioDE = d.statut === "ok" && d.ratio > a.ratio ? d.ratio : 1;
       out.decote = { ratio: a.ratio, pct: Math.round((1 - a.ratio) * 1000) / 10, ratioDE, pctDE: Math.round((1 - Math.exp(m.bFG)) * 1000) / 10,
         nFG: a.nG, nDE: a.nRef, methode: "modele", zone: m.zone || "" };
       out.gainM2 = ref ? ref.prix * (ratioDE - a.ratio) : null;
@@ -361,12 +364,12 @@ if (typeof document !== "undefined") {
       const typo = ctx.decote && ctx.decote.zone === "iris" ? "à surface et quartier IRIS comparables" : "à surface comparable";
       if (ctx.decote && ctx.decote.methode === "modele") {
         s += ` Décote passoire constatée dans la commune : −${pasNf(ctx.decote.pct)} % par rapport à l'ensemble des ventes, ${typo} (écart F–G / D–E : −${pasNf(ctx.decote.pctDE)} %, `
-          + `${pasNf(ctx.decote.nFG)} et ${pasNf(ctx.decote.nDE)} ventes rattachées à un DPE) : même ajustement que la fiche d'un bien F ou G ; la valeur avec décote l'applique au prix de référence. `
+          + `${pasNf(ctx.decote.nFG)} et ${pasNf(ctx.decote.nDE)} ventes rattachées à un DPE) : même ajustement que la fiche d'un bien F ou G lorsqu'elle s'appuie sur les agrégats de la commune ; la valeur avec décote l'applique au prix de référence. `
           + (typeof EST_RESERVE_CAUSALE === "string" ? EST_RESERVE_CAUSALE : "Corrélation observée, pas un effet causal.");
       } else if (ctx.decote) {
         s += ` Décote passoire (repli, données de la commune à régénérer au format v4) : −${pasNf(ctx.decote.pct)} %, rapport brut des médianes F–G ${pasNf(Math.round(ctx.decote.fg))} €/m² et D–E ${pasNf(Math.round(ctx.decote.de))} €/m² `
           + `(${pasNf(ctx.decote.nFG)} et ${pasNf(ctx.decote.nDE)} ventes), non corrigé de la surface ni du quartier ; la fiche n'applique pas d'ajustement depuis la commune tant que ces données ne sont pas régénérées.`;
-      } else if (ctx.pasDeDecote) s += " Pas de décote constatée dans la commune (les passoires F–G s'y vendent au moins aussi cher que les D–E" + (ctx.methode === "modele" ? ", à surface et quartier comparables" : "") + ") : une seule valeur, sans décote.";
+      } else if (ctx.pasDeDecote) s += " Pas de décote constatée dans la commune (les passoires F–G s'y vendent au moins aussi cher que les D–E" + (ctx.methode === "modele" ? (/quartier IRIS/.test(ctx.motif) ? ", à surface et quartier IRIS comparables" : ", à surface comparable") : "") + ") : une seule valeur, sans décote.";
       else if (ctx.methode === "modele") s += ` Pas de décote appliquée (même règle que la fiche) : ${ctx.motif}`;
       else s += ` Pas de décote appliquée : il faut au moins ${PAS_SEUIL} ventes rapprochées de DPE F–G et D–E dans la commune.`;
       return s;
@@ -389,11 +392,11 @@ if (typeof document !== "undefined") {
       let notes = `<p class="hint">${esc(valueNote())}</p>`;
       notes += hasGain
         ? (ctx.decote.methode === "modele"
-          ? `<p class="hint"><b>Écart de valeur brut (hors travaux)</b> = valeur d'un bien D–E comparable − valeur avec décote = surface × ${pasNf(Math.round(ctx.gainM2))} €/m² `
+          ? `<p class="hint"><b>Écart de valeur brut (hors travaux)</b> = valeur d'un bien D–E comparable (prix de référence ${ctx.decote.ratioDE === 1 ? "sans ajustement : la fiche n'ajuste pas un bien D ou E ici" : `${ctx.decote.ratioDE < 1 ? "−" : "+"}${pasNf(Math.round(Math.abs(1 - ctx.decote.ratioDE) * 1000) / 10)} %, comme la fiche d'un bien D ou E`}) − valeur avec décote = surface × ${pasNf(Math.round(ctx.gainM2))} €/m² `
             + `(écart F–G / D–E de ${pasNf(ctx.decote.pctDE)} % mesuré ${ctx.decote.zone === "iris" ? "à surface et quartier IRIS comparables" : "à surface comparable"} sur les ventes de la commune rattachées à un DPE, ${pasNf(ctx.decote.nFG)} F–G et ${pasNf(ctx.decote.nDE)} D–E). `
           : `<p class="hint"><b>Écart de valeur brut (hors travaux)</b> = valeur au prix de référence − valeur avec décote = surface × ${pasNf(Math.round(ctx.ref.prix))} €/m² × ${pasNf(ctx.decote.pct)} %. `
             + `Base (repli) : médianes de toute la commune, F–G ${pasNf(Math.round(ctx.decote.fg))} €/m² (${pasNf(ctx.decote.nFG)} ventes) contre D–E ${pasNf(Math.round(ctx.decote.de))} €/m² (${pasNf(ctx.decote.nDE)} ventes), ventes rapprochées d'un DPE. `)
-          + `<b>Ce n'est pas un gain</b> : ni le coût des travaux, ni les frais, ni le délai ne sont déduits, et un bien rénové n'atteint pas forcément la médiane D–E (l'écart reflète aussi d'autres différences entre ces biens : emplacement, état, taille).`
+          + `<b>Ce n'est pas un gain</b> : ni le coût des travaux, ni les frais, ni le délai ne sont déduits, et un bien rénové n'atteint pas forcément ${ctx.decote.methode === "modele" ? "le niveau D–E du modèle" : "la médiane D–E"} (l'écart reflète aussi d'autres différences entre ces biens : emplacement, état, taille).`
           + (hasNet ? ` Écart net = écart brut − ${pasNf(cm2)} €/m² × surface (coût saisi par vous).` : " Saisissez un coût de travaux ci-dessus pour obtenir un écart net.") + `</p>`
         : `<p class="hint">Écart de valeur avec les biens D–E : non calculable (${ctx.pasDeDecote ? "aucune décote constatée dans la commune : des travaux n'y seraient pas compensés par un écart de prix observé" : ctx.methode === "modele" ? "décote non établie, voir ci-dessus" : `au moins ${PAS_SEUIL} ventes F–G et D–E requises`}).</p>`;
       let body = "";

@@ -200,14 +200,25 @@ test("modèle v4 : même décote que la fiche (Lille ≈ −7 % pour F), écart 
   assert.equal(c.decote.pctDE, 5.2);
   assert.equal(c.decote.zone, "iris");
   assert.deepEqual([c.decote.nFG, c.decote.nDE], [152, 1844]);
-  // Niveau D–E : ratio × exp(−γ_FG) = exp(contraste D–E) (≈ −2 % de l'ensemble, comme la fiche d'un bien D).
-  assert.ok(Math.abs(c.decote.ratioDE - Math.exp(E.estContraste(E.estModeleDe(MODELE_LILLE), "DE").l)) < 1e-12);
+  // Niveau D–E : ratio que la fiche applique à un bien D (≈ −2 % de l'ensemble à Lille, significatif).
+  const ficheD = E.estAjustementDpe("D", E.estGroupesCommune(d, "A"), "", "c");
+  assert.equal(ficheD.statut, "ok");
+  assert.ok(Math.abs(c.decote.ratioDE - ficheD.ratio) < 1e-12);
   assert.ok(Math.abs(c.gainM2 - 3744 * (c.decote.ratioDE - c.decote.ratio)) < 1e-9);
   const r = P.pasEnrich(row({ surface_habitable_logement: 50 }), c);
   assert.equal(r._valeur, 187200);
   assert.equal(r._valeurDecote, Math.round(50 * 3744 * fiche.ratio));
-  assert.equal(r._gain, Math.round(50 * 3744 * c.decote.ratioDE) - r._valeurDecote);
-  assert.ok(r._gain > 0 && r._gain < r._valeur - r._valeurDecote); // niveau D–E sous la médiane de l'ensemble à Lille
+  assert.equal(r._gain, Math.round(50 * 3744 * ficheD.ratio) - r._valeurDecote);
+});
+
+test("modèle v4 : la fiche n'ajuste pas un bien D (écart non significatif) → niveau D–E = référence, écart = valeur − valeur décotée", () => {
+  const E = require("../js/estimer.js");
+  const d = dataV4({ ...MODELE_LILLE, vAC: 0.01 }); // erreur type du contraste D–E gonflée, test F–G / D–E inchangé
+  assert.equal(E.estAjustementDpe("D", E.estGroupesCommune(d, "A"), "", "c").statut, "reference");
+  const c = P.pasContext(d, "A");
+  assert.ok(c.decote); assert.equal(c.decote.ratioDE, 1);
+  const r = P.pasEnrich(row({ surface_habitable_logement: 50 }), c);
+  assert.equal(r._gain, r._valeur - r._valeurDecote); // lisible sur la ligne : référence − avec décote
 });
 
 test("modèle v4 : garde-fous de la fiche (adresses, significativité, signe, actualisation) ; pas de repli sur les médianes", () => {

@@ -21,7 +21,7 @@ const RT_BORNES = { apport: [0, 1e8], taux: [0, 20], duree: [1, 40], charges: [0
 
 const RT_MENTIONS = [
   "Simulation simplifiée, pas un conseil en investissement ni un conseil fiscal.",
-  "Loyer d'annonce charges comprises estimé par modèle statistique (Carte des loyers), pas un loyer signé ; état du bien non pris en compte. Loyer retenu : hors charges si les charges de copropriété sont saisies (part récupérable estimée), charges comprises sinon, plafonné par l'encadrement s'il y a lieu.",
+  "Loyer d'annonce charges comprises estimé par modèle statistique (Carte des loyers), pas un loyer signé ; état du bien non pris en compte. Loyer retenu : hors charges si les charges de copropriété sont saisies (part récupérable estimée), charges comprises sinon, plafonné par l'encadrement s'il y a lieu ; sans loyer d'annonce pour la commune, plafond de l'encadrement retenu seul (loyer maximal légal, pas un loyer de marché).",
   "Prix d'achat : prix affiché par l'annonce (souvent honoraires d'agence inclus), plus les frais de notaire.",
 ];
 
@@ -43,7 +43,8 @@ function rtHypotheses(h) {
 }
 
 // Calcul principal. annonce : modèle (prix, surface) ; loyerRow : ligne de la Carte des loyers (brute ou normalisée) ou null ;
-// hyp : hypothèses saisies ; opts : { enc (résultat de rtEncadrement), ignorer (bool : « ignorer l'encadrement ») }.
+// hyp : hypothèses saisies ; opts : { enc (résultat de rtEncadrement), ignorer (bool : « ignorer l'encadrement »), sansLoyer (bool : loyers
+// de la commune chargés sans erreur et sans ligne : plafond seul possible) }.
 // Même fonction que l'onglet Investir du site (invCalcul : loyer charges comprises → hors charges → plafonné par l'encadrement,
 // le bas de la fourchette si la zone ou l'époque est inconnue), puis financement et cash-flow avant impôt de renderFin, sans travaux,
 // assurance PNO, charges non récupérables saisies ni gestion (part récupérable des charges : défaut du site).
@@ -54,8 +55,9 @@ function rtCalcul(annonce, loyerRow, hyp, opts) {
   const e = o.enc && o.enc.statut === "ok" && o.enc.plafondBas != null ? { plafond: o.enc.plafond, plafondBas: o.enc.plafondBas, plafondHaut: o.enc.plafondHaut } : null;
   const out = { hyp: h, loyerRef: l || null, loyerCC: null, loyer: null, enc: null, fiabilite: [], rend: null, rendBas: null, rendHaut: null, fin: null, lhc: null, cf: null };
   // Sans loyer d'annonce : comme le site, invCalcul retient le plafond de l'encadrement seul (source « plafond-seul ») s'il existe
-  // et n'est pas ignoré ; sinon aucun loyer.
-  if (!l && !e) return out;
+  // et n'est pas ignoré, à condition que l'absence de loyer soit établie (o.sansLoyer : loyers de la commune chargés sans erreur,
+  // aucune ligne) ; pendant le chargement ou après une erreur, aucun loyer.
+  if (!l && !(e && o.sansLoyer)) return out;
   out.fiabilite = l ? RT.invFiabilite(l) : [];
   const S = { surf: RT.invNum(a.surface), prix: RT.invNum(a.prix) > 0 ? RT.invNum(a.prix) : null, frais: h.frais, travaux: null, charges: h.charges, chnr: null,
     taxe: h.taxe, precup: RT.INV_PART_RECUP.defaut, ignenc: !!o.ignorer, type: a.type === "maison" ? "M" : "A" };

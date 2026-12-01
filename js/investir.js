@@ -994,8 +994,8 @@ function routeInvestir(query) {
       : c.loyer.base === "saisies" ? " hors charges (loyer d'annonce moins les charges récupérables saisies)"
       : c.loyer.base === "part" ? ` hors charges (loyer d'annonce moins les charges récupérables estimées à ${invEsc(String(S.precup).replace(".", ","))} % des charges saisies : hypothèse)`
       : " charges comprises — approximation : charges de copropriété inconnues, le loyer, l'impôt et le cash-flow sont surestimés (renseignez les charges de copropriété)";
-    h += `<p class="hint">Loyer pris en compte pour tous les régimes (assiette de l'impôt) : ${eurM(lhc.mensuel)}${libLoyer}.`
-      + (lhc.recup > 0 ? ` Location meublée : les recettes se déclarent charges comprises, d'où ${invEur(lhc.recup / 12)} par mois de charges récupérables ajoutés aux recettes (vacance déduite) ; au réel, ils sont aussi déduits en charges.` : "")
+    h += `<p class="hint">Loyer pris en compte pour tous les régimes (assiette de l'impôt en location nue) : ${eurM(lhc.mensuel)}${libLoyer}.`
+      + (lhc.recup > 0 ? ` Location meublée : les recettes se déclarent charges comprises, d'où ${invEur(lhc.recup * (12 - Math.min(12, Math.max(0, invNum(S.vac) ?? INV_FIN_DEFAUT.vac))) / 144)} par mois en moyenne de charges récupérables remboursées ajoutées aux recettes (mois vacants exclus) ; au réel, elles sont aussi déduites en charges.` : "")
       + ` LMNP au réel : terrain ${invEsc(String(amort.terrainPct).replace(".", ","))} % du prix${S.terrain == null ? " (hypothèse par défaut)" : ""}, mobilier ${S.mobilier ? invEur(S.mobilier) : "non saisi"}${S.mobilier ? " (ajouté au coût des locations meublées)" : ""}. Rendement net-net : loyers encaissés moins gestion, charges, taxe foncière et impôt, rapportés au coût total ${invEur(cout)}.</p>`;
     h += `<ul class="inv-mentions hint">${INV_FIN_MENTIONS.map(m => `<li>${invEsc(m)}</li>`).join("")}
       <li>${invEsc(invBaremesTexte())} Sources : ${INV_FISCAL.source.map(x => `<a href="${invEsc(x.url)}" target="_blank" rel="noopener">${invEsc(x.lib)}</a>`).join(", ")}.</li></ul>`;

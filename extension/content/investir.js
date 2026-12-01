@@ -229,7 +229,10 @@ const ExtInvestir = {
   resultats(vue, loyer, enc) {
     const a = vue.annonce || {}, st = vue.investir;
     const out = [];
-    const c = rtCalcul(a, loyer && loyer.row, st.hyp, { enc, ignorer: st.choix.ignorer });
+    // Plafond seul : seulement si les loyers de la commune sont chargés sans erreur et sans ligne exploitable (pas pendant le
+    // chargement ni après une erreur), comme le site.
+    const sansLoyer = !!loyer && !(loyer.row && invNormLoyer(loyer.row));
+    const c = rtCalcul(a, loyer && loyer.row, st.hyp, { enc, ignorer: st.choix.ignorer, sansLoyer });
     const lib = { apport: "apport", taux: "taux", duree: "durée", charges: "charges", taxe: "taxe foncière" };
     if (c.hyp.invalides.length) out.push(extH("p", { class: "note orange" }, `Valeur illisible ou hors limites (${c.hyp.invalides.map(k => lib[k]).join(", ")}) : valeur par défaut utilisée.`));
     const pct = v => v == null || !Number.isFinite(v) ? "–" : v.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + " %";

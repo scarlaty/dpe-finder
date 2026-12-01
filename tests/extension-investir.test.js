@@ -214,15 +214,17 @@ test("I1 extension : loyer retenu plafonné (bas de la fourchette), « ignorer l
 
 test("n6 : sans loyer d'annonce, l'extension retient le plafond seul comme le site (sauf encadrement ignoré)", () => {
   const enc = { statut: "ok", plafond: null, plafondBas: 600, plafondHaut: 800, epoqueSource: "fourchette", zoneChoisie: "", meuble: false };
-  const c = R.rtCalcul(ANNONCE, null, { charges: "1200" }, { enc });
+  const c = R.rtCalcul(ANNONCE, null, { charges: "1200" }, { enc, sansLoyer: true });
+  // Loyers en cours de chargement ou en erreur (absence non établie) : pas de plafond seul (revue M1)
+  assert.equal(R.rtCalcul(ANNONCE, null, { charges: "1200" }, { enc }).loyer, null);
   assert.equal(c.loyer.source, "plafond-seul"); assert.equal(c.loyer.mensuel, 600); assert.deepEqual(c.fiabilite, []);
   proche(c.rend.brut, 600 * 12 / (210000 * 1.075) * 100);
   assert.ok(c.cf && c.fin);
   const site = I.invCalcul({ surf: 45, prix: 210000, frais: I.INV_FRAIS_DEFAUT, charges: 1200, chnr: null, precup: I.INV_PART_RECUP.defaut, type: "A" },
     null, null, { plafond: null, plafondBas: 600, plafondHaut: 800 });
   proche(site.loyer.mensuel, c.loyer.mensuel); proche(site.rend.brut, c.rend.brut); proche(site.rend.net ?? 0, c.rend.net ?? 0);
-  assert.equal(R.rtCalcul(ANNONCE, null, {}, { enc, ignorer: true }).loyer, null);
-  assert.equal(R.rtCalcul(ANNONCE, null, {}, { enc: { statut: "manque" } }).loyer, null);
+  assert.equal(R.rtCalcul(ANNONCE, null, {}, { enc, ignorer: true, sansLoyer: true }).loyer, null);
+  assert.equal(R.rtCalcul(ANNONCE, null, {}, { enc: { statut: "manque" }, sansLoyer: true }).loyer, null);
   assert.equal(R.rtCalcul(ANNONCE, null, {}).loyer, null);
 });
 
