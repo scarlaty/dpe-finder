@@ -156,12 +156,15 @@ test("délai : un magasin qui ne répond jamais ne bloque ni cacheGet, ni cacheS
   const jamais = () => new Promise(() => {});
   C.cacheSetBackend({ get:jamais, put:jamais, metas:jamais, del:jamais });
   C.cacheSetDelai(30);
+  // Le minuteur du délai est « unref » (sans effet dans un navigateur) : sous Node 22, une boucle d'événements sans autre
+  // minuteur se termine avant son échéance et le test échoue. Un intervalle normal garde la boucle active pendant le test.
+  const garde = setInterval(() => {}, 1000);
   try {
     assert.equal(await C.cacheGet("k"), undefined);
     assert.equal(await C.cacheSet("k", "v", 1000), false);
     assert.equal(await C.cacheEntretien(), 0);
     assert.equal(await C.cacheFetchText("https://x/i", 1000), "reseau");
-  } finally { C.cacheSetDelai(2000); }
+  } finally { clearInterval(garde); C.cacheSetDelai(2000); }
 }));
 
 test("LRU : une lecture met à jour la date d'accès, l'éviction retire donc l'entrée la moins récemment lue", async () => {
