@@ -111,6 +111,12 @@ Agent distinct, en lecture seule : aucun BLOQUANT, 2 MAJEURS, 4 MINEURS, 4 NIT. 
 - m3 : limite des empreintes documentée (index ancien en cache + js neuf, déjà le cas avant).
 - n1 (CLI idempotente), n2 (`Object.hasOwn`, millésime et zonage validés), n3 (clés de mémorisation distinctes).
 
+Contre-vérification par le même relecteur : corrections justes, aucun BLOQUANT ni MAJEUR restant. NIT corrigé (comparaison
+numérique de `nb_loyers` identique au générateur et au navigateur). Accepté et documenté : **MINEUR** zonage vide de Grenoble relu
+à la source (`zonages.geojson`, 1,6 Mo, une fois par jour et par appareil pour une adresse de commune partielle) — comportement
+d'avant A8, choisi pour ne pas figer un zonage vide un mois ; suite possible : nombre d'unités par zonage dans l'index récent. NIT :
+sur réseau dégradé, `encLoyers` et `encZonage` peuvent chacun attendre jusqu'à 5 + 15 s avant le repli.
+
 Non corrigé : **n4** (formulaire visible plus tôt, avant l'exécution des scripts : une validation par Entrée dans cette fenêtre
 recharge la page avec `?loc=…`) — fenêtre préexistante, élargie d'environ une seconde en mobile lent ; à traiter avec le formulaire
 (`action="#"` ou bouton désactivé jusqu'à l'initialisation), hors périmètre. Valeurs corrigées par la source sans changement du

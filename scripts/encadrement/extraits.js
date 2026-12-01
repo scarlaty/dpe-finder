@@ -102,7 +102,7 @@ function construire(textes, { date = new Date(), genereLe = new Date().toISOStri
       if (!lignes.length) continue; // millésime annoncé mais loyers pas encore publiés : le navigateur interrogera la source
       // Le navigateur n'utilise l'extrait que si son nombre de lignes égale nb_loyers de arretes.csv (lu en direct) : un extrait
       // incohérent dès la génération serait toujours ignoré, inutile de le publier.
-      if (String(lignes.length) !== String(a.nb_loyers).trim()) {
+      if (E.encNum(a.nb_loyers) !== lignes.length) { // même comparaison numérique que le navigateur (encExtraitLoyers)
         console.warn(`::warning::${t} ${m} : ${lignes.length} lignes de loyers pour nb_loyers=${a.nb_loyers} : millésime non précalculé`);
         continue;
       }
