@@ -840,7 +840,8 @@ if (typeof document !== "undefined") {
         <div><label for="ccmDetType">Type de bien</label><select id="ccmDetType"><option value="A"${detailType === "A" ? " selected" : ""}>Appartements</option><option value="M"${detailType === "M" ? " selected" : ""}>Maisons</option></select></div></div>`;
       if (cur) {
         const inf = ccmInfra(cur.data, detailType);
-        const per = cur.data.periode ? ` (ventes ${String(cur.data.periode.debut).slice(0, 4)} à ${String(cur.data.periode.fin).slice(0, 4)})` : "";
+        const pd = typeof periodeTexte === "function" ? periodeTexte(cur.data.periode) : ""; // dates exactes (js/router.js)
+        const per = pd ? ` (ventes ${pd})` : cur.data.periode ? ` (ventes ${String(cur.data.periode.debut).slice(0, 4)} à ${String(cur.data.periode.fin).slice(0, 4)})` : "";
         h += `<p class="hint">Quartiers IRIS, sections cadastrales et rues de ${ccmEsc(nomDe(cur))}${ccmEsc(per)}. <a href="#/commune?insee=${encodeURIComponent(cur.code)}&amp;type=${detailType}">Voir la carte des sections</a></p>`;
         h += `<h4>Quartiers (IRIS)</h4>` + (inf.irisEtat === "a-regenerer" ? `<p class="hint">Prix par quartier pas encore disponibles (données publiées avant leur ajout, régénérées à la prochaine mise à jour).</p>`
           : inf.irisEtat === "non-decoupee" ? `<p class="hint">Commune non découpée en quartiers IRIS (en général moins de 5 000 habitants).</p>`

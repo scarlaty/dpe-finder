@@ -290,17 +290,21 @@ function gesClasseIncoherente(ges, classe, surface) {
 // Sont écartés : valeurs vides ou de remplissage (NC, -, 0…), références de dossier et, pour le bâtiment, toute valeur sans mot
 // d'adresse reconnu (bâtiment, escalier, entrée, tour, résidence…), souvent un nom de client ou une référence. Doublons retirés.
 const RULES_COMPL_VIDE = /^(?:nc|n\/?a|nr|néant|neant|sans|aucun|inconnu|non renseign[ée]e?|[-_./0\s]*)$/i;
-const RULES_COMPL_REF = /DPE-\d|^\d+--|-LogZone$|^\d{6,}$|^[^\s/]*\d[^\s/]*\/[^\s]*\d+$/i;
-const RULES_COMPL_BAT = /(?:^|[^\p{L}])(?:b[aâ]t(?:iment)?|bt|esc(?:alier)?|entr[ée]e|tour|r[ée]s(?:idence)?|bloc|aile|immeuble|villa|cour|porte|[ée]tage|appt?|appartement|hall)(?:$|[^\p{L}])/iu;
+// Référence de dossier : « 26/GDE/2041 », « 59/2024/04/1944 » (6 caractères au moins : « 3/4 », « 5/7 » restent des numéros de logement).
+const RULES_COMPL_REF = /DPE-\d|^\d+--|-LogZone$|^\d{6,}$|^(?=\S{6,}$)[^\s/]*\d[^\s/]*\/\S*\d+$/i;
+// Bâtiment : mot d'adresse reconnu, ou désignation courte (« B », « A2 », « C12 »).
+const RULES_COMPL_BAT = /^[A-Z]\d{0,2}$|(?:^|[^\p{L}])(?:b[aâ]t(?:iment)?|bt|esc(?:alier)?|entr[ée]e|tour|r[ée]s(?:idence)?|bloc|aile|immeuble|villa|cour|porte|[ée]tage|appt?|appartement|hall)(?:$|[^\p{L}])/iu;
+// Mots normalisés (minuscules, séparés par une espace, bornés) : « Esc 1 » n'est pas contenu dans « Esc 12 apt 3 ».
+const rulesMots = s => ` ${String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ")} `;
 function complementParts(r) {
   r = r || {};
   const out = [], vus = [];
   const add = (k, v, filtre) => {
     const t = String(v ?? "").replace(/\s+/g, " ").trim();
     if (!t || RULES_COMPL_VIDE.test(t) || RULES_COMPL_REF.test(t) || (filtre && !filtre.test(t))) return;
-    const cle = t.toLowerCase();
-    if (vus.some(x => x.includes(cle))) return; // déjà dit par une partie précédente
-    const i = vus.findIndex(x => x.length >= 3 && cle.includes(x)); // partie précédente plus courte reprise ici : remplacée
+    const cle = rulesMots(t);
+    if (cle.trim() && vus.some(x => x.includes(cle))) return; // déjà dit par une partie précédente (mots entiers)
+    const i = vus.findIndex(x => x.trim().length >= 3 && cle.includes(x)); // partie précédente plus courte reprise ici : remplacée
     if (i >= 0) { vus[i] = cle; out[i] = { k: out[i].k, v: t }; return; }
     vus.push(cle); out.push({ k, v: t });
   };

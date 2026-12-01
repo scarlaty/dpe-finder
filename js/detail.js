@@ -37,6 +37,8 @@ function selectTab(tab) {
   const t = tabAvailable(f, tab) ? tab : "bien";
   if (t !== tab) history.replaceState(null, "", Router.ficheHash(f.numero, t));
   f.tab = t;
+  // route() remet « Fiche DPE » à chaque changement d'onglet : l'adresse de la fiche déjà chargée est remise ici.
+  if (typeof setPageTitle === "function") setPageTitle(f.r.adresse_ban || f.numero, "Fiche DPE");
   for (const b of $$("#dTabs button")) {
     const on = b.dataset.tab === t;
     b.setAttribute("aria-selected", String(on));
@@ -394,6 +396,12 @@ function openPhoto(p, caption) {
       $("#lbPano").innerHTML = "";
       pano = pannellum.viewer("lbPano", { type:"equirectangular", panorama:p.sd || p.thumb,
         autoLoad:true, yaw, pitch:8, hfov:85, northOffset:p.az ?? 0, compass:true, showFullscreenCtrl:true });
+      // Image 360° illisible (ex. instance Panoramax dont le stockage n'est pas dans la CSP connect-src) : même repli que ci-dessous.
+      pano.on?.("error", () => {
+        if (token !== lbToken || !lbOpen()) return;
+        pano?.destroy(); pano = null;
+        $("#lbPano").innerHTML = `<p class="hint" style="color:#fff;padding:16px" role="alert">Vue 360° indisponible (image illisible). Utilisez le lien Panoramax ci-dessous.</p>`;
+      });
     }, err => {
       if (token !== lbToken || !lbOpen()) return;
       $("#lbPano").innerHTML = `<p class="hint" style="color:#fff;padding:16px" role="alert">Vue 360° indisponible (${esc(err.message)}). Utilisez le lien Panoramax ci-dessous.</p>`;

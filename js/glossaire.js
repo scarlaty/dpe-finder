@@ -6,7 +6,7 @@
 const GLOSSAIRE = {
   mediane: { terme: "Médiane", def: "Prix au m² qui partage les ventes en deux moitiés : la moitié s'est vendue moins cher, l'autre plus cher. Moins sensible aux ventes atypiques qu'une moyenne." },
   fourchette: { terme: "Fourchette 25–75 %", def: "Moitié centrale des ventes : un quart s'est vendu sous la borne basse, un quart au-dessus de la borne haute. Elle mesure la dispersion des prix, pas la marge d'erreur d'une estimation." },
-  actualisee: { terme: "Médiane actualisée", def: "Médiane des prix ramenés au dernier trimestre connu avec l'indice des prix des logements anciens INSEE-Notaires de la zone. Ce n'est pas une prévision." },
+  actualisee: { terme: "Médiane actualisée", def: "Médiane des prix ramenés au dernier trimestre connu avec l'indice des prix des logements anciens INSEE-Notaires de la zone la plus locale disponible, à défaut Province (hors Île-de-France) ou France. Ce n'est pas une prévision." },
   effectif: { terme: "Nombre effectif", def: "Nombre de ventes sur lequel une estimation pondérée repose réellement : (somme des poids)² ÷ somme des poids². Il est inférieur au nombre de ventes quand quelques ventes très proches pèsent beaucoup." },
   valeurVerte: { terme: "Valeur verte", def: "Écart de prix au m² observé entre logements de différentes étiquettes DPE (A–C, D–E, F–G). C'est une corrélation : âge, emplacement ou état des logements jouent aussi." },
   r2: { terme: "R² ajusté", def: "Part des écarts de loyers d'annonces expliquée par le modèle de la carte des loyers (0 à 1). Plus il est faible, plus la prédiction est incertaine." },
@@ -43,8 +43,12 @@ if (typeof document !== "undefined" && document.addEventListener) {
     const p = document.getElementById(b.getAttribute("aria-controls")), ouvrir = b.getAttribute("aria-expanded") !== "true";
     glossFermer(b);
     b.setAttribute("aria-expanded", String(ouvrir));
-    if (p) p.hidden = !ouvrir;
+    if (p) { p.hidden = !ouvrir; if (ouvrir) glossPlacer(b, p); }
   }, true);
+  // Bulle placée en position fixe, bornée à l'écran : pas rognée par un tableau défilant (.ccmscroll) ni hors écran en 390 px.
+  // Refermée au défilement (elle ne suivrait plus son bouton).
+  window.addEventListener("scroll", () => glossFermer(null), { passive: true, capture: true });
+  window.addEventListener("resize", () => glossFermer(null));
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
     const ouvert = document.querySelector('.gl-q[aria-expanded="true"]');
@@ -52,6 +56,15 @@ if (typeof document !== "undefined" && document.addEventListener) {
     glossFermer(null);
     if (ouvert.isConnected) ouvert.focus();
   });
+}
+// Position fixe de la bulle : sous le bouton (au-dessus s'il n'y a pas la place), dans l'écran avec 16 px de marge latérale.
+function glossPlacer(b, p) {
+  // clientWidth plutôt qu'innerWidth : sur mobile, la fenêtre de mise en page s'élargit si un contenu déborde.
+  const de = document.documentElement, r = b.getBoundingClientRect(), vw = de.clientWidth || window.innerWidth,
+    vh = de.clientHeight || window.innerHeight, w = Math.min(300, vw - 32);
+  Object.assign(p.style, { position: "fixed", width: w + "px", left: Math.max(16, Math.min(r.left, vw - w - 16)) + "px", right: "auto", top: "0px" });
+  const h = p.offsetHeight, bas = r.bottom + 4;
+  p.style.top = (bas + h > vh - 8 && r.top - h - 4 > 8 ? r.top - h - 4 : Math.min(bas, Math.max(8, vh - h - 8))) + "px";
 }
 
 if (typeof module !== "undefined") module.exports = { GLOSSAIRE, glossBtn };

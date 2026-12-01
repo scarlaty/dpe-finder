@@ -465,7 +465,7 @@ if (typeof document !== "undefined") {
 
   function comKeyFigures(t, data, type) {
     const r = t.recent || {}, a = t.tout || {};
-    const per = comAnneesPeriode(data.periode);
+    const per = comPeriodeDates(data.periode) || comAnneesPeriode(data.periode);
     const now = r.medNow != null ? r : a;
     const q = data.indice && data.indice[type];
     const nonPub = `<div class="s">Moins de ${COM_MIN_N} ventes : non publié.</div>`;

@@ -54,11 +54,11 @@ input[type=checkbox], input[type=radio] { width:18px !important; height:18px !im
   font-size:12px; font-weight:700; line-height:1; vertical-align:middle; cursor:pointer; }
 .gl-q[aria-expanded="true"] { background:var(--accent); color:#fff; }
 @media (pointer:coarse) { .gl-q { width:28px !important; height:28px; font-size:14px; } }
-.gl-pop { position:absolute; z-index:1500; left:0; top:calc(100% + 4px); width:min(300px, 80vw); padding:8px 10px; background:var(--card);
+/* Position fixe calculée au clic (glossPlacer) : jamais rognée par un conteneur défilant ni source de débordement horizontal. */
+.gl-pop { position:fixed; z-index:1500; left:16px; top:0; width:min(300px, calc(100vw - 32px)); padding:8px 10px; background:var(--card);
   color:var(--ink); border:1px solid var(--line); border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,.15); font-size:13px; line-height:1.4;
   white-space:normal; text-align:left; }
 .gl-pop[hidden] { display:none; }
-th .gl-pop { right:0; left:auto; }
 
 /* Légende des photos Panoramax : auteur et licence. */
 .ph span small { opacity:.9; }

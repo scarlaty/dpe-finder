@@ -83,6 +83,29 @@ le navigateur doit être ajouté à la CSP et au tableau de mentions.html (contr
 Pour ROADMAP / recommandations : I10 ✅ (page) · licence ✅ (« tous droits réservés », fichier LICENSE par le propriétaire) ;
 I11, A1, A2, A4, A6, A7, A9, A10 ✅ ; A11 ✅ mention · ⏸ validation juridique ; A5 glossaire ✅ (mode simple ⬜).
 
+## Revue indépendante (agent distinct, lecture seule)
+
+Aucun BLOQUANT ; SRI et CSP vérifiées (empreintes recalculées, appels recensés, essais http et file://). Corrigé après revue :
+
+- MAJEUR — « les DPE ne contiennent pas de nom » était faux (les compléments d'adresse libres contiennent parfois des noms de clients) :
+  texte RGPD de Prospection et `mentions.html` corrigés (pas de champ nominatif, mais saisies libres parfois nominatives, écartées
+  seulement en partie).
+- Glossaire « médiane actualisée » : repli Province / France précisé.
+- Titre de page conservant l'adresse au changement d'onglet de fiche.
+- `complementParts` : bâtiments « B », « A2 » gardés, « 3/4 » gardé, dédoublonnage par mots entiers.
+- Info-bulles « ? » en position fixe bornée à l'écran (plus rognées en 390 px ni dans le tableau défilant).
+- Repli « Vue 360° indisponible » sur erreur Pannellum (ex. stockage Panoramax hors CSP).
+- Périodes en dates exactes aussi dans l'indicateur « Prix médian sur la période » et le détail du comparateur.
+- Prospection : homonymes signalés (la plus peuplée est retenue) et rappel que les codes postaux peuvent couvrir plusieurs communes.
+- Texte RGPD : conservation « hors liste d'opposition ».
+
+Non corrigé (assumé) :
+- Exports CSV : le complément exporté est la valeur nettoyée (choix volontaire : ne pas exporter de noms de clients).
+- Doublon `comPeriodeDates` (commune.js) / `periodeTexte` (router.js) : modules indépendants testés sous Node séparément.
+- Couleurs #1f6feb / #667085 codées en dur dans quelques graphiques et bordures (contraste suffisant sur blanc).
+- Test SRI : vérifie la présence et le format, pas l'exactitude (pas de réseau dans les tests) ; empreintes vérifiées à la main.
+- Prospection : pas de liste de choix en cas d'homonymes à la validation (la liste de suggestions le permet avant).
+
 ## Tests
 
 - `tests/site-ux-legal.test.js` (13 tests) : `wideningNote`, `gesClasseIncoherente`, `complementParts`, `pxAttribution`/`pxCredit`,

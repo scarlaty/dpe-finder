@@ -70,6 +70,13 @@ test("complementParts : références de dossier et noms de client écartés, dou
   assert.deepEqual(c("Droite", "Bâtiment B", null, 1), [{ k: "logement", v: "Droite" }, { k: "batiment", v: "Bâtiment B" }, { k: "etage", v: "étage 1" }]);
   assert.deepEqual(c("Apt 12", "Apt 12", "  Les   Lilas ", 2), [{ k: "logement", v: "Apt 12" }, { k: "residence", v: "Les Lilas" }, { k: "etage", v: "étage 2" }]);
   assert.deepEqual(c("ETG 3", null, null, 3), [{ k: "logement", v: "ETG 3" }]);   // étage déjà dit
+  // Revue : vraies informations conservées
+  assert.deepEqual(c("3/4", "B", null, 0), [{ k: "logement", v: "3/4" }, { k: "batiment", v: "B" }]);
+  assert.deepEqual(c("5/7", "A2", null, 0), [{ k: "logement", v: "5/7" }, { k: "batiment", v: "A2" }]);
+  assert.deepEqual(c("Esc 12 apt 3", "Esc 1", null, 0), [{ k: "logement", v: "Esc 12 apt 3" }, { k: "batiment", v: "Esc 1" }]); // mots entiers
+  assert.deepEqual(c("Esc 1 apt 3", "Esc 1", null, 0), [{ k: "logement", v: "Esc 1 apt 3" }]);
+  assert.deepEqual(c("Apt 2", "DEBAERE 080125", null, 0), [{ k: "logement", v: "Apt 2" }]);           // nom de client écarté
+  assert.deepEqual(c("Apt 2", "59/2024/04/1944", null, 0), [{ k: "logement", v: "Apt 2" }]);
   assert.deepEqual(R.complementParts(null), []);
   // Prospection : même nettoyage quand rules.js est chargé (navigateur) ; repli brut sous Node seul.
   assert.equal(P.proComplement({ complement_adresse_logement: "Apt 3", numero_etage_appartement: "2" }), "Apt 3 · étage 2");
@@ -103,6 +110,10 @@ test("glossaire : chaque terme a son ancre dans glossaire.html ; bouton « ? » 
   assert.match(b, /href="glossaire\.html#fourchette"/);
   assert.notEqual(G.glossBtn("fourchette").match(/aria-controls="([^"]+)"/)[1], id); // identifiants uniques
   assert.equal(G.glossBtn("inconnu"), "");
+  assert.match(G.GLOSSAIRE.actualisee.def, /Province/); // indice souvent non local (js/indices.js)
+  assert.match(html, /Province/);
+  // Textes RGPD : pas d'affirmation « ne contiennent pas de nom » (les compléments libres en contiennent parfois)
+  for (const f of ["mentions.html", "js/prospection.js"]) assert.ok(!/ne contiennent (?:aucun|pas de) nom/.test(lire(f)), f);
 });
 
 test("comparateur : le code INSEE n'est plus présenté comme un code postal (« INSEE 69383 »)", () => {
@@ -117,10 +128,18 @@ test("proResoudreLoc : noms de commune remplacés par leurs codes postaux, erreu
   const base = { roubaix: { nom: "Roubaix", codesPostaux: ["59100"] }, lille: { nom: "Lille", codesPostaux: ["59000", "59160", "59260"] } };
   const appels = [];
   const chercher = async n => { appels.push(n); const c = base[n.toLowerCase()]; return c ? [c] : []; };
-  assert.deepEqual(await P.proResoudreLoc("Roubaix", chercher), { loc: "59100", communes: ["Roubaix"] });
-  assert.deepEqual(await P.proResoudreLoc("Lille, 59100 ; 59100", chercher), { loc: "59000,59160,59260,59100", communes: ["Lille"] });
-  assert.deepEqual(await P.proResoudreLoc("59100 Roubaix", chercher), { loc: "59100", communes: ["Roubaix"] }); // code saisi gardé
-  assert.deepEqual(await P.proResoudreLoc("69003 69006", chercher), { loc: "69003,69006", communes: [] });
+  assert.deepEqual(await P.proResoudreLoc("Roubaix", chercher), { loc: "59100", communes: ["Roubaix"], homonymes: [] });
+  assert.deepEqual(await P.proResoudreLoc("Lille, 59100 ; 59100", chercher), { loc: "59000,59160,59260,59100", communes: ["Lille"], homonymes: [] });
+  assert.deepEqual(await P.proResoudreLoc("59100 Roubaix", chercher), { loc: "59100", communes: ["Roubaix"], homonymes: [] }); // code saisi gardé
+  assert.deepEqual(await P.proResoudreLoc("69003 69006", chercher), { loc: "69003,69006", communes: [], homonymes: [] });
+  // Homonymes : la plus peuplée est retenue, et c'est dit
+  const sd = async () => [{ nom: "Saint-Denis", codesPostaux: ["97400"] }, { nom: "Saint-Denis", codesPostaux: ["93200"] }, { nom: "Saint-Denis-lès-Bourg", codesPostaux: ["01000"] }];
+  const r = await P.proResoudreLoc("Saint-Denis", sd);
+  assert.deepEqual(r, { loc: "97400", communes: ["Saint-Denis"], homonymes: ["Saint-Denis"] });
+  const msg = P.proMessageResolution(r, "97400");
+  assert.match(msg, /Plusieurs communes s'appellent Saint-Denis : la plus peuplée/);
+  assert.match(msg, /Un code postal peut couvrir plusieurs communes/);
+  assert.equal(P.proMessageResolution({ communes: [], homonymes: [] }, ""), "");
   await assert.rejects(P.proResoudreLoc("Roubaixx", chercher), /Commune « Roubaixx » introuvable/);
   assert.equal(P.proValidateLoc(P.proNormLoc((await P.proResoudreLoc("Roubaix, Lille", chercher)).loc)), "");
   assert.ok(P.proVeutCommune("Roubaix") && P.proVeutCommune("59100 Roubaix") && !P.proVeutCommune("2A") && !P.proVeutCommune("69003"));
