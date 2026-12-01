@@ -884,7 +884,7 @@ function estMapDraw() {
     L.circleMarker(s.pos, { radius: top ? 6 : 4, weight: 1, color: "#fff", fillColor: exc ? "#9aa4b2" : top ? "#eb8235" : "#f4c79a", fillOpacity: .9 })
       .bindTooltip(`${fmtDate(s.date)} · ${estEsc(estAddr(s))} · ${s.surface} m² · ${eur(s.prix)} (${eur(s.m2Now || s.m2)}/m²)${exc ? " · " + estLibEcart(s) : ""}`).addTo(EstS.layer);
   }
-  L.circleMarker([p.lat, p.lon], { radius: 9, weight: 2, color: "#fff", fillColor: "#1f6feb", fillOpacity: 1 }).bindTooltip(estEsc(p.adresse || "Bien à estimer")).addTo(EstS.layer);
+  L.circleMarker([p.lat, p.lon], { radius: 9, weight: 2, color: "#fff", fillColor: cssVar("--carte", "#1f6feb"), fillOpacity: 1 }).bindTooltip(estEsc(p.adresse || "Bien à estimer")).addTo(EstS.layer);
 }
 
 // ---- Export CSV et impression ----

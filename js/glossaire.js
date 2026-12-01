@@ -1,3 +1,4 @@
+// Pédagogie : glossaire, mode simple / détaillé (recommandation A5) et parcours guidé « J'ai une annonce ».
 // Glossaire : définitions courtes affichées par un bouton « ? » (info-bulle accessible) aux endroits clés, et page glossaire.html
 // (définitions complètes, une ancre par terme : tests/glossaire.test.js vérifie que chaque clé y a son ancre).
 // Info-bulle : bouton natif (clavier, lecteurs d'écran) avec aria-expanded / aria-controls ; la définition est un élément voisin
@@ -74,4 +75,195 @@ function glossPlacer(b, p) {
   p.style.top = (bas + h > vh - 8 && r.top - h - 4 > 8 ? r.top - h - 4 : Math.min(bas, Math.max(8, vh - h - 8))) + "px";
 }
 
-if (typeof module !== "undefined") module.exports = { GLOSSAIRE, glossBtn };
+// ---------------------------------------------------------------------------
+// Mode simple (par défaut) / mode détaillé (recommandation A5)
+// ---------------------------------------------------------------------------
+// Mode simple : une seule estimation principale (fourchette unique) visible ; les détails statistiques (prix au m² du secteur et
+// leurs fourchettes 25–75 %, nombre effectif, ventes écartées, repères du quartier, tableau des ventes, valeur verte détaillée)
+// sont repliés dans des <details class="mdet"> nommés « Détails… », ouverts d'office en mode détaillé. Rien n'est supprimé : chaque
+// bloc reste ouvrable au clavier (summary natif). Préférence du lecteur mémorisée dans le navigateur (localStorage, try/catch), pas
+// dans l'URL : un lien partagé s'ouvre dans le mode de son destinataire (simple pour un nouveau venu).
+const MODE_DETAIL_CLE = "dpef.modeDetaille";
+// Lecture de la préférence : true seulement si "1" est mémorisé ; stockage absent, bloqué ou en erreur → mode simple.
+function modeDetailleLire(stockage) {
+  try {
+    const st = stockage || (typeof localStorage !== "undefined" ? localStorage : null);
+    return !!st && st.getItem(MODE_DETAIL_CLE) === "1";
+  } catch { return false; }
+}
+let modeDetailleEtat = null;
+function modeDetaille() { if (modeDetailleEtat == null) modeDetailleEtat = modeDetailleLire(); return modeDetailleEtat; }
+// Attribut à placer sur un <details class="mdet"> au moment du rendu : " open" en mode détaillé.
+// État choisi par le lecteur pour chaque clé de bloc (événement toggle) : conservé d'un rendu à l'autre, y compris pour les blocs
+// remplis de façon asynchrone (verdict, repères) ; remis à zéro à chaque bascule de mode.
+const mdetChoix = new Map();
+function mdetOpen(k) { const v = k != null && mdetChoix.has(k) ? mdetChoix.get(k) : modeDetaille(); return v ? " open" : ""; }
+// Bloc repliable « Détails… » (HTML). k : clé stable (état ouvert conservé d'un rendu à l'autre, mdetGarder) ; resume : libellé
+// (texte brut, échappé ici) ; contenu : HTML déjà échappé.
+function mdetHtml(k, resume, contenu) {
+  const e = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  return `<details class="mdet" data-k="${e(k)}"${mdetOpen(k)}><summary>${e(resume)}</summary>${contenu}</details>`;
+}
+// Avant de remplacer le contenu de el : mémorise les blocs « Détails » ouverts ou fermés par le lecteur, et le focus ; la fonction
+// renvoyée les rétablit après le nouveau rendu (case « Déduire les dépendances », ajustement recalculé…).
+function mdetGarder(el) {
+  if (!el || !el.querySelectorAll) return () => {};
+  const etat = new Map([...el.querySelectorAll("details.mdet[data-k]")].map(d => [d.dataset.k, d.open]));
+  const a = typeof document !== "undefined" ? document.activeElement : null, focusId = a && el.contains(a) && a.id ? a.id : "";
+  return () => {
+    for (const d of el.querySelectorAll("details.mdet[data-k]")) if (etat.has(d.dataset.k)) d.open = etat.get(d.dataset.k);
+    if (focusId) { const f = document.getElementById(focusId); if (f && el.contains(f)) f.focus({ preventScroll: true }); }
+  };
+}
+function modeDetailleAppliquer() {
+  if (typeof document === "undefined") return;
+  const on = modeDetaille();
+  if (document.body) document.body.dataset.detail = on ? "1" : "";
+  for (const b of document.querySelectorAll(".mdet-bascule")) b.setAttribute("aria-pressed", String(on));
+}
+function modeDetailleSet(on) {
+  modeDetailleEtat = !!on;
+  try { localStorage.setItem(MODE_DETAIL_CLE, on ? "1" : "0"); } catch { /* stockage bloqué : préférence de la session seulement */ }
+  modeDetailleAppliquer();
+  if (typeof document !== "undefined") for (const d of document.querySelectorAll("details.mdet")) d.open = !!on;
+  mdetChoix.clear();
+}
+
+// ---------------------------------------------------------------------------
+// Parcours guidé « J'ai une annonce » : coller l'annonce → trouver le DPE → prix et verdict → rentabilité
+// ---------------------------------------------------------------------------
+// Bandeau (#parcours, sous le menu) qui enchaîne les vues existantes : il ne calcule rien, il indique l'étape et propose le bouton
+// « Étape suivante » (recherche du formulaire, fiche la plus probable, onglet Marché de la fiche, vue Investir préremplie).
+const PARCOURS_ETAPES = ["Coller l'annonce", "Trouver le DPE", "Prix et verdict", "Rentabilité"];
+const PARCOURS_MASQUE_CLE = "dpef.parcoursMasque";
+// État du parcours (pur). o : { vue ("dpe", "investir"…), annonce (texte collé non vide), recherche (une recherche a été lancée),
+// nbRes (résultats affichés), fiche (n° de la fiche ouverte ou ""), onglet (onglet de la fiche), ficheParcours (fiche d'où vient
+// la vue Investir), masque (invitation masquée par le lecteur) }
+// → null (pas de bandeau) ou { etape (1 à 4), action: { type, libelle } | null, message }
+function parcoursEtat(o) {
+  o = o || {};
+  if (o.vue === "dpe" && o.fiche) {
+    if (!o.annonce) return null;
+    return o.onglet === "marche"
+      ? { etape: 3, action: { type: "investir", libelle: "Étape suivante : rentabilité" }, message: "Comparez le prix de l'annonce à l'estimation (verdict ci-dessous), puis passez à la rentabilité." }
+      : { etape: 2, action: { type: "marche", libelle: "Étape suivante : prix et verdict" }, message: "Vérifiez que la fiche correspond bien au logement de l'annonce (adresse, surface, étiquettes)." };
+  }
+  if (o.vue === "dpe" && o.recherche) {
+    if (!o.annonce) return null;
+    return o.nbRes > 0
+      ? { etape: 2, action: { type: "ouvrir", libelle: "Étape suivante : ouvrir la fiche la plus probable" }, message: "Les DPE sont classés du plus probable au moins probable." }
+      : { etape: 2, action: null, message: "Aucun DPE trouvé pour l'instant : élargissez la recherche (bouton sous la carte) ou corrigez les valeurs lues dans l'annonce." };
+  }
+  if (o.vue === "dpe") {
+    if (o.masque && !o.annonce) return null;
+    return o.annonce
+      ? { etape: 1, action: { type: "rechercher", libelle: "Étape suivante : trouver le DPE" }, message: "Vérifiez les valeurs lues dans l'annonce (conso, GES, surface, commune)." }
+      : { etape: 1, action: { type: "coller", libelle: "Coller une annonce" }, message: "Copiez le texte d'une annonce (prix, surface, DPE, commune) et collez-le dans le formulaire : le site retrouve le DPE, estime le prix et la rentabilité." };
+  }
+  if (o.vue === "investir" && o.annonce && o.ficheParcours)
+    return { etape: 4, action: { type: "fiche", libelle: "Revenir à la fiche" }, message: "Dernière étape : vérifiez le loyer, les charges, le financement et la fiscalité." };
+  return null;
+}
+// Bandeau du parcours (HTML, pur). opts.href : lien de l'action « fiche ».
+function parcoursHtml(et, opts = {}) {
+  if (!et) return "";
+  const e = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const etapes = PARCOURS_ETAPES.map((t, i) => {
+    const n = i + 1, etat = n < et.etape ? "fait" : n === et.etape ? "cur" : "";
+    return `<li class="${etat}"${etat === "cur" ? ` aria-current="step"` : ""}><span class="pc-n" aria-hidden="true">${n < et.etape ? "✓" : n}</span> ${e(t)}${etat === "fait" ? `<span class="sr"> (fait)</span>` : ""}</li>`;
+  }).join("");
+  const a = et.action;
+  const bouton = !a ? "" : a.type === "investir" || a.type === "fiche"
+    ? `<a class="btnlink pc-suite" data-pc="${e(a.type)}" href="${e(opts.href || "#/investir")}">${e(a.libelle)} →</a>`
+    : `<button type="button" class="pc-suite" data-pc="${e(a.type)}">${e(a.libelle)}${a.type === "coller" ? "" : " →"}</button>`;
+  const masquer = a && a.type === "coller" ? `<button type="button" class="sec pc-masquer" data-pc="masquer">Masquer le guide</button>` : "";
+  return `<nav class="parcours" aria-label="Parcours guidé : j'ai une annonce"><p class="pc-titre"><b>J'ai une annonce</b> <span class="hint">· étape ${et.etape} sur ${PARCOURS_ETAPES.length}</span></p>`
+    + `<ol class="pc-etapes">${etapes}</ol><p class="hint pc-msg">${e(et.message)}</p>${bouton || masquer ? `<div class="pc-act">${bouton}${masquer}</div>` : ""}</nav>`;
+}
+// Lien vers Investir préremplie : celui du bloc rendement de la fiche (js/investir.js, même logique), avec le prix de l'annonce
+// à la place de l'estimation quand il est connu. base : href du bloc ("#/investir?…") ou "" ; prix : nombre ou null.
+function parcoursLienInvestir(base, prix) {
+  const b = /^#\/investir(?:\?|$)/.test(String(base || "")) ? String(base) : "#/investir";
+  const i = b.indexOf("?"), q = new URLSearchParams(i >= 0 ? b.slice(i + 1) : "");
+  if (Number(prix) > 0) q.set("prix", String(Math.round(Number(prix))));
+  const t = q.toString();
+  return "#/investir" + (t ? "?" + t : "");
+}
+
+const Parcours = { fiche: "" }; // fiche d'où la vue Investir a été ouverte pendant le parcours
+function parcoursMasque() { try { return localStorage.getItem(PARCOURS_MASQUE_CLE) === "1"; } catch { return false; } }
+// Prix de l'annonce pour la fiche ouverte : saisi dans le verdict, sinon lu dans le texte collé (js/verdict.js) ; null sinon.
+function parcoursPrix(f) {
+  if (!f || typeof VdS === "undefined") return null;
+  if (VdS.prix.has(f.numero)) return VdS.prix.get(f.numero) || null;
+  if (typeof verdictPrixAnnonce !== "function") return null;
+  const lu = verdictPrixAnnonce(document.getElementById("annonce")?.value, f.r);
+  return lu.coherent ? lu.compare : null;
+}
+// Met le bandeau à jour d'après l'état de l'application (vue, recherche, fiche, onglet) ; appelée au changement de hash, à la
+// saisie de l'annonce et après chaque recherche (updateStatus, js/search.js).
+function parcoursMaj() {
+  const box = typeof document !== "undefined" && document.getElementById("parcours");
+  if (!box) return;
+  const vue = document.body.dataset.view || "dpe", f = typeof fiche !== "undefined" ? fiche : null;
+  const st = typeof S !== "undefined" ? S : {};
+  const et = parcoursEtat({ vue, annonce: !!document.getElementById("annonce")?.value.trim(), recherche: !!st.listHash,
+    nbRes: (st.rows || []).length, fiche: f && !document.getElementById("detail")?.hidden ? f.numero : "", onglet: f ? f.tab : "",
+    ficheParcours: Parcours.fiche, masque: parcoursMasque() });
+  const t = et && et.action && et.action.type;
+  const href = t === "fiche" && typeof Router !== "undefined" ? Router.ficheHash(Parcours.fiche, "marche")
+    : t === "investir" && f ? parcoursLienInvestir(document.querySelector('#dRendement a[href^="#/investir"]')?.getAttribute("href") || "", parcoursPrix(f)) : "";
+  const html = parcoursHtml(et, { href });
+  if (box.dataset.html === html) return; // rien de changé : boutons conservés (focus)
+  const focus = box.contains(document.activeElement) ? document.activeElement.dataset.pc || "" : null;
+  box.dataset.html = html;
+  box.innerHTML = html;
+  box.hidden = !html;
+  if (focus != null) (box.querySelector(`[data-pc="${focus}"]`) || box.querySelector(".pc-suite"))?.focus({ preventScroll: true });
+}
+if (typeof document !== "undefined" && document.addEventListener) {
+  document.addEventListener("click", e => {
+    if (!e.target.closest) return;
+    if (e.target.closest(".mdet-bascule")) { modeDetailleSet(!modeDetaille()); return; }
+    const box = document.getElementById("parcours");
+    if (!box || !box.contains(e.target)) return;
+    if (e.target.closest(".pc-masquer")) {
+      try { localStorage.setItem(PARCOURS_MASQUE_CLE, "1"); } catch { /* préférence de la session seulement */ }
+      parcoursMaj();
+      document.getElementById("annonce")?.focus();
+      return;
+    }
+    const a = e.target.closest(".pc-suite");
+    if (!a) return;
+    const t = a.dataset.pc, f = typeof fiche !== "undefined" ? fiche : null;
+    if (t === "coller") {
+      const ta = document.getElementById("annonce");
+      if (ta) { ta.scrollIntoView({ block: "center" }); ta.focus({ preventScroll: true }); }
+    } else if (t === "rechercher") {
+      const form = document.getElementById("f");
+      if (form && form.requestSubmit) form.requestSubmit(); else document.getElementById("go")?.click();
+    } else if (t === "ouvrir") {
+      const tr = document.querySelector("#res tbody tr[data-num]"); // première ligne affichée (tri par probabilité par défaut)
+      if (tr && typeof Router !== "undefined") Router.openBien(tr.dataset.num);
+    } else if (t === "marche" && f && typeof Router !== "undefined") {
+      Router.openBien(f.numero, "marche");
+    } else if (t === "investir" && f) {
+      Parcours.fiche = f.numero; // le lien suit ensuite son cours (href mis à jour avant la navigation)
+      a.href = parcoursLienInvestir(document.querySelector('#dRendement a[href^="#/investir"]')?.getAttribute("href") || "", parcoursPrix(f));
+    }
+  });
+  document.addEventListener("input", e => { if (e.target && e.target.id === "annonce") parcoursMaj(); });
+  // toggle ne remonte pas : écoute en capture. Seuls les changements contraires au mode sont retenus comme choix du lecteur.
+  document.addEventListener("toggle", e => {
+    const d = e.target;
+    if (d && d.matches && d.matches("details.mdet[data-k]")) { if (d.open === modeDetaille()) mdetChoix.delete(d.dataset.k); else mdetChoix.set(d.dataset.k, d.open); }
+  }, true);
+  window.addEventListener("hashchange", () => {
+    if (!/^#\/(bien|investir)/.test(location.hash)) Parcours.fiche = ""; // parcours quitté : la fiche d'origine est oubliée
+    setTimeout(parcoursMaj, 0); // après route() (js/router.js), qui met la vue à jour
+  });
+  document.addEventListener("DOMContentLoaded", () => { modeDetailleAppliquer(); setTimeout(parcoursMaj, 0); });
+}
+
+if (typeof module !== "undefined") module.exports = { GLOSSAIRE, glossBtn, MODE_DETAIL_CLE, modeDetailleLire, mdetHtml, parcoursEtat, parcoursHtml,
+  parcoursLienInvestir, PARCOURS_ETAPES };

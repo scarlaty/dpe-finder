@@ -66,3 +66,54 @@ input[type=checkbox], input[type=radio] { width:18px !important; height:18px !im
 /* Prospection : mention d'information RGPD. */
 .prorgpd { border-left:3px solid #f0b40f; padding:4px 10px; margin:0 0 8px; background:#fffbe6; color:var(--ink); }
 .prorgpd ul { margin:4px 0; padding-left:18px; }
+
+/* Menu « Outils pro » (Prospection, Passoires) : bouton de divulgation (aria-expanded) et liste de liens. */
+.tabpro { position:relative; display:inline-block; }
+.tabpro > button { width:auto; padding:8px 14px; border-radius:6px 6px 0 0; background:transparent; color:var(--muted); font-weight:600;
+  border-bottom:2px solid transparent; }
+.tabpro > button.actif { color:var(--accent); border-bottom-color:var(--accent); }
+.tabpro > button[aria-expanded="true"] { background:#e3edff; color:var(--accent); }
+.promenu { position:absolute; z-index:1300; left:0; top:100%; min-width:260px; max-width:calc(100vw - 32px); margin:2px 0 0; padding:6px;
+  list-style:none; background:var(--card); border:1px solid var(--line); border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,.15); }
+.promenu[hidden] { display:none; }
+.promenu li { margin:0; }
+#tabs .promenu a { display:block; padding:8px 10px; border-radius:6px; border:0; color:var(--ink); font-weight:600; }
+#tabs .promenu a:hover, #tabs .promenu a:focus { background:#e3edff; }
+#tabs .promenu a[aria-current] { color:var(--accent); }
+.promenu .hint { display:block; font-weight:400; }
+.promenu .pronote { padding:6px 10px 2px; margin:4px 0 0; border-top:1px solid var(--line); }
+@media (max-width:900px) { .tabpro > button { padding:12px 14px; } }
+.kpis.kpis-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@media (max-width:900px) { .kpis.kpis-2 { grid-template-columns:1fr; } }
+@media (max-width:420px) { .tabpro > button { padding:12px 9px; font-size:14px; } }
+@media (max-width:640px) {
+  .tabpro { position:static; } /* menu calé sur la largeur de l'en-tête plutôt que sur le bouton */
+  header { position:relative; }
+  .promenu { left:16px; right:16px; top:auto; min-width:0; max-width:none; } /* sous le bouton (position statique) */
+}
+
+/* Mode simple / détaillé (js/glossaire.js) : blocs « Détails… » repliables et bascule. */
+details.mdet { margin:8px 0; }
+details.mdet > summary { cursor:pointer; color:var(--accent); font-weight:600; font-size:13px; padding:6px 0; min-height:32px; }
+@media (pointer:coarse) { details.mdet > summary { min-height:44px; display:flex; align-items:center; } }
+.kpi details.mdet { margin:6px 0 0; }
+.kpis.kpis-1 { grid-template-columns:minmax(0,1fr); max-width:640px; }
+.mkmode { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:0 0 8px; }
+.mkmode .mdet-bascule { width:auto; }
+.mdet-bascule[aria-pressed="true"] { background:var(--accent); color:#fff; }
+
+/* Parcours guidé « J'ai une annonce » (bandeau sous le menu). */
+#parcours[hidden] { display:none; }
+.parcours { margin:10px 0 0; padding:8px 12px; border:1px solid #c9dafb; border-radius:8px; background:#f3f7ff; }
+.pc-titre { margin:0 0 4px; }
+.pc-etapes { display:flex; flex-wrap:wrap; gap:4px 14px; margin:0; padding:0; list-style:none; font-size:13px; color:var(--muted); }
+.pc-etapes li { display:inline-flex; align-items:center; gap:4px; }
+.pc-etapes .pc-n { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; border:1px solid currentColor; font-size:11px; font-weight:700; }
+.pc-etapes li.fait { color:#1a7f37; }
+.pc-etapes li.cur { color:var(--accent); font-weight:700; }
+.pc-etapes li.cur .pc-n { background:var(--accent); border-color:var(--accent); color:#fff; }
+.pc-msg { margin:4px 0; }
+.pc-act { display:flex; flex-wrap:wrap; gap:8px; }
+.pc-act button, .pc-act .btnlink { width:auto; }
+@media (max-width:420px) { .pc-act button, .pc-act .btnlink { width:100%; min-height:44px; } }
+@media print { #parcours, .mkmode, .tabpro { display:none !important; } }

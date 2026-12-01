@@ -71,12 +71,13 @@ function pasFrDate(s) {
 const pasNum = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
 const pasSurface = r => { const s = pasNum(r && r.surface_habitable_logement); return s != null && s > 0 ? s : null; };
 const pasEtiq = r => String((r && r.etiquette_dpe) || "").trim().toUpperCase();
-// Étage affiché seulement s'il est > 0 (0 est souvent une valeur par défaut) et absent du complément saisi.
+// Complément affiché et exporté : nettoyé par complementParts (js/rules.js, chargé avant ce fichier ; lu par require sous Node) :
+// noms de clients, références de dossier et saisies vides écartés ; étage ajouté s'il est > 0 et absent du complément saisi.
+// (La clé de déduplication pasKey garde les valeurs brutes : elle n'est jamais affichée.)
+const pasComplementParts = typeof complementParts === "function" ? complementParts
+  : typeof require === "function" ? require("./rules.js").complementParts : () => [];
 function pasComplement(r) {
-  const parts = [r.complement_adresse_logement, r.complement_adresse_batiment, r.nom_residence].filter(Boolean);
-  const e = pasNum(r.numero_etage_appartement);
-  if (e != null && e > 0 && !/[eé]tage/i.test(parts.join(" "))) parts.push(`étage ${e}`);
-  return parts.join(" · ");
+  return pasComplementParts(r || {}).map(x => x.v).join(" · ");
 }
 
 // --- Déduplication ----------------------------------------------------------
