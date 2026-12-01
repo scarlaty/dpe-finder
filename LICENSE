@@ -1,0 +1,15 @@
+Copyright (c) 2026 scarlaty. Tous droits réservés. All rights reserved.
+
+Le code source de ce dépôt (site DPE Finder, extension navigateur, scripts et
+tests) est publié pour consultation uniquement. Aucune licence n'est accordée :
+toute reproduction, modification, distribution ou réutilisation, totale ou
+partielle, est interdite sans autorisation écrite préalable du titulaire.
+
+Les données affichées par le site et l'extension proviennent de sources
+publiques et restent soumises à leurs propres licences (Licence Ouverte /
+Etalab, ODbL, CC-BY-SA, etc.), détaillées dans README.md et sur la page des
+mentions du site.
+
+Certains fichiers de test (tests/fixtures/extension/) reprennent la structure
+de projets tiers sous licence MIT ; leurs mentions de licence figurent dans
+tests/fixtures/extension/README.md.
