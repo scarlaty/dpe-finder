@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confidentialité de l'extension — DPE Finder</title>
+<meta name="description" content="Politique de confidentialité de l'extension navigateur DPE Finder : ce qui est lu, conservé localement et envoyé.">
+<style>
+  :root { color-scheme: light dark; --fond: #fff; --texte: #1f2933; --doux: #52606d; --acc: #0b69a3; --bord: #d9e2ec; }
+  @media (prefers-color-scheme: dark) { :root { --fond: #1f2933; --texte: #e4e7eb; --doux: #9aa5b1; --acc: #7cc4fa; --bord: #3e4c59; } }
+  body { margin: 0; background: var(--fond); color: var(--texte); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; } h2 { font-size: 1.15rem; margin: 28px 0 8px; }
+  a { color: var(--acc); } .doux { color: var(--doux); }
+  table { border-collapse: collapse; width: 100%; font-size: .95rem; } th, td { text-align: left; border-top: 1px solid var(--bord); padding: 6px 8px 6px 0; vertical-align: top; }
+  code { font-size: .9em; }
+  @media (max-width: 560px) { table, tbody, tr, th, td { display: block; } thead { display: none; } td { border: 0; padding: 2px 0; } tr { border-top: 1px solid var(--bord); padding: 6px 0; } }
+</style>
+</head>
+<body>
+<main>
+<p><a href="./">← DPE Finder</a></p>
+<h1>Politique de confidentialité de l'extension DPE Finder</h1>
+<p class="doux">Version du 1er décembre 2026.</p>
+<p>L'extension DPE Finder affiche, sur les annonces de vente de Leboncoin et de SeLoger que <b>vous consultez vous-même</b>, une analyse
+du prix (comparé aux ventes DVF de la commune), l'historique des prix que vous avez vus et les republications probables.</p>
+
+<h2>Ce que l'extension lit</h2>
+<ul>
+  <li>Uniquement la page d'annonce affichée dans votre onglet, au moment où vous la consultez : prix, surface, pièces, type de bien,
+    étiquettes et valeurs du DPE, code postal, commune, dates de publication et de mise à jour, ancien prix affiché par le portail.</li>
+  <li>L'extension <b>n'interroge jamais les portails</b> : aucune page, aucune API, aucun chargement en arrière-plan. Elle ne parcourt
+    pas les résultats de recherche et ne collecte pas d'annonces en masse (l'export du menu ne contient que votre propre historique, à votre demande).</li>
+</ul>
+
+<h2>Ce qui est conservé, et où</h2>
+<ul>
+  <li>Dans le stockage local de votre navigateur, sur votre ordinateur seulement : pour chaque annonce vue, son identifiant et son
+    adresse sur le portail, les critères ci-dessus, la date de première et de dernière visite et les prix vus.</li>
+  <li><b>Ni description, ni photo, ni titre, ni coordonnées géographiques, ni coordonnées de l'annonceur</b> ne sont conservés.</li>
+  <li>2 000 annonces au plus : au-delà, les moins récemment vues sont effacées.</li>
+  <li>Un cache des statistiques des communes des annonces consultées (données publiques, mais la liste révèle les communes consultées ; 40 au plus), effacé au-delà de 7 jours dès que l'extension est active ; et une préférence d'affichage (panneau replié ou non).</li>
+  <li>Le menu de l'extension permet de supprimer une annonce, de tout effacer, d'exporter ou d'importer l'historique (fichier JSON sur
+    votre ordinateur). Désinstaller l'extension efface tout.</li>
+</ul>
+
+<h2>Ce qui est envoyé, et à qui</h2>
+<p>Pour comparer le prix aux ventes de la commune, l'extension envoie :</p>
+<table>
+  <thead><tr><th>Destinataire</th><th>Donnée envoyée</th><th>Pourquoi</th></tr></thead>
+  <tbody>
+    <tr><td><code>geo.api.gouv.fr</code> (API Géo de l'État)</td><td>le <b>code postal</b> de l'annonce</td><td>trouver le code INSEE de la commune</td></tr>
+    <tr><td><code>scarlaty.github.io</code> (ce site, hébergé par GitHub Pages)</td><td>le <b>code INSEE</b> (dans l'adresse du fichier demandé)</td><td>télécharger les statistiques publiques de la commune</td></tr>
+  </tbody>
+</table>
+<p>Ces services reçoivent aussi, comme pour toute requête web, votre adresse IP ; l'extension n'envoie ni cookie ni en-tête
+<code>Referer</code>. Aucune autre donnée (prix, surface, adresse de l'annonce, historique) ne quitte votre navigateur. Il n'y a
+<b>aucun serveur propre à l'extension</b>, aucun compte, aucune mesure d'audience, aucune publicité, aucune revente de données.</p>
+<p>Le bouton « Analyse complète dans DPE Finder » ouvre ce site dans un nouvel onglet avec les critères de l'annonce dans le fragment de
+l'adresse (après <code>#</code>), qui n'est pas transmis au serveur ; le site interroge ensuite les API publiques décrites dans son pied de page.</p>
+
+<h2>Autorisations demandées</h2>
+<ul>
+  <li><code>storage</code> : historique local décrit ci-dessus.</li>
+  <li>Accès à <code>www.leboncoin.fr</code> et <code>www.seloger.com</code> : lire la page d'annonce affichée et suivre la navigation interne du portail.</li>
+  <li>Accès à <code>geo.api.gouv.fr</code> et <code>scarlaty.github.io</code> : les deux requêtes décrites ci-dessus.</li>
+</ul>
+<p>Sous Firefox, la déclaration de collecte de données indique « contenu des sites web » (<code>websiteContent</code>) : c'est l'envoi du
+code postal et du code INSEE décrit ci-dessus.</p>
+
+<h2>Contact</h2>
+<p>Questions ou signalements : <a href="https://github.com/scarlaty/dpe-finder/issues">github.com/scarlaty/dpe-finder/issues</a>.</p>
+</main>
+</body>
+</html>

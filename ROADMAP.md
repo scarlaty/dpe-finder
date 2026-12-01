@@ -7,6 +7,7 @@ Objectif : séduire **les particuliers** (acheteurs, locataires, vendeurs) et **
 - **Site statique** (GitHub Pages) : pas de serveur, pas de comptes, pas de base de données.
 - Tout est appelé **depuis le navigateur** : chaque source doit autoriser CORS.
 - **Données ouvertes uniquement**, gratuites.
+- **Extension navigateur** (lot 8) : lit seulement la page d'annonce que l'utilisateur consulte, ne requête jamais les portails, garde son historique dans le navigateur ; pas de serveur propre.
 - Seule exception tolérée : une **GitHub Action** qui précalcule des fichiers JSON statiques (le site reste statique). Les sujets qui en dépendent sont marqués 🔧.
 
 Légende — Public : 🏠 particuliers · 💼 professionnels. Effort : **S** (≤ 1 j) · **M** (2–5 j) · **L** (> 1 semaine).
@@ -218,7 +219,7 @@ Les fichiers DVF par commune ne sont pas lisibles depuis le navigateur (pas d'en
 |---|---|
 | Alertes par e-mail ou notifications push | Nécessite un serveur et des comptes → remplacé par le badge « nouveautés depuis la dernière visite » (P1.10) |
 | Récupération d'une annonce par son URL (SeLoger, Leboncoin…) | Bloquée par CORS et contraire aux conditions d'utilisation des portails → remplacé par le copier-coller du texte (P0.3) |
-| Extension de navigateur sur les portails | Produit distinct, conditions d'utilisation des portails, hors périmètre |
+| Extension qui interroge les portails, parcourt les résultats ou partage une base d'annonces | Conditions d'utilisation et protection des bases de données (extraction substantielle) → l'extension du lot 8 lit seulement la page consultée, tout reste local |
 | Comptes, espace agence partagé, marque blanche hébergée | Nécessite un serveur → logo local et PDF (P1.9) |
 | Statistiques DVF d'une commune entière en direct dans le navigateur | Fichiers sans CORS → précalcul par GitHub Action (P3) |
 | Prix selon l'étage, délai de vente, état du bien | Absents de DVF |
@@ -240,12 +241,30 @@ Les fichiers DVF par commune ne sont pas lisibles depuis le navigateur (pas d'en
 | 5 ✅ | P3.1, P3.2, P3.3 + GitHub Action, P4 | Vue commune et valeur verte |
 | 6 ✅ | P0.4, P0.8 (pied de page) + revue produit | Estimation unique ajustée au DPE, verdict d'annonce, fiche technique, passoires honnêtes, export/import, formulaires |
 | 7 ✅ | Investir : encadrement des loyers, financement et fiscalité, zonage A/B/C | Rentabilité « automatique » d'un bien sélectionné avec le plafond de l'encadrement, cash-flow et impôt selon trois régimes |
-| 8 | DPE neufs, profil et tension de la commune (rotation), zones tendues, urbanisme (GPU) | Couverture des logements récents, lecture du marché local |
-| 9 | Coûts de rénovation constatés (audits ADEME, précalcul), immeuble enrichi (BDNB, obligations de copropriété) | Arbitrage « rénover ou vendre » |
-| 10 | Liste de visite, cadre de vie, PWA | Usage en visite |
-| 11 (conditionnel) | Alertes e-mail (seul cas justifiant un service serveur optionnel), BPE géolocalisée | — |
+| 8 ✅ | Extension navigateur Chrome / Firefox (Leboncoin, SeLoger) | Sur l'annonce consultée : prix au m² face à la commune, baisses de prix, ancienneté, republications probables |
+| 9 | DPE neufs, profil et tension de la commune (rotation), zones tendues, urbanisme (GPU) | Couverture des logements récents, lecture du marché local |
+| 10 | Coûts de rénovation constatés (audits ADEME, précalcul), immeuble enrichi (BDNB, obligations de copropriété) | Arbitrage « rénover ou vendre » |
+| 11 | Liste de visite, cadre de vie, PWA | Usage en visite |
+| 12 (conditionnel) | Alertes e-mail (seul cas justifiant un service serveur optionnel), BPE géolocalisée | — |
 
-Les lots 8 à 11 s'appuient sur l'analyse de faisabilité `docs/analyse-idees.md` (sources interrogées et CORS testés le 30/11/2026, 17 hypothèses à vérifier, dont H2 et H5 tranchées au lot 7, section « Faut-il un serveur ? » : rester statique, petit service optionnel seulement pour des alertes e-mail et sur demande avérée).
+Suites de l'extension (à placer selon la demande) : autres portails (PAP, Bien'ici, Logic-Immo), écart entre le dernier prix affiché et le prix de vente DVF une fois la vente publiée (même empreinte, commune, surface), publication sur le Chrome Web Store et addons.mozilla.org (essai manuel sous Firefox, captures, fiche et politique de confidentialité).
+
+Les lots 9 à 12 s'appuient sur l'analyse de faisabilité `docs/analyse-idees.md` (sources interrogées et CORS testés le 30/11/2026, 17 hypothèses à vérifier, dont H2 et H5 tranchées au lot 7, section « Faut-il un serveur ? » : rester statique, petit service optionnel seulement pour des alertes e-mail et sur demande avérée).
+
+### Lot 8 — détail
+
+Retour d'un investisseur : « sur les annonces des portails, savoir les baisses de prix, les annonces vieillissantes, et si elles ont été republiées pour cacher leur âge ».
+
+Décision : une **extension navigateur** (Chrome et Firefox, MV3, dossier `extension/`, sans bundler) qui lit **uniquement la page que l'utilisateur consulte**, tout en local : aucune requête vers les portails (ni pages, ni `/_next/data` : protection anti-robots et risque juridique d'« extraction substantielle », jurisprudence Leboncoin c. Entreparticuliers), pas de serveur propre, pas de base partagée, pas d'export massif d'annonces.
+
+1. **Adaptateurs** Leboncoin (`__NEXT_DATA__`, repli sur les critères affichés) et SeLoger (ancienne et nouvelle URL, état `__UFRN_LIFECYCLE_SERVERREQUEST__` lu sans exécution), JSON-LD et texte visible en repli ; modèle commun fusionné champ par champ avec la source de chaque donnée ; `parseAnnonce` du site pour les kWh / kg CO₂ absents du JSON. Navigation interne : données intégrées **périmées** détectées (id de l'URL ≠ id du JSON) et ignorées.
+2. **Panneau** sur la page (Shadow DOM fermé, repliable, contenu inséré comme texte) : prix au m² face à la **médiane DVF de la commune** (agrégats publiés avec le site, groupe `tous` : prix actualisés, moitié centrale des ventes) avec l'**ajustement DPE** du site (fonctions recopiées), verdict sous / dans / au-dessus et mentions ; **historique local** (prix vus, baisse cumulée, « en ligne depuis », annonce remontée) ; **republication probable** par empreinte DPE forte (étiquettes, kWh, kg, surface, code postal) ou similitude faible, formulées prudemment ; boutons vers DPE Finder (`#/dpe` et `#/estimer` préremplis, aucun changement du site nécessaire).
+3. **Menu** : annonces suivies, suppression, effacement, export / import JSON, accès aux sites à accorder (Firefox).
+4. **Stockage** : `storage.local`, 2 000 annonces au plus, ni description, ni photo, ni titre, ni coordonnées. Écritures sérialisées dans le service worker.
+5. **Confidentialité** : `extension/PRIVACY.md` et page publiée `confidentialite.html` (lien en pied de page) ; Firefox : `data_collection_permissions` = `websiteContent` (code postal et code INSEE envoyés à geo.api.gouv.fr et au site).
+6. **Tests** : `tests/extension.test.js` (fixtures réduites et anonymisées issues du projet MIT pepite), copies `extension/lib/` vérifiées (`scripts/extension/sync.js`), paquets `scripts/extension/pack.js` (`dist/`), essai réel dans Chromium avec portails interceptés (`scripts/extension/essai-navigateur.js`).
+
+Non fait : essai automatisé sous Firefox, publication sur les magasins, autres portails, rapprochement avec la vente DVF.
 
 ### Lot 7 — détail
 
@@ -257,7 +276,7 @@ Retour d'un investisseur de la métropole lilloise : « une renta automatique su
 4. **Financement et fiscalité** (bloc repliable d'Investir) : mensualité (taux nul compris), assurance emprunteur, cash-flow (vacance, gestion, PNO, charges non récupérables, taxe foncière), effort d'épargne, repères HCSF (35 %, 25 ans) ; impôt estimé et rendement net-net pour micro-foncier, réel (déficit foncier plafonné à 10 700 € hors intérêts) et micro-BIC meublé ; barèmes dans une table datée `INV_FISCAL` (revenus 2026) avec un test qui échoue 18 mois après le millésime. État complet dans l'URL.
 5. Test de noms globaux (`tests/globaux.test.js` : concaténation des scripts d'`index.html` compilée dans un `vm.Script`).
 
-Non fait : LMNP au réel (amortissements), plafond de déficit majoré pour rénovation énergétique, zones tendues (liste DILA sans CORS, précalcul à prévoir au lot 8), sources officielles de l'encadrement en direct (Paris open data) en remplacement de Loyer Conforme.
+Non fait : LMNP au réel (amortissements), plafond de déficit majoré pour rénovation énergétique, zones tendues (liste DILA sans CORS, précalcul à prévoir au lot 9), sources officielles de l'encadrement en direct (Paris open data) en remplacement de Loyer Conforme.
 
 ### Lot 6 — détail
 

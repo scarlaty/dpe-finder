@@ -485,7 +485,7 @@ Faibles (agrégats INSEE). Maintenance : le préfixe `2026-` du millésime géog
 
 ## 13. Découpage en lots
 
-> Mise à jour du 01/12/2026 : le lot 7 livré est « Investir : encadrement des loyers, financement et fiscalité, zonage A/B/C » (retour utilisateur) ; le contenu prévu ci-dessous pour les lots 7 et 8 est décalé (voir ROADMAP.md, lots 8 à 11).
+> Mise à jour du 01/12/2026 : le lot 7 livré est « Investir : encadrement des loyers, financement et fiscalité, zonage A/B/C » (retour utilisateur) ; le contenu prévu ci-dessous pour les lots 7 et 8 est décalé (voir ROADMAP.md, lots 9 à 12 ; le lot 8 livré est l’extension navigateur).
 
 | Lot | Contenu | Durée | Résultat visible |
 |---|---|---|---|

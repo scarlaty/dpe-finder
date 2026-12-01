@@ -1,0 +1,90 @@
+// ---------------------------------------------------------------------------
+// Lecture d'une annonce à partir d'un instantané de la page (pur : testable sous Node).
+// instantane : { url, scripts: [{ id, type, texte }], criteres: { data-qa-id: texte }, prixTexte, titre, texteVisible }
+// → { annonce (modèle de core/annonce.js, avec description), perime, raison } ou null si la page n'est pas une annonce prise en charge.
+// Dépend de : core/annonce.js, adapters/lbc.js, adapters/seloger.js, adapters/generic.js, lib/parse.js (globales ou require).
+// ---------------------------------------------------------------------------
+
+const extDeps = typeof module !== "undefined" && typeof require === "function"
+  ? { ...require("../core/annonce.js"), ...require("./adapters/lbc.js"), ...require("./adapters/seloger.js"), ...require("./adapters/generic.js") }
+  : null;
+// Dans le navigateur, les fonctions des autres scripts de contenu sont des déclarations globales du même monde isolé (références
+// directes : selon le navigateur, elles ne sont pas toutes des propriétés de globalThis).
+function extF(nom) {
+  if (extDeps) return extDeps[nom];
+  switch (nom) {
+    case "lbcIdDepuisUrl": return lbcIdDepuisUrl;
+    case "lbcDepuisNextData": return lbcDepuisNextData;
+    case "lbcDepuisDom": return lbcDepuisDom;
+    case "slIdDepuisUrl": return slIdDepuisUrl;
+    case "slDepuisScripts": return slDepuisScripts;
+    case "genDepuisJsonLd": return genDepuisJsonLd;
+    case "extDepuisTexte": return extDepuisTexte;
+    case "extFusionner": return extFusionner;
+  }
+  return null;
+}
+
+// Site et id de l'annonce d'une URL → { site, id } ou null.
+function extIdentifier(url) {
+  const lbc = extF("lbcIdDepuisUrl")(url);
+  if (lbc) return { site: "lbc", id: lbc };
+  const sl = extF("slIdDepuisUrl")(url);
+  if (sl) return { site: "seloger", id: sl.id };
+  return null;
+}
+
+function extLire(inst) {
+  if (!inst || typeof inst.url !== "string") return null;
+  const ident = extIdentifier(inst.url);
+  if (!ident) return null;
+  const scripts = Array.isArray(inst.scripts) ? inst.scripts : [];
+  const parts = [];
+  let perime = false, descr = "";
+  if (ident.site === "lbc") {
+    const nd = scripts.find(s => s && s.id === "__NEXT_DATA__");
+    if (nd) {
+      const r = extF("lbcDepuisNextData")(nd.texte, inst.url);
+      perime = r.perime;
+      if (r.valeurs) { parts.push({ source: "json", valeurs: r.valeurs }); descr = r.valeurs.description || ""; }
+    }
+    if (!parts.length) parts.push({ source: "dom", valeurs: extF("lbcDepuisDom")(inst.criteres, inst.prixTexte) });
+  } else {
+    const r = extF("slDepuisScripts")(scripts.filter(s => s && !s.type).map(s => s.texte), inst.url);
+    perime = r.perime;
+    if (r.valeurs) {
+      parts.push({ source: "json", valeurs: r.valeurs }); descr = r.valeurs.description || "";
+      if (r.idJson) ident.id = r.idJson; // référence de l'annonce (identique pour l'ancienne et la nouvelle URL d'une même annonce)
+    }
+  }
+  // JSON-LD : ignoré si les données intégrées sont périmées (il l'est aussi après une navigation interne).
+  const ld = perime ? null : extF("genDepuisJsonLd")(scripts.filter(s => s && /ld\+json/i.test(s.type || "")).map(s => s.texte));
+  if (ld) parts.push({ source: "jsonld", valeurs: ld.valeurs });
+  // Texte : description (JSON) pour les valeurs DPE absentes du JSON (kWh, kg CO2) ; sinon titre et blocs de l'annonce affichée
+  // (jamais toute la page). Sans description JSON, consommation et émissions lues dans l'affichage ne sont pas retenues : elles
+  // entreraient dans l'empreinte « forte » alors qu'elles peuvent venir d'un autre bloc (annonce précédente, annonces similaires).
+  const texte = descr || [inst.titre, inst.texteVisible, ld && ld.texte].filter(Boolean).join("\n");
+  const tx = extF("extDepuisTexte")(texte);
+  if (descr) { delete tx.prix; delete tx.surface; delete tx.cp; } // la description d'une annonce lue en JSON ne remplace pas le JSON
+  else { delete tx.conso; delete tx.gesVal; }
+  parts.push({ source: "texte", valeurs: tx });
+  const annonce = extF("extFusionner")({ site: ident.site, id: ident.id, url: inst.url.split("#")[0] }, parts);
+  if (!annonce.description && descr) annonce.description = descr;
+  return { annonce, perime, raison: perime ? "Page ouverte sans rechargement : annonce lue dans l'affichage, lecture moins sûre." : "" };
+}
+
+// ---- Affichage encore celui d'une autre annonce (navigation interne) ----
+// memo : Map signature de l'affichage → clé (site:id) sous laquelle cet affichage a été observé, pour les derniers instantanés (lus
+// ou abandonnés). Un affichage déjà observé sous une AUTRE clé n'est pas celui de l'annonce courante : il ne doit pas être lu sous
+// son id. Le même affichage observé sous la même clé (nouvelle lecture de la même annonce) reste valable.
+const EXT_MEMO_MAX = 30;
+function extAffichageAncien(memo, sig, cle) {
+  return !!(memo && sig && memo.has(sig) && memo.get(sig) !== cle);
+}
+function extMemoriser(memo, sig, cle) {
+  if (!memo || !sig || memo.has(sig)) return; // la première clé observée pour un affichage fait foi
+  memo.set(sig, cle);
+  while (memo.size > EXT_MEMO_MAX) memo.delete(memo.keys().next().value);
+}
+
+if (typeof module !== "undefined") module.exports = { extIdentifier, extLire, extAffichageAncien, extMemoriser };

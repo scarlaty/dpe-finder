@@ -4,3 +4,6 @@ data/communes/
 
 # Captures et journaux des tests navigateur
 .playwright-mcp/
+
+# Paquets de l'extension (scripts/extension/pack.js)
+dist/

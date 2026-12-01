@@ -1,0 +1,132 @@
+// ---------------------------------------------------------------------------
+// Script de contenu principal : détecte une page d'annonce (Leboncoin, SeLoger), lit la page affichée, enregistre la vue (service
+// worker), affiche le panneau puis la comparaison avec la commune.
+// Navigation interne (SPA) : message « url » du service worker (tabs.onUpdated), popstate, changement de <title>, et vérification de
+// l'URL chaque seconde ; anti-rebond ; le panneau est refait quand l'id d'annonce change. Aucune requête vers le portail.
+// ---------------------------------------------------------------------------
+(() => {
+  if (globalThis.__dpefActif) return; // injection double (rechargement de l'extension)
+  globalThis.__dpefActif = true;
+  const api = globalThis.browser ?? globalThis.chrome;
+  const ETAPES = [0, 700, 1500, 3000, 6000]; // délais de lecture successifs (ms) tant que la page n'est pas stabilisée
+  let jeton = 0, urlVue = null, cleAffichee = null, fermee = null, minuterie = null;
+  const vus = new Map(); // signature d'affichage → clé de l'annonce sous laquelle il a été observé (extAffichageAncien)
+
+  // Forme « promesse » (Chrome MV3 et Firefox) ; null si le service worker ne répond pas ou si l'extension a été rechargée.
+  const envoyer = msg => new Promise(res => {
+    try { api.runtime.sendMessage(msg).then(res, () => res(null)); }
+    catch { res(null); }
+  });
+
+  // Blocs de la page propres à l'annonce (titre, description, localisation, critères) : le texte n'est jamais lu dans toute la page,
+  // qui contient aussi les annonces « similaires » et leurs DPE.
+  const BLOCS = ['[data-qa-id="adview_title"]', '[data-qa-id="adview_description_container"]', '[data-qa-id="adview_location_informations"]',
+    '[data-qa-id="criteria_container"]', '[data-testid="cdp-hardfacts-title"]', '[data-testid="cdp-hardfacts-keyfacts"]',
+    '[data-testid="cdp-location-address"]', '[data-testid="cdp-main-description-expandable-text"]', '[data-testid="cdp-energy"]',
+    '[data-testid="cdp-price"]'].join(",");
+
+  // Instantané de la page (lecture seule ; les scripts ne sont pas exécutés : on lit leur texte). url : adresse de l'analyse en cours.
+  function instantane(url) {
+    const scripts = [];
+    for (const s of document.querySelectorAll("script")) {
+      const type = (s.getAttribute("type") || "").toLowerCase();
+      if (s.id === "__NEXT_DATA__" || type === "application/ld+json") scripts.push({ id: s.id, type, texte: s.textContent });
+      else if (!s.src && (!type || type === "text/javascript")) {
+        const t = s.textContent;
+        if (t.includes("__UFRN_LIFECYCLE_SERVERREQUEST__")) scripts.push({ id: s.id, type: "", texte: t });
+      }
+    }
+    const criteres = {};
+    for (const el of document.querySelectorAll('[data-qa-id^="criteria_item_"]')) {
+      const k = el.getAttribute("data-qa-id");
+      if (/^criteria_item_[a-z_]{1,40}$/.test(k)) criteres[k] = (el.innerText || el.textContent || "").slice(0, 300);
+    }
+    const prix = document.querySelector('[data-qa-id="adview_price"]');
+    const blocs = [...document.querySelectorAll(BLOCS)].map(el => (el.innerText || el.textContent || "").slice(0, 10000)).join("\n").slice(0, 30000);
+    return { url, scripts, criteres, prixTexte: prix ? (prix.innerText || prix.textContent || "").slice(0, 200) : "",
+      titre: document.title.slice(0, 300), texteVisible: blocs };
+  }
+  // Empreinte de l'affichage : tant qu'elle est celle de l'annonce lue précédemment, l'affichage n'a pas encore changé.
+  const signature = inst => JSON.stringify([inst.criteres, inst.prixTexte, inst.titre, inst.texteVisible.slice(0, 2000)]);
+
+  const actions = {
+    replier: v => { envoyer({ t: "prefs", set: { replie: v } }); },
+    fermer: () => { fermee = cleAffichee; ExtPanneau.retirer(); },
+    ouvrir: url => { envoyer({ t: "ouvrir", url }); },
+    relire: () => { cleAffichee = null; analyser(); },
+  };
+
+  const cleDe = u => { const i = extIdentifier(u); return i ? i.site + ":" + i.id : null; };
+  async function analyser() {
+    const url = urlVue = location.href;
+    const ident = extIdentifier(url);
+    // Même annonce (fragment, paramètres) : l'analyse en cours ou affichée n'est pas interrompue.
+    if (ident && ident.site + ":" + ident.id === cleAffichee && ExtPanneau.hote && ExtPanneau.hote.isConnected) return;
+    const tok = ++jeton;
+    if (!ident) { cleAffichee = null; ExtPanneau.retirer(); return; }
+    const cle = ident.site + ":" + ident.id;
+    if (cle === fermee) return;
+    cleAffichee = cle;
+    // Une autre navigation a eu lieu (autre annonce) : on abandonne ; la clé est oubliée pour qu'une analyse suivante reprenne.
+    const valide = () => {
+      const ok = tok === jeton && cleDe(location.href) === cle;
+      if (!ok && tok === jeton && cleAffichee === cle) cleAffichee = null;
+      return ok;
+    };
+    const prefs = await envoyer({ t: "prefs" });
+    if (!valide()) return;
+    ExtPanneau.replie = !!(prefs && prefs.replie);
+    const vue = { annonce: null, message: "Lecture de l'annonce…" };
+    ExtPanneau.rendre(vue, actions);
+    // Lecture, répétée tant que prix et surface manquent ou que l'affichage est encore celui de l'annonce précédente (navigation
+    // interne : les données intégrées sont alors ignorées et l'annonce est lue dans l'affichage).
+    let lu = null, sig = null;
+    for (let i = 0; i < ETAPES.length; i++) {
+      if (ETAPES[i]) await new Promise(r => setTimeout(r, ETAPES[i]));
+      if (!valide()) return;
+      let inst = null;
+      try { inst = instantane(url); lu = extLire(inst); } catch (e) { lu = null; }
+      sig = inst ? signature(inst) : null;
+      const ancienne = lu && lu.annonce.source !== "json" && extAffichageAncien(vus, sig, cle);
+      if (!ancienne) extMemoriser(vus, sig, cle);
+      if (ancienne) { lu = null; continue; }
+      if (lu && lu.annonce.prix && lu.annonce.surface) break;
+    }
+    if (!valide()) return;
+    if (!lu || (!lu.annonce.prix && !lu.annonce.surface)) {
+      cleAffichee = null; // nouvelle tentative possible (bouton, ou prochain signal de navigation)
+      ExtPanneau.rendre({ annonce: null, relire: true, message: "Annonce non lue : page encore en chargement ou format non reconnu." }, actions);
+      return;
+    }
+    const a = lu.annonce;
+    const { description, lat, lng, inseeIndice, ...transmis } = a; // ni description ni coordonnées ne quittent le script de contenu
+    vue.annonce = a; vue.lecture = lu;
+    const histo = await envoyer({ t: "vu", annonce: transmis });
+    if (!valide()) return;
+    vue.histo = histo && !histo.erreur ? histo : { erreur: (histo && histo.erreur) || "stockage indisponible" };
+    ExtPanneau.rendre(vue, actions);
+    const m = await envoyer({ t: "marche", annonce: { cp: a.cp, ville: a.ville, insee: inseeIndice } });
+    if (!valide()) return;
+    if (!m) vue.marche = { erreur: "indisponible", message: "Données de la commune indisponibles." };
+    else if (m.erreur) vue.marche = m;
+    else {
+      if (m.insee) a.insee = m.insee; // code INSEE validé par geo.api.gouv.fr (ou arrondissement déduit du code postal)
+      vue.marche = { resultat: mkVerdict(a, m.data ? { ...m.data, nom: m.data.nom || m.nom } : null) };
+    }
+    ExtPanneau.rendre(vue, actions);
+  }
+
+  // Anti-rebond : une analyse 400 ms après le dernier signal de navigation, seulement si l'URL a changé.
+  function planifier() {
+    clearTimeout(minuterie);
+    minuterie = setTimeout(() => { if (location.href !== urlVue) analyser(); }, 400);
+  }
+  try {
+    api.runtime.onMessage.addListener(msg => { if (msg && msg.t === "url") planifier(); });
+  } catch { /* contexte invalide */ }
+  window.addEventListener("popstate", planifier);
+  const titre = document.querySelector("head > title");
+  if (titre) new MutationObserver(planifier).observe(titre, { childList: true, characterData: true, subtree: true });
+  setInterval(() => { if (location.href !== urlVue) planifier(); }, 1000);
+  analyser();
+})();

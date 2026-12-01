@@ -100,6 +100,10 @@ Interface pensée pour le téléphone : tableaux en cartes, cibles tactiles de 4
 
 *Captures réalisées à Lyon 3e ; les adresses sont volontairement floutées.*
 
+### 9. Extension navigateur (Leboncoin, SeLoger)
+
+Sur une annonce de vente que vous consultez, un panneau affiche le **prix au m² face aux ventes DVF de la commune** (médiane et moitié centrale des ventes, ajustement selon l'étiquette DPE comme sur le site), l'**historique des prix vus** sur votre ordinateur (baisses en € et en %), l'**ancienneté** de l'annonce (« en ligne depuis N jours », annonce remontée) et les **republications probables** (même empreinte DPE sous une autre annonce déjà vue), avec un bouton vers l'analyse complète dans DPE Finder. L'extension lit seulement la page affichée, n'interroge jamais les portails et garde tout dans le navigateur. Installation, autorisations et limites : [extension/README.md](extension/README.md) · [confidentialité](https://scarlaty.github.io/dpe-finder/confidentialite.html).
+
 ---
 
 ## Comment ça marche
@@ -188,6 +192,8 @@ Les fonctions métier (lecture d'annonce, règles DPE et recalcul 2026, score, r
 ```bash
 node --test tests/*.test.js
 ```
+
+Extension navigateur (`extension/`, sans bundler) : copies des modules purs du site dans `extension/lib/` à régénérer après un changement de `js/` (`node scripts/extension/sync.js`, vérifié par les tests), paquets Chrome et Firefox par `node scripts/extension/pack.js` (dossier `dist/`, ignoré par git). Détails : [extension/README.md](extension/README.md).
 
 Feuille de route : [ROADMAP.md](ROADMAP.md).
 
