@@ -78,7 +78,8 @@ function risqGaspar(j) {
 function risqInondation(gaspar, azi, tri) {
   if (gaspar == null && azi == null && tri == null) return null;
   const sources = [];
-  for (const x of risqList(tri)) if (x.libelle_tri) sources.push(`TRI ${x.libelle_tri}`);
+  // libelle_tri vaut « TRI Lille » (API réelle) ou « Lyon » (anciennes réponses) : pas de « TRI TRI Lille ».
+  for (const x of risqList(tri)) if (x.libelle_tri) sources.push(/^TRI\b/i.test(String(x.libelle_tri).trim()) ? String(x.libelle_tri).trim() : `TRI ${x.libelle_tri}`);
   for (const x of risqList(azi)) if (x.libelle_azi) sources.push(x.libelle_azi);
   if (gaspar == null && sources.length === 0) return null;
   const oui = !!(gaspar && gaspar.inondation) || sources.length > 0;

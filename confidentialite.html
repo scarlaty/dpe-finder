@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Confidentialité de l'extension — DPE Finder</title>
 <meta name="description" content="Politique de confidentialité de l'extension navigateur DPE Finder : ce qui est lu, conservé localement et envoyé.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
   :root { color-scheme: light dark; --fond: #fff; --texte: #1f2933; --doux: #52606d; --acc: #0b69a3; --bord: #d9e2ec; }
   @media (prefers-color-scheme: dark) { :root { --fond: #1f2933; --texte: #e4e7eb; --doux: #9aa5b1; --acc: #7cc4fa; --bord: #3e4c59; } }
@@ -19,7 +21,7 @@
 </head>
 <body>
 <main>
-<p><a href="./">← DPE Finder</a> · <a href="extension.html">Extension navigateur : téléchargement et installation</a></p>
+<p><a href="./">← DPE Finder</a> · <a href="extension.html">Extension navigateur : téléchargement et installation</a> · <a href="mentions.html">Mentions légales et confidentialité du site</a></p>
 <h1>Politique de confidentialité de l'extension DPE Finder</h1>
 <p class="doux">Version du 1er décembre 2026 (extension 0.10.0).</p>
 <p><b>Objectif unique de l'extension : aider à analyser l'annonce immobilière que vous consultez.</b> Sur les annonces de vente de
@@ -105,7 +107,8 @@ jour semestrielles.</p>
 financement, historique, compteur de lectures partielles) ne quitte votre navigateur. Il n'y a <b>aucun serveur propre à
 l'extension</b>, aucun compte, aucune mesure d'audience, aucune publicité, aucune revente de données.</p>
 <p>Le bouton « Analyse complète dans DPE Finder » ouvre ce site dans un nouvel onglet avec les critères de l'annonce dans le fragment de
-l'adresse (après <code>#</code>), qui n'est pas transmis au serveur ; le site interroge ensuite les API publiques décrites dans son pied de page.
+l'adresse (après <code>#</code>), qui n'est pas transmis au serveur ; le site interroge ensuite les API publiques décrites dans ses
+<a href="mentions.html#services">mentions légales et confidentialité du site</a>.
 Le bouton « Ouvrir dans Investir » fait de même (critères de l'annonce, hypothèses saisies et, si elle est précise, position de l'annonce,
 dans le fragment de l'adresse). Le bouton « Voir la vente dans DPE Finder » ouvre l'onglet Estimer de ce site centré sur la vente DVF
 retenue (position publique de la vente, dans le fragment de l'adresse) ; le site interroge alors lui-même le cadastre et DVF autour de
@@ -130,7 +133,8 @@ Firefox, la déclaration de collecte de données indique « contenu des sites we
 postal, du code INSEE, de la section cadastrale et de la position arrondie de l'annonce décrit ci-dessus.</p>
 
 <h2>Contact</h2>
-<p>Questions ou signalements : <a href="https://github.com/scarlaty/dpe-finder/issues">github.com/scarlaty/dpe-finder/issues</a>.</p>
+<p>Questions ou signalements : <a href="https://github.com/scarlaty/dpe-finder/issues">github.com/scarlaty/dpe-finder/issues</a>.
+Éditeur, hébergeur et confidentialité du site lui-même : <a href="mentions.html">mentions légales et confidentialité du site</a>.</p>
 </main>
 
 </body>
