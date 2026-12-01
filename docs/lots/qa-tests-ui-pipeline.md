@@ -36,8 +36,9 @@ Fichiers non modifiés à dessein : `README.md`, `ROADMAP.md`, `docs/recommandat
   Sur chaque parcours : **console sans erreur** (dont « Failed to load resource »), **aucune violation CSP** (écouteur
   `securitypolicyviolation` injecté avant les scripts de la page), puis aucune requête inconnue.
 - **Pas d'attente fixe** : uniquement des attentes de conditions (`waitForFunction`, `waitForSelector`, 20 s). Contexte neuf (pas
-  de cache localStorage), fuseau Europe/Paris, `serviceWorkers: "block"`. Chaque parcours attend le réseau au repos
-  (`networkidle`) avant de relever la console : une erreur tardive est imputée au bon parcours ; avant la fermeture de chaque
+  de cache localStorage), fuseau Europe/Paris, `serviceWorkers: "block"`. Chaque parcours attend le réseau au repos (compteur des
+  requêtes en vol : aucune pendant 500 ms, plafond 10 s ; `networkidle` ne convient pas après un changement de hash) avant de
+  relever la console, et le journal est lu depuis la dernière lecture (aucune entrée perdue entre deux parcours) : une erreur tardive est imputée au bon parcours ; avant la fermeture de chaque
   contexte, les erreurs arrivées après le dernier parcours sont vérifiées. 5 exécutions consécutives vertes en local ; un essai
   avec des fixtures retirées produit bien les échecs attendus (console, requêtes inconnues, parcours Investir).
 - `UI_CAPTURES=<dossier>` : capture pleine page de tout parcours ayant au moins une vérification en échec (artefact `captures-ui`).
@@ -219,7 +220,13 @@ Relecteur distinct, en lecture seule (fiabilité des tests UI, workflows, permis
 | m4 : artefact `resume-N` en conflit à la relance | `overwrite: true` |
 | NIT : flux de lecture du serveur sans gestionnaire d'erreur | Ajouté |
 
-Contre-vérification des corrections par un second relecteur : voir le compte rendu.
+Contre-vérification par un second relecteur (lecture seule) : M1, M3, M4, m1, m3, m4 corrigés ; M2 corrigé pour les fausses
+alertes (règle des 45 jours inactive tant que `verifie` n'est pas publié : un contrôle mensuel en échec est signalé par l'**issue**
+du workflow, pas par la sonde du site, qui ne le verrait qu'après 240 jours) ; m2 partiel → nouveau MINEUR (attente `networkidle`
+sans effet après un changement de hash, entrée de journal perdue entre deux parcours) corrigé : compteur de requêtes en vol et
+lecture du journal depuis la dernière position ; 5 exécutions vertes ensuite. NIT non corrigés : requêtes « preflight » CORS non
+vérifiées ; à l'enregistrement, une même URL chargée sans puis avec en-tête Origin garde l'`acao` de la dernière réponse (aucun cas
+dans les fixtures actuelles).
 
 **Non corrigés** : m5 — le nouvel essai du clic de l'essai d'extension couvre les erreurs CDP (nœud détaché), pas un redessin entre
 le calcul de la position et le clic souris (le clic tomberait à côté, l'attente de 120 s échouerait) : job non bloquant, à reprendre

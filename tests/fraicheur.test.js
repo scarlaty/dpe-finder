@@ -80,7 +80,6 @@ test("seuils et version paramétrables", () => {
   assert.deepEqual(v.alertes.map(a => a.code), ["perime"]);
 });
 
-
 // DOM minimal : pied de page et création du paragraphe d'avertissement.
 function domFactice() {
   const enfants = [];

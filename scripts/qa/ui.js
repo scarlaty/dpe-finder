@@ -122,6 +122,12 @@ function surveiller(page, journal) {
     journal.push(`console : ${msg.text()}${msg.location() && msg.location().url ? ` (${msg.location().url})` : ""}`);
   });
   page.on("pageerror", err => journal.push(`exception : ${err.message}`));
+  // Requêtes en vol (réseau au repos : voir auRepos) et position de lecture du journal (aucune entrée perdue entre deux parcours).
+  journal.enVol = 0; journal.lu = 0;
+  page.on("request", () => { journal.enVol++; });
+  const fin = () => { journal.enVol = Math.max(0, journal.enVol - 1); };
+  page.on("requestfinished", fin);
+  page.on("requestfailed", fin);
 }
 async function violationsCsp(page) {
   try { return await page.evaluate(() => window.__csp || []); } catch { return []; }
@@ -136,15 +142,25 @@ async function capture(page, nom) {
   try { await page.screenshot({ path: path.join(CAPTURES, `${nom}.png`), fullPage: true }); } catch { /* page fermée */ }
 }
 
-// Réseau au repos (requêtes en vol terminées) : les erreurs tardives d'un parcours lui sont imputées, pas au suivant.
-const auRepos = page => page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {});
+// Réseau au repos : aucune requête en vol pendant 500 ms (compteur de surveiller ; plafond 10 s). waitForLoadState("networkidle")
+// ne convient pas : il rend la main aussitôt après une navigation qui ne change que le hash. Les erreurs tardives d'un parcours
+// lui sont ainsi imputées, pas au suivant.
+async function auRepos(journal) {
+  const t0 = Date.now();
+  let calme = 0;
+  while (Date.now() - t0 < 10000) {
+    calme = journal.enVol === 0 ? calme + 100 : 0;
+    if (calme >= 500) return;
+    await new Promise(r => setTimeout(r, 100));
+  }
+}
 
 // Exécute un parcours : exception → KO ; puis console et CSP de la page. Capture d'écran dès qu'une vérification a échoué.
 async function parcours(nom, page, journal, fn) {
-  const avant = journal.length, koAvant = ko.length;
+  const avant = journal.lu, koAvant = ko.length; // depuis la dernière lecture : rien ne se perd entre deux parcours
   try { await fn(); }
   catch (e) { verifier(false, `${nom} : déroulement`, e.message.split("\n")[0]); }
-  await auRepos(page);
+  await auRepos(journal);
   const csp = await violationsCsp(page);
   const erreurs = journal.slice(avant);
   journal.lu = journal.length;
@@ -155,8 +171,8 @@ async function parcours(nom, page, journal, fn) {
 }
 // Avant la fermeture d'un contexte : erreurs arrivées après la fin de son dernier parcours.
 async function finContexte(nom, page, journal) {
-  await auRepos(page);
-  const tardives = journal.slice(journal.lu || 0);
+  await auRepos(journal);
+  const tardives = journal.slice(journal.lu);
   verifier(!tardives.length, `${nom} : aucune erreur tardive avant fermeture`, tardives.join(" | "));
 }
 
