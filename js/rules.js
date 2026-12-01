@@ -292,7 +292,31 @@ function gesClasseIncoherente(ges, classe, surface) {
 const RULES_COMPL_VIDE = /^(?:nc|n\/?a|nr|néant|neant|sans|sans objet|aucun|inconnu|non renseign[ée]e?|[-_./0\s]*|[\p{L} ]{2,20}\s*:\s*|(?:b[aâ]t(?:iment)?\.?|immeuble|r[ée]sidence|appartement|maison|logement)\s*(?:n\/?a)?|ce bien ne fait pas partie d.une copropri[ée]t[ée]\.?)$/iu;
 // Valeur nominative ou de dossier, écartée quel que soit le champ : civilité, forme de société, préfixe de dossier (« 25_04752_ »,
 // « 9886-SAS… », « D2511029-… »), mention d'un cabinet de diagnostic.
-const RULES_COMPL_NOM = /(?:^|[^\p{L}])(?:m\.|mme|mlle|mr|monsieur|madame|sci|sas|sasu|sarl|eurl|snc|indivision|succession|consorts)(?:$|[^\p{L}])|^\d{3,}[-_]|^[A-Z]\d{5,}|_\d{4,}_|diag\p{L}*\s?\d/iu;
+const RULES_COMPL_NOM = /(?:^|[^\p{L}])(?:m\.|mme|mlle|mr|monsieur|madame|sci|sas|sasu|sarl|eurl|snc|indivision|succession|consorts|chez|famille|client|propri[ée]taire|proprio|locataire|dossier|r[ée]f|vendeur|acqu[ée]reur|bailleur)(?:$|[^\p{L}])|^\d{3,}[-_]|^[A-Z]\d{5,}|_\d{4,}_|diag\p{L}*\s?\d/iu;
+// Mots d'adresse (sans accents, minuscules) : position dans l'immeuble, désignation du logement, voie. Un complément dont aucun mot
+// n'est de cette liste ni un article, et dont tous les mots sont en capitales initiales (« DUPONT », « Jean Martin »), est pris
+// pour un nom propre seul (souvent le client du diagnostiqueur) et écarté : en cas de doute, on masque.
+const RULES_MOTS_ADRESSE = new Set(("bat batiment bt esc escalier entree tour residence res bloc aile immeuble villa cour porte etage etg niveau appt apt app "
+  + "appartement logement lot hall droite gauche face fond milieu centre cote rdc rez chaussee sous sol soussol entresol mezzanine combles comble grenier "
+  + "duplex triplex studio chambre pavillon maison jardin rue avenue av bd boulevard allee impasse chemin place quai square route nord sud est ouest "
+  + "haut bas avant arriere dernier premier deuxieme troisieme etage pignon terrasse box cave parking garage local atelier loft penthouse attique "
+  + "gardien loge annexe dependance batisse corps logis bis ter quater cage numero num no n palier couloir angle "
+  + "pg pd ga dr rdj mezz sdc gche drte").split(" "));
+// Articles et mots de nom de résidence (« Les Tilleuls », « Le Clos Fleuri », « Domaine des Pins ») : un nom de lieu, pas de personne.
+const RULES_MOTS_LIEU = new Set(("le la les l du des de d au aux sur sous en et "
+  + "domaine clos parc jardins hameau cite castel chateau val mas terrasses quartier hauts coteaux pres prairie verger bois forum "
+  + "carre square cour cours galerie passage plaza park garden house village ilot ensemble programme").split(" "));
+const rulesSansAccent = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+// Nom propre seul ? Aucun mot d'adresse ni article, et mots de lettres (2 lettres au moins) tous à capitale initiale ou en capitales
+// (ou un seul mot, quelle que soit la casse) ;
+// les jetons avec chiffres (« 822 », « B12 ») ne comptent ni pour ni contre. « Droite », « RDC », « Les Lilas » : non.
+function rulesNomPropreSeul(t) {
+  const mots = String(t).split(/[^\p{L}\p{N}']+/u).flatMap(m => m.split("'")).filter(Boolean);
+  const lettres = mots.filter(m => /^\p{L}{2,}$/u.test(m));
+  if (!lettres.length) return false;
+  if (mots.some(m => RULES_MOTS_ADRESSE.has(rulesSansAccent(m)) || RULES_MOTS_LIEU.has(rulesSansAccent(m)))) return false;
+  return lettres.length === 1 || lettres.every(m => /^\p{Lu}/u.test(m)); // un mot inconnu seul (« dupont ») : masqué aussi
+}
 // Référence de dossier : « 26/GDE/2041 », « 59/2024/04/1944 » (6 caractères au moins : « 3/4 », « 5/7 » restent des numéros de logement).
 const RULES_COMPL_REF = /DPE-\d|^\d+--|-LogZone$|^\d{6,}$|^(?=\S{6,}$)[^\s/]*\d[^\s/]*\/\S*\d+$/i;
 // Bâtiment : mot d'adresse reconnu, ou désignation courte (« B », « A2 », « C12 »).
@@ -304,7 +328,7 @@ function complementParts(r) {
   const out = [], vus = [];
   const add = (k, v, filtre) => {
     const t = String(v ?? "").replace(/\s+/g, " ").trim();
-    if (!t || RULES_COMPL_VIDE.test(t) || RULES_COMPL_REF.test(t) || RULES_COMPL_NOM.test(t) || (filtre && !filtre.test(t))) return;
+    if (!t || RULES_COMPL_VIDE.test(t) || RULES_COMPL_REF.test(t) || RULES_COMPL_NOM.test(t) || rulesNomPropreSeul(t) || (filtre && !filtre.test(t))) return;
     const cle = rulesMots(t);
     if (cle.trim() && vus.some(x => x.includes(cle))) return; // déjà dit par une partie précédente (mots entiers)
     const i = vus.findIndex(x => x.trim().length >= 3 && cle.includes(x)); // partie précédente plus courte reprise ici : remplacée
@@ -319,5 +343,13 @@ function complementParts(r) {
   return out;
 }
 
+// Période DVF lue dans les données (meta.json, fichier de commune) : « du 01/01/2021 au 31/12/2025 » ; "" si illisible. Fonction
+// unique du site (pied de page : js/router.js ; vue Commune : js/commune.js). Dates exactes plutôt qu'années : la période des
+// agrégats et celle de l'API DVF en direct (onglet Marché) ne coïncident pas.
+function periodeTexte(p) {
+  const d = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s ?? "")); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
+  return p && d(p.debut) && d(p.fin) ? `du ${d(p.debut)} au ${d(p.fin)}` : "";
+}
+
 if (typeof module !== "undefined") module.exports = { RULES_EP_SEUILS, RULES_GES_SEUILS, RULES_EP_SEUILS_ALT, RULES_GES_SEUILS_ALT, rulesAltitude, rulesNum, rentalStatus, dpeValidity, etiquetteDouble, avant2026, consoCompatible, etiqCompatible, rowMatchesForm, matchInfo, scoreDpe, confidence, countCriteria, smallSurfaceNotice, wideningPlan,
-  wideningNote, gesClasseIncoherente, complementParts };
+  wideningNote, gesClasseIncoherente, complementParts, rulesNomPropreSeul, periodeTexte };

@@ -11,8 +11,8 @@ const COM_MIN_ECART = 20;     // écart de valeur verte affiché seulement si le
 const COM_PLM = { "75056": "Paris", "69123": "Lyon", "13055": "Marseille" };
 const COM_COULEURS = ["#eff3ff", "#bdd7e7", "#6baed6", "#3182bd", "#08519c"]; // ColorBrewer « Blues », 5 classes
 const COM_GRIS = "#d3d7de";
-const COM_LIGNE = "#1f6feb";
-const COM_BARRE = "#9db8e8";
+// Couleurs des graphiques SVG : classes (css/commune.css) qui reprennent les variables CSS du site (--carte, --muted, --line…).
+const COM_LIGNE = "var(--carte)"; // repli des barres sans couleur de groupe (attribut style, les attributs SVG ignorent var())
 const COM_GROUPES = [
   { k: "AC", label: "A à C", court: "A–C" },
   { k: "DE", label: "D à E", court: "D–E" },
@@ -236,8 +236,9 @@ const comZone = (data, type) => (data && data.indice && ((type === "M" && data.i
 const comAnneesPeriode = p => p && p.debut && p.fin ? `${String(p.debut).slice(0, 4)} à ${String(p.fin).slice(0, 4)}` : "";
 // Période exacte du fichier (« du 02/07/2021 au 31/12/2025 ») : mêmes dates que la méthode et le pied de page, lues dans les
 // données plutôt qu'écrites en dur (la période des agrégats diffère de celle de l'API DVF de l'onglet Marché d'une fiche).
-const comPeriodeDates = p => p && /^\d{4}-\d{2}-\d{2}/.test(String(p.debut)) && /^\d{4}-\d{2}-\d{2}/.test(String(p.fin))
-  ? `du ${comFmtDate(String(p.debut).slice(0, 10))} au ${comFmtDate(String(p.fin).slice(0, 10))}` : "";
+// Fonction unique periodeTexte (js/rules.js, chargé avant ce fichier ; lu par require sous Node).
+const comPeriodeDates = typeof periodeTexte === "function" ? periodeTexte
+  : typeof require === "function" ? require("./rules.js").periodeTexte : () => "";
 
 // ---------- Pures : rendu HTML / SVG ----------
 
@@ -247,15 +248,15 @@ function comEvolutionSvg(model, id = "comEvo") {
   let s = `<svg class="comsvg" viewBox="0 0 ${m.width} ${m.height}" width="${m.width}" height="${m.height}" role="img" aria-labelledby="${id}T ${id}D" xmlns="http://www.w3.org/2000/svg">`;
   s += `<title id="${id}T">Évolution trimestrielle du prix médian au m² et du nombre de ventes</title>`;
   s += `<desc id="${id}D">Courbe des prix médians par trimestre ; trimestres de moins de ${COM_MIN_N} ventes non tracés. Barres : ventes par trimestre. Les valeurs figurent dans le tableau placé sous le graphique.</desc>`;
-  for (const t of m.yTicks) s += `<line x1="${m.left}" x2="${m.width - m.right}" y1="${f(t.y)}" y2="${f(t.y)}" stroke="#e3e6eb"/><text x="${m.left - 6}" y="${f(t.y) + 4}" text-anchor="end" font-size="12" fill="#667085">${comEsc(comNf(t.v))}</text>`;
-  s += `<text x="4" y="${m.top - 12}" font-size="11" fill="#667085">€/m²</text>`;
-  if (m.path) s += `<path d="${m.path}" fill="none" stroke="${COM_LIGNE}" stroke-width="2.5" stroke-linejoin="round"/>`;
-  for (const p of m.points) if (p.y != null) s += `<circle cx="${f(p.x)}" cy="${f(p.y)}" r="3.5" fill="#fff" stroke="${COM_LIGNE}" stroke-width="2"><title>${comEsc(comFmtQ(p.q))} : ${comEsc(comEurM2(p.med))}, ${comEsc(comNf(p.n))} ventes</title></circle>`;
-  for (const b of m.bars) if (b.h > 0) s += `<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" fill="${COM_BARRE}"><title>${comEsc(comFmtQ(b.q))} : ${comEsc(comNf(b.n))} ventes</title></rect>`;
-  s += `<line x1="${m.left}" x2="${m.width - m.right}" y1="${f(m.vTop + m.vh)}" y2="${f(m.vTop + m.vh)}" stroke="#98a2b3"/>`;
-  for (const t of m.vTicks) if (t.v > 0) s += `<text x="${m.left - 6}" y="${f(t.y) + 4}" text-anchor="end" font-size="12" fill="#667085">${comEsc(comNf(t.v))}</text>`;
-  s += `<text x="4" y="${f(m.vTop - 14)}" font-size="11" fill="#667085">ventes</text>`;
-  for (const l of m.xLabels) s += `<text x="${f(l.x)}" y="${f(m.baseY + 12)}" text-anchor="middle" font-size="12" fill="#667085">${comEsc(l.label)}</text>`;
+  for (const t of m.yTicks) s += `<line x1="${m.left}" x2="${m.width - m.right}" y1="${f(t.y)}" y2="${f(t.y)}" class="grille"/><text class="ax" x="${m.left - 6}" y="${f(t.y) + 4}" text-anchor="end" font-size="12">${comEsc(comNf(t.v))}</text>`;
+  s += `<text class="ax" x="4" y="${m.top - 12}" font-size="11">€/m²</text>`;
+  if (m.path) s += `<path class="courbe" d="${m.path}" fill="none" stroke-width="2.5" stroke-linejoin="round"/>`;
+  for (const p of m.points) if (p.y != null) s += `<circle cx="${f(p.x)}" cy="${f(p.y)}" r="3.5" class="pt" stroke-width="2"><title>${comEsc(comFmtQ(p.q))} : ${comEsc(comEurM2(p.med))}, ${comEsc(comNf(p.n))} ventes</title></circle>`;
+  for (const b of m.bars) if (b.h > 0) s += `<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" class="barre"><title>${comEsc(comFmtQ(b.q))} : ${comEsc(comNf(b.n))} ventes</title></rect>`;
+  s += `<line x1="${m.left}" x2="${m.width - m.right}" y1="${f(m.vTop + m.vh)}" y2="${f(m.vTop + m.vh)}" class="base"/>`;
+  for (const t of m.vTicks) if (t.v > 0) s += `<text x="${m.left - 6}" y="${f(t.y) + 4}" text-anchor="end" font-size="12" class="ax">${comEsc(comNf(t.v))}</text>`;
+  s += `<text class="ax" x="4" y="${f(m.vTop - 14)}" font-size="11">ventes</text>`;
+  for (const l of m.xLabels) s += `<text x="${f(l.x)}" y="${f(m.baseY + 12)}" text-anchor="middle" font-size="12" class="ax">${comEsc(l.label)}</text>`;
   return s + `</svg>`;
 }
 // Diagramme en barres (valeur verte) : labels[i] sous la barre, couleurs[i], valeur actualisée au m².
@@ -264,9 +265,9 @@ function comBarsSvg(model, labels, couleurs, id = "comVvG") {
   let s = `<svg class="comsvg" viewBox="0 0 ${m.width} ${m.height}" width="${m.width}" height="${m.height}" role="img" aria-labelledby="${id}T ${id}D" xmlns="http://www.w3.org/2000/svg">`;
   s += `<title id="${id}T">Prix médian actualisé au m² selon le groupe d'étiquettes DPE</title>`;
   s += `<desc id="${id}D">Une barre par groupe d'étiquettes (A à C, D à E, F à G). Les valeurs figurent dans le tableau de valeur verte.</desc>`;
-  for (const t of m.yTicks) s += `<line x1="${m.left}" x2="${m.width - m.right}" y1="${f(t.y)}" y2="${f(t.y)}" stroke="#e3e6eb"/><text x="${m.left - 6}" y="${f(t.y) + 4}" text-anchor="end" font-size="12" fill="#667085">${comEsc(comNf(t.v))}</text>`;
-  for (const b of m.bars) if (b) s += `<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(Math.max(b.h, 0.5))}" fill="${comEsc(couleurs[b.i] || COM_LIGNE)}"><title>${comEsc(labels[b.i])} : ${comEsc(comEurM2(b.v))}</title></rect><text x="${f(b.x + b.w / 2)}" y="${f(b.y - 4)}" text-anchor="middle" font-size="12" fill="#1c2330">${comEsc(comNf(b.v))}</text>`;
-  m.cx.forEach((x, i) => { s += `<text x="${f(x)}" y="${f(m.baseY + 6)}" text-anchor="middle" font-size="12" fill="#667085">${comEsc(labels[i])}</text>`; });
+  for (const t of m.yTicks) s += `<line x1="${m.left}" x2="${m.width - m.right}" y1="${f(t.y)}" y2="${f(t.y)}" class="grille"/><text class="ax" x="${m.left - 6}" y="${f(t.y) + 4}" text-anchor="end" font-size="12">${comEsc(comNf(t.v))}</text>`;
+  for (const b of m.bars) if (b) s += `<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(Math.max(b.h, 0.5))}" style="fill:${comEsc(couleurs[b.i] || COM_LIGNE)}"><title>${comEsc(labels[b.i])} : ${comEsc(comEurM2(b.v))}</title></rect><text x="${f(b.x + b.w / 2)}" y="${f(b.y - 4)}" text-anchor="middle" font-size="12" class="val">${comEsc(comNf(b.v))}</text>`;
+  m.cx.forEach((x, i) => { s += `<text x="${f(x)}" y="${f(m.baseY + 6)}" text-anchor="middle" font-size="12" class="ax">${comEsc(labels[i])}</text>`; });
   return s + `</svg>`;
 }
 // Tableau de données équivalent du graphique d'évolution.
@@ -540,7 +541,7 @@ if (typeof document !== "undefined") {
   const comVvPrudence = () => `<p class="hint comwarn" role="note">Prudence : ces écarts sont des corrélations, pas des causalités. Un logement mal classé diffère aussi par son âge, son emplacement, son étage ou son état. Seuls les DPE établis depuis juillet 2021 sont pris en compte, et seules les ventes rapprochées d'un DPE sont comptées. Information indicative, pas une expertise.</p>`;
 
   function comMethodHtml(data, meta, type) {
-    const per = data.periode ? `du ${comFmtDate(data.periode.debut)} au ${comFmtDate(data.periode.fin)}` : "";
+    const per = comPeriodeDates(data.periode);
     return `<details class="comdet" id="comMethode"><summary>Méthode et sources</summary><ul class="hint">
       <li>Ventes : Demandes de valeurs foncières (DVF, DGFiP, via Etalab)${per ? `, période ${comEsc(per)}` : ""}. Ventes retenues : mutations de type « Vente » portant un seul logement (appartement ou maison), surface Carrez si plausible sinon surface bâtie, prix entre 300 et 30 000 €/m². Ventes en l'état futur d'achèvement, adjudications et ventes de plusieurs logements exclues.</li>
       <li>Médianes et fourchette 25–75 % calculées sur les prix au m² à la date de vente ; aucune statistique n'est publiée sous ${COM_MIN_N} ventes. « Récent » : les 24 derniers mois de la période.</li>
@@ -622,13 +623,24 @@ if (typeof document !== "undefined") {
 
   // ---------- Vue ----------
 
+  // Bloc « Outils pro : passoires » ouvert, amené à l'écran, focus sur son résumé.
+  function comVoirPassoires(host) {
+    const d = host.querySelector("#comPassoiresDet");
+    if (!d) return;
+    d.open = true;
+    const s = d.querySelector("summary");
+    s.scrollIntoView({ block: "start" });
+    s.focus({ preventScroll: true });
+  }
   function routeCommune(query) {
     const host = document.getElementById("comView");
     if (!host) return;
     const S = comParseQuery(query);
+    let ouvrirPas = new URLSearchParams(String(query || "")).get("passoires") === "1"; // menu « Outils pro → Passoires »
     // Retour sur la même commune et le même type (ex. depuis une fiche ouverte via les passoires) : on garde le DOM existant.
     if (S.insee && comKeep && comKeep.host === host && comKeep.insee === S.insee && comKeep.type === S.type && host.querySelector("#comOut #comPassoires")) {
       if (comMap) setTimeout(() => { if (comMap) comMap.invalidateSize(); }, 0);
+      if (ouvrirPas) { comVoirPassoires(host); try { history.replaceState(null, "", comHash(S)); } catch { /* sans historique */ } return; }
       const t0 = host.querySelector("#comTitle"); if (t0) t0.focus({ preventScroll: false });
       return;
     }
@@ -704,7 +716,10 @@ if (typeof document !== "undefined") {
       }
       const lk = comLiensHash(data.insee, S.type, null);
       h += `<p class="comlinks"><a class="btnlink" href="${comEsc(lk.estimer)}">Estimer un bien dans cette commune</a> <a class="btnlink" href="${comEsc(lk.investir)}">Loyers et rendement</a> <a class="btnlink" id="comLkPro" href="${comEsc(lk.prospection)}">DPE récents</a> <a class="btnlink" href="#/communes?insee=${encodeURIComponent(data.insee)}&amp;type=${S.type === "M" ? "M" : "A"}">Comparer avec d'autres communes</a></p>`;
-      h += `<div id="comTension"></div><div id="comPassoires"></div>`;
+      // Passoires : outil professionnel (liste de logements identifiables, RGPD), replié derrière « Outils pro » ; ouvert par le menu
+      // « Outils pro → Passoires » (#/commune?…&passoires=1).
+      h += `<div id="comTension"></div><details class="pro-outil" id="comPassoiresDet"${ouvrirPas ? " open" : ""}><summary>Outils pro : passoires F et G de la commune (prospection)</summary>`
+        + `<p class="hint">Liste de logements classés F ou G, identifiables par leur adresse : réservée à un usage professionnel, dans le respect du RGPD (information des personnes, droit d'opposition).</p><div id="comPassoires"></div></details>`;
       h += comMethodHtml(data, meta, S.type);
       out.innerHTML = h;
       drawCharts();
@@ -736,6 +751,7 @@ if (typeof document !== "undefined") {
         try { renderPassoires({ insee: data.insee, data, type: S.type, el: $c("comPassoires") }); } catch { /* module tiers : n'empêche pas la vue */ }
       }
       comKeep = { host, insee: data.insee, type: S.type };
+      if (ouvrirPas) { ouvrirPas = false; comVoirPassoires(host); }
       if (comResize) window.removeEventListener("resize", comResize);
       comResize = (() => {
         let w = (document.getElementById("comEvo") || {}).clientWidth, tm = null;
@@ -749,7 +765,7 @@ if (typeof document !== "undefined") {
       const my = ++comLoadTok;
       cur = null; comKeep = null; comDestroyMap();
       if (comResize) { window.removeEventListener("resize", comResize); comResize = null; }
-      if (!S.insee) { out.innerHTML = `<p class="hint">${plm ? "Choisissez un arrondissement." : "Choisissez une commune pour afficher son marché."}</p>`; return; }
+      if (!S.insee) { out.innerHTML = `<p class="hint">${plm ? "Choisissez un arrondissement." : ouvrirPas ? "Choisissez une commune pour afficher son marché et la liste de ses passoires F et G (outil pro)." : "Choisissez une commune pour afficher son marché."}</p>`; return; }
       const indispo = typeof dvfIndisponible === "function" ? dvfIndisponible(null, S.insee) : null;
       if (indispo) {
         out.innerHTML = `<div class="comabsent" role="note"><p><b>Pas de données DVF pour ${comEsc(nom || "la commune " + S.insee)}.</b></p><p>${comEsc(indispo.message)}</p><p><a class="btnlink" href="#/investir?insee=${encodeURIComponent(S.insee)}">Loyers et rendement de la commune</a></p></div><div id="comTension"></div>`; // Estimer repose aussi sur DVF : inutile ici

@@ -49,6 +49,7 @@ function selectTab(tab) {
   if (t === "photos") showPhotos(f);
   ensureTab(t);
   if (t === "historique") ensureParcelle(f);
+  if (typeof parcoursMaj === "function") parcoursMaj(); // parcours « J'ai une annonce » : étape suivante selon l'onglet
 }
 
 $("#dTabs").addEventListener("click", e => {
@@ -205,6 +206,7 @@ function closeDetail(restore) {
   setNoindex(false);
   if (typeof resetValeurVerte === "function") resetValeurVerte(); // calcul ADEME en vol : ne doit plus rien afficher
   $("#detail").hidden = true;
+  if (typeof parcoursMaj === "function") parcoursMaj();
   salesLayer.clearLayers();
   $$("#res tr.sel").forEach(x => x.classList.remove("sel"));
   if (!restore) return;
@@ -346,10 +348,10 @@ async function loadPhotos(ll, token) {
     el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPhoto(p, caption); } });
     box.appendChild(el);
 
-    const mk = L.circleMarker(p.pos, { radius:4, weight:1, color:"#fff", fillColor:p.face ? "#2da44e" : "#1f6feb", fillOpacity:1 })
+    const mk = L.circleMarker(p.pos, { radius:4, weight:1, color:"#fff", fillColor:p.face ? cssVar("--carte-ok", "#2da44e") : cssVar("--carte", "#1f6feb"), fillOpacity:1 })
       .bindTooltip(caption).on("click", () => openPhoto(p, caption)).addTo(satLayer);
     if (p.az != null && !p.pano)
-      L.polyline([p.pos, offset(p.pos, 8, p.az)], { weight:2, color:p.face ? "#2da44e" : "#1f6feb" }).addTo(satLayer);
+      L.polyline([p.pos, offset(p.pos, 8, p.az)], { weight:2, color:p.face ? cssVar("--carte-ok", "#2da44e") : cssVar("--carte", "#1f6feb") }).addTo(satLayer);
     el.addEventListener("mouseenter", () => mk.setStyle({ radius:8 }));
     el.addEventListener("mouseleave", () => mk.setStyle({ radius:4 }));
   }

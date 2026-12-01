@@ -21,7 +21,8 @@ const D = require("./fixtures/commune-69383.json");
 // router.js : script de navigateur ; évalué avec des bouchons DOM minimaux pour tester ses fonctions pures.
 function chargerRouteur() {
   const el = { addEventListener() {}, textContent: "", dataset: {} };
-  const ctx = { console, URLSearchParams, URL, history: { replaceState() {} }, location: { hash: "" },
+  const ctx = { console, URLSearchParams, URL, history: { replaceState() {} }, location: { hash: "" }, periodeTexte: R.periodeTexte,
+    esc: s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])),
     document: { title: "", addEventListener() {}, getElementById: () => null, body: { dataset: {}, classList: { remove() {}, add() {} } } },
     window: { addEventListener() {} }, $: () => el, $$: () => [], module: { exports: {} } };
   ctx.module.exports = {};
@@ -163,7 +164,8 @@ test("périodes lues dans les données : dates exactes (commune, pied de page)",
   assert.equal(COM.comPeriodeDates({ debut: "2021", fin: "2025-12-31" }), "");
   assert.equal(COM.comPeriodeDates(null), "");
   const RT = chargerRouteur();
-  assert.equal(RT.periodeTexte({ debut: "2021-01-01", fin: "2025-12-31" }), "du 01/01/2021 au 31/12/2025");
+  assert.equal(R.periodeTexte({ debut: "2021-01-01", fin: "2025-12-31" }), "du 01/01/2021 au 31/12/2025");
+  assert.equal(COM.comPeriodeDates, R.periodeTexte); // une seule fonction de période (js/rules.js)
   const pied = RT.piedDateMaj({ genere: "2026-12-01", periode: { debut: "2021-01-01", fin: "2025-12-31" } });
   assert.match(pied, /mis à jour le 01\/12\/2026 \(ventes du 01\/01\/2021 au 31\/12\/2025\)\./);
   assert.match(pied, /onglet Marché/);

@@ -1,6 +1,8 @@
 /* Contrastes ≥ 4,5:1 y compris sur les fonds de ligne sélectionnée (#e3edff) et « meilleure correspondance » (#f1faf3) :
    --muted 5,05:1 et --accent 5,02:1 sur #e3edff (anciennes valeurs #667085 4,22:1 et #1f6feb 3,93:1). */
-:root { --bg:#f6f7f9; --card:#fff; --ink:#1c2330; --muted:#5b6476; --line:#e3e6eb; --accent:#1a5fcc; }
+:root { --bg:#f6f7f9; --card:#fff; --ink:#1c2330; --muted:#5b6476; --line:#e3e6eb; --accent:#1a5fcc;
+  /* Cartes et graphiques : marqueurs Leaflet (lus par cssVar, js/core.js) et SVG de la vue Commune (css/commune.css). */
+  --carte:#1f6feb; --carte-ok:#2da44e; --graph-barre:#9db8e8; --graph-base:#98a2b3; }
 * { box-sizing:border-box; }
 body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
 header { padding:16px 20px; border-bottom:1px solid var(--line); background:var(--card); }
@@ -63,7 +65,7 @@ tr.sel td { background:#e3edff; }
 .kpi .k { font-size:12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.02em; }
 .kpi .v { font-size:22px; font-weight:700; margin:2px 0; font-variant-numeric:tabular-nums; }
 .kpi .s { font-size:12px; color:var(--muted); }
-.kpi.est { border-color:#1f6feb; background:#f3f7ff; }
+.kpi.est { border-color:var(--carte); background:#f3f7ff; }
 .tag { display:inline-block; font-size:11px; font-weight:700; padding:1px 6px; border-radius:10px; vertical-align:middle; }
 .tag.date { background:#eef0f3; color:#444; }
 .tag.estim { background:#dbe8ff; color:#1349a8; }
@@ -323,7 +325,7 @@ label.chk { display:flex; gap:6px; align-items:flex-start; color:var(--ink); mar
   .tbl { overflow:visible; }
   a { color:#000; text-decoration:none; }
   .kv { grid-template-columns:max-content 1fr; }
-  details.method > *:not(summary) { display:block; }
+  details.method > *:not(summary), details.mdet > *:not(summary) { display:block; }
   /* Favoris / comparateur imprimables (vue active) */
   .favtop, .favtools, .favsel input, [data-unfav], [data-del-search], [data-open-search], .btnlink { display:none !important; }
   .cmpwrap { overflow:visible; border:0; }

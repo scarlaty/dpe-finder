@@ -53,3 +53,5 @@ const num = v => v === "" || v == null ? null : Number(v);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const lbl = v => v ? `<span class="lbl ${esc(v)}">${esc(v)}</span>` : "";
 const fmtDate = s => s ? new Date(s).toLocaleDateString("fr-FR") : "";
+// Couleur d'une variable CSS de :root (css/app.css) pour Leaflet, qui attend une couleur littérale ; repli si absente.
+const cssVar = (nom, repli) => { try { return getComputedStyle(document.documentElement).getPropertyValue(nom).trim() || repli; } catch { return repli; } };

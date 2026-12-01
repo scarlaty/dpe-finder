@@ -214,8 +214,10 @@ function favCompareModel(rows, estims = {}, today = new Date()) {
   return {
     head: rows.map(r => ({ numero: r.numero_dpe, titre: r.adresse_ban || "(adresse inconnue)" })),
     rows: [
-      col("Type et complément", r => ({ t: [r.type_batiment, [r.complement_adresse_logement, r.complement_adresse_batiment, r.nom_residence].filter(Boolean).join(" · "),
-        r.numero_etage_appartement ? `étage ${r.numero_etage_appartement}` : ""].filter(Boolean).join(" · ") || "—" })),
+      // Complément nettoyé (complementParts, js/rules.js : noms et références de dossier écartés) ; repli brut hors navigateur.
+      col("Type et complément", r => ({ t: [r.type_batiment, typeof complementParts === "function" ? complementParts(r).map(x => x.v).join(" · ")
+        : [[r.complement_adresse_logement, r.complement_adresse_batiment, r.nom_residence].filter(Boolean).join(" · "),
+          r.numero_etage_appartement ? `étage ${r.numero_etage_appartement}` : ""].filter(Boolean).join(" · ")].filter(Boolean).join(" · ") || "—" })),
       col("Surface habitable", r => f(r.surface_habitable_logement, " m²")),
       col("Étiquette DPE", r => r.etiquette_dpe ? { t: r.etiquette_dpe, e: r.etiquette_dpe } : null),
       col("Étiquette GES", r => r.etiquette_ges ? { t: r.etiquette_ges, e: r.etiquette_ges } : null),

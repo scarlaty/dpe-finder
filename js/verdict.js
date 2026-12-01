@@ -117,26 +117,32 @@ function verdictLienEstimer(r, ll, opts = {}) {
 }
 
 // ---- Rendu (pur) ----
-// Bloc « Ajustement selon l'étiquette DPE ». adj : estChoisirAjustement ; base : estCalcul ; opts : { appliquer, idChk, boutonRayon, etat }.
+// Bloc « Ajustement selon l'étiquette DPE ». adj : estChoisirAjustement ; base : estCalcul ; opts : { appliquer, idChk, boutonRayon,
+// etat, replier }. replier (fiche, mode simple) : message, case « Appliquer » et bouton visibles ; source, estimation ajustée (reprise
+// par la carte principale de l'onglet Marché), écart brut et méthode repliés dans « Détails de l'ajustement ».
 function verdictAjustementHtml(adj, base, opts = {}) {
-  const { appliquer = true, idChk = "vdAdjChk", boutonRayon = false, etat = "" } = opts;
+  const { appliquer = true, idChk = "vdAdjChk", boutonRayon = false, etat = "", replier = false } = opts;
   const head = `<h4>Ajustement selon l'étiquette DPE</h4>`;
   if (etat === "chargement") return `${head}<p class="hint" role="status">Recherche de la valeur verte du secteur…</p>`;
   if (!adj) return "";
-  let html = `${head}<p class="${adj.statut === "ok" ? "" : "hint"}">${vdEsc(adj.message)}</p>`;
-  if (adj.motif) html += `<p class="hint vdsrc">${vdEsc(adj.motif)}</p>`;
+  // Morceaux dans l'ordre d'affichage ; d : replié dans « Détails » quand replier est demandé.
+  const parts = [{ h: `${head}<p class="${adj.statut === "ok" ? "" : "hint"}">${vdEsc(adj.message)}</p>` }];
+  if (adj.motif) parts.push({ d: 1, h: `<p class="hint vdsrc">${vdEsc(adj.motif)}</p>` });
   const ajuste = vdFn("estAppliquerAjustement") ? vdFn("estAppliquerAjustement")(base, adj) : null;
   if (adj.statut === "ok" && ajuste && ajuste.valeur != null) {
-    html += `<p class="vdchk"><label><input type="checkbox" id="${vdEsc(idChk)}"${appliquer ? " checked" : ""}> Appliquer l'ajustement (${vdPct(adj.pct)})</label></p>
-      <div class="kpi est vdadjkpi${appliquer ? "" : " off"}"><div class="k">Estimation ajustée selon l'étiquette ${vdEsc(adj.etiq)}</div>
+    parts.push({ h: `<p class="vdchk"><label><input type="checkbox" id="${vdEsc(idChk)}"${appliquer ? " checked" : ""}> Appliquer l'ajustement (${vdPct(adj.pct)})</label></p>` });
+    parts.push({ d: 1, h: `<div class="kpi est vdadjkpi${appliquer ? "" : " off"}"><div class="k">Estimation ajustée selon l'étiquette ${vdEsc(adj.etiq)}</div>
         <div class="v">≈ ${vdEurK(ajuste.valeur)}</div>
-        <div class="s">Fourchette : ${vdEurK(ajuste.bas)} – ${vdEurK(ajuste.haut)} · ${vdEur(ajuste.m2Med)}/m² (élargie de l'incertitude de l'ajustement)<br>Estimation de base ${vdEurK(base.valeur)} ${adj.pct < 0 ? "−" : "+"} ${vdEurK(Math.abs(ajuste.valeur - base.valeur))}${appliquer ? "" : " · <b>non appliqué</b>"}<br>Source : ${vdEsc(adj.source || (adj.code === "r" ? "ventes du rayon" : "agrégats de la commune"))}</div></div>`;
+        <div class="s">Fourchette : ${vdEurK(ajuste.bas)} – ${vdEurK(ajuste.haut)} · ${vdEur(ajuste.m2Med)}/m² (élargie de l'incertitude de l'ajustement)<br>Estimation de base ${vdEurK(base.valeur)} ${adj.pct < 0 ? "−" : "+"} ${vdEurK(Math.abs(ajuste.valeur - base.valeur))}${appliquer ? "" : " · <b>non appliqué</b>"}<br>Source : ${vdEsc(adj.source || (adj.code === "r" ? "ventes du rayon" : "agrégats de la commune"))}</div></div>` });
   }
-  if (boutonRayon) html += `<p><button type="button" class="sec vdrayon">Calculer la valeur verte du rayon (requête ADEME volumineuse)</button></p>`;
+  if (boutonRayon) parts.push({ h: `<p><button type="button" class="sec vdrayon">Calculer la valeur verte du rayon (requête ADEME volumineuse)</button></p>` });
   if (adj.pctBrut != null && adj.groupe)
-    html += `<p class="hint vdbrut">Pour information, écart brut des médianes (${{ AC: "A–C", DE: "D–E", FG: "F–G" }[adj.groupe] || ""} / ensemble, sans tenir compte de la surface ni du quartier) : ${vdPct(adj.pctBrut)}.</p>`;
-  html += `<p class="hint">Écart de prix au m² entre les ventes du groupe d'étiquettes du bien et l'ensemble des ventes rattachées à un DPE, <b>à surface comparable</b> (et à quartier IRIS égal pour les agrégats de la commune) : modèle sur le logarithme du prix au m², ventes atypiques exclues. Appliqué seulement si le groupe du bien et le groupe D–E comptent chacun au moins ${vdMinVv()} ventes, si l'écart avec les ventes D–E est significatif (95 %) et de signe cohérent, et si les prix sont actualisés. ${vdEsc(vdNoteEtiq())} <b>${vdEsc(vdReserve())}</b></p>`;
-  return html;
+    parts.push({ d: 1, h: `<p class="hint vdbrut">Pour information, écart brut des médianes (${{ AC: "A–C", DE: "D–E", FG: "F–G" }[adj.groupe] || ""} / ensemble, sans tenir compte de la surface ni du quartier) : ${vdPct(adj.pctBrut)}.</p>` });
+  parts.push({ d: 1, h: `<p class="hint">Écart de prix au m² entre les ventes du groupe d'étiquettes du bien et l'ensemble des ventes rattachées à un DPE, <b>à surface comparable</b> (et à quartier IRIS égal pour les agrégats de la commune) : modèle sur le logarithme du prix au m², ventes atypiques exclues. Appliqué seulement si le groupe du bien et le groupe D–E comptent chacun au moins ${vdMinVv()} ventes, si l'écart avec les ventes D–E est significatif (95 %) et de signe cohérent, et si les prix sont actualisés. ${vdEsc(vdNoteEtiq())} <b>${vdEsc(vdReserve())}</b></p>` });
+  // Hors fiche (vue Estimer) ou module absent : tout reste visible, dans l'ordre.
+  if (!replier || typeof mdetHtml !== "function") return parts.map(x => x.h).join("");
+  return parts.filter(x => !x.d).map(x => x.h).join("")
+    + mdetHtml("vd-ajust", "Détails de l'ajustement (source, estimation ajustée, méthode)", parts.filter(x => x.d).map(x => x.h).join(""));
 }
 
 // Résultat du verdict (sans le champ de saisie). v : verdictCalcul ; opts : { source, ajuste (bool), signaux, prixAffiche (prix FAI
@@ -190,7 +196,8 @@ function verdictIrisLire(j, insee = "") {
 }
 // Bloc « Prix du quartier IRIS et de la commune » (pur). data : agrégats de la commune ; type : "A" | "M" ; iris : verdictIrisLire,
 // null (non trouvé) ; irisErr : erreur du service. → HTML ("" sans données de commune).
-function verdictReperesHtml({ data, type, iris = null, irisErr = false, chargement = false }) {
+// replier (fiche, mode simple) : tableau et notes repliés dans « Détails », sous le titre.
+function verdictReperesHtml({ data, type, iris = null, irisErr = false, chargement = false, replier = false }) {
   if (!data || !data.types) return "";
   const T = type === "M" ? "M" : "A", lib = T === "M" ? "maisons" : "appartements";
   const nf = v => Number(v).toLocaleString("fr-FR");
@@ -215,11 +222,12 @@ function verdictReperesHtml({ data, type, iris = null, irisErr = false, chargeme
       : `<tr><th scope="row" data-label="Zone">${nom}</th><td colspan="4" data-label="Prix"><span class="hint">moins de 5 ventes dans le quartier : pas de prix publié</span></td></tr>`;
   }
   const per = data.periode && data.periode.debut ? `, ventes de ${vdEsc(String(data.periode.debut).slice(0, 4))} à ${vdEsc(String(data.periode.fin || "").slice(0, 4))}` : "";
-  return `<h4>Prix du quartier et de la commune</h4>
-    <div class="tbl"><table class="vdrep"><caption class="sr">Prix au m² des ${lib} du quartier IRIS du bien et de la commune</caption>
+  const corps = `<div class="tbl"><table class="vdrep"><caption class="sr">Prix au m² des ${lib} du quartier IRIS du bien et de la commune</caption>
       <thead><tr><th scope="col">Zone</th><th scope="col" class="num">Ventes</th><th scope="col" class="num">Médiane au m² (à la date)</th><th scope="col" class="num">Fourchette 25–75 %</th><th scope="col" class="num">Médiane actualisée</th></tr></thead>
       <tbody>${ligneIris}<tr><th scope="row" data-label="Zone">Commune ${nomCom}</th>${stat(com)}</tr></tbody></table></div>
     ${note}<p class="hint">Ventes DVF ${T === "M" ? "de maisons" : "d'appartements"} de toute la période${per}, agrégats publiés avec le site ; fourchette et médiane à la date de chaque vente, médiane actualisée avec l'indice INSEE-Notaires. Quartier : IRIS de l'INSEE (contours IGN, Licence Ouverte 2.0) contenant la position du bien ; repère de marché, pas une estimation du bien.</p>`;
+  return `<h4>Prix du quartier et de la commune</h4>${replier && typeof mdetHtml === "function"
+    ? mdetHtml("vd-reperes", "Détails : médianes et fourchettes 25–75 % du quartier et de la commune (repères)", corps) : corps}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -257,17 +265,21 @@ function verdictIrisDuPoint(ll, insee) {
   return VdS.iris.get(k);
 }
 // Remplit el avec le bloc « Prix du quartier et de la commune ». actif() : faux si la fiche ou l'estimation a changé entre-temps.
-async function verdictReperes({ insee, ll, type, el, actif = () => true }) {
+async function verdictReperes({ insee, ll, type, el, actif = () => true, replier = false }) {
   if (!el) return;
   const data = await verdictCommune(insee);
   if (!actif()) return;
   if (!data) { el.innerHTML = ""; return; }
   const decoupee = Array.isArray(data.iris);
-  if (!decoupee || !ll) { el.innerHTML = verdictReperesHtml({ data, type, iris: null }); return; }
-  el.innerHTML = verdictReperesHtml({ data, type, chargement: true });
+  if (!decoupee || !ll) { el.innerHTML = verdictReperesHtml({ data, type, iris: null, replier }); return; }
+  el.innerHTML = verdictReperesHtml({ data, type, chargement: true, replier });
   let iris = null, irisErr = false;
   try { iris = await verdictIrisDuPoint(ll, insee); } catch (e) { irisErr = true; console.warn("IRIS du bien", e); }
-  if (actif()) el.innerHTML = verdictReperesHtml({ data, type, iris, irisErr });
+  if (actif()) {
+    const garder = typeof mdetGarder === "function" ? mdetGarder(el) : null; // bloc ouvert pendant la recherche de l'IRIS : reste ouvert
+    el.innerHTML = verdictReperesHtml({ data, type, iris, irisErr, replier });
+    if (garder) garder();
+  }
 }
 
 // Ajustement DPE pour un bien. mode : "r" = valeur verte du rayon calculée (requête ADEME si besoin) ; "c" = commune seulement ;
@@ -339,7 +351,9 @@ function verdictFicheMarche(ctx) {
     const ajuste = st.adj && appliquer() ? estAppliquerAjustement(calc, st.adj) : null;
     const box = el.querySelector("#mkVdAdj");
     const focus = document.activeElement && document.activeElement.id === "mkVdAdjChk";
-    box.innerHTML = verdictAjustementHtml(st.adj, calc, { appliquer: appliquer(), idChk: "mkVdAdjChk", boutonRayon: st.rayonDispo && st.adj && !!st.adj.groupe, etat: st.chargement ? "chargement" : "" });
+    const garder = typeof mdetGarder === "function" ? mdetGarder(box) : null;
+    box.innerHTML = verdictAjustementHtml(st.adj, calc, { appliquer: appliquer(), idChk: "mkVdAdjChk", boutonRayon: st.rayonDispo && st.adj && !!st.adj.groupe, etat: st.chargement ? "chargement" : "", replier: true });
+    if (garder) garder();
     if (focus) box.querySelector("#mkVdAdjChk")?.focus();
     const v = st.prix ? verdictCalcul(st.prix, r.surface_habitable_logement, ajuste || calc) : null;
     el.querySelector("#mkVdRes").innerHTML = (st.illisible ? `<p class="hint">Prix illisible (exemples : 245 000, 245 k€, 1,2 M€).</p>` : "")
@@ -352,6 +366,7 @@ function verdictFicheMarche(ctx) {
     if (st.chargement) return;
     const val = ajuste && ajuste.valeur != null ? ajuste.valeur : calc.valeur, est = document.getElementById("dEstim");
     if (est) est.textContent = val != null ? `estimation ≈ ${vdEurK(val)}${ajuste ? ` (ajustée DPE ${etiq})` : ""}` : "";
+    if (typeof mkMajEstimation === "function") mkMajEstimation(ajuste && ajuste.valeur != null ? ajuste : null, etiq); // fourchette unique
     if (val !== st.publie && typeof renderRendementFiche === "function") {
       const box = document.getElementById("dRendement");
       try { renderRendementFiche({ r, surf: r.surface_habitable_logement, estimation: val, el: box }); }

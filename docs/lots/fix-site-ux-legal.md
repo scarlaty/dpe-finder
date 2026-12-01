@@ -73,8 +73,9 @@ Et ajouter (section licence / mentions) :
 
 Code source © 2026 scarlaty, tous droits réservés : consultable sur GitHub, aucune licence de réutilisation accordée. Les données
 affichées restent sous leurs licences propres (Licence Ouverte 2.0, ODbL, licences Panoramax, conditions Esri…), listées dans
-[mentions.html](mentions.html) avec l'hébergeur, l'éditeur et la confidentialité du site (aucun cookie, stockage local, services
-appelés par le navigateur). Glossaire des indicateurs : [glossaire.html](glossaire.html).
+[mentions.html](https://scarlaty.github.io/dpe-finder/mentions.html) avec l'hébergeur, l'éditeur et la confidentialité du site (aucun
+cookie, stockage local, services appelés par le navigateur). Glossaire des indicateurs :
+[glossaire.html](https://scarlaty.github.io/dpe-finder/glossaire.html).
 ```
 
 Et dans « Sécurité » (ou équivalent) : « index.html : SRI sur les fichiers cdnjs et CSP en `<meta>` ; tout nouveau service appelé par

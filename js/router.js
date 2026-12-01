@@ -22,9 +22,23 @@ const TABS = [
   { id:"investir", label:"Investir", hash:"#/investir", visible:true, sub:"Loyer estimé et rendement locatif d'un bien." },
   { id:"commune", label:"Commune", hash:"#/commune", visible:true, sub:"Marché immobilier d'une commune, valeur verte et passoires énergétiques." },
   { id:"communes", label:"Comparer les communes", hash:"#/communes", visible:true, sub:"Prix au m² de plusieurs communes côte à côte (ventes DVF)." },
-  { id:"prospection", label:"Prospection", hash:"#/prospection", visible:true, sub:"DPE récents d'un secteur, sur carte et en tableau." },
+  { id:"prospection", label:"Prospection", hash:"#/prospection", visible:true, pro:true, sub:"DPE récents d'un secteur, sur carte et en tableau." },
   { id:"favoris", label:"Favoris", hash:"#/favoris", visible:true, sub:"Favoris, recherches enregistrées, comparateur et sauvegarde de vos données." },
 ];
+// « Outils pro » : outils professionnels qui listent des logements identifiables (adresse + DPE, donnée personnelle indirecte au
+// sens du RGPD), regroupés derrière un menu plutôt que mis au même rang que les onglets grand public. Routes inchangées :
+// #/prospection, et le bloc Passoires de la vue Commune (#/commune?…&passoires=1 l'ouvre et l'amène à l'écran).
+const OUTILS_PRO = [
+  { id:"prospection", label:"Prospection", desc:"DPE récents d'un secteur, sur carte et en tableau", hash:"#/prospection" },
+  { id:"passoires", label:"Passoires", desc:"Logements F et G d'une commune (vue Commune)", hash:"#/commune?passoires=1" },
+];
+// Lien « Passoires » : la dernière commune consultée (Router.lastHash.commune) avec passoires=1, sinon la vue Commune vide.
+function lienPassoires(dernier) {
+  const h = /^#\/commune(?:\?|$)/.test(String(dernier || "")) ? String(dernier) : "#/commune";
+  const i = h.indexOf("?"), q = new URLSearchParams(i >= 0 ? h.slice(i + 1) : "");
+  q.set("passoires", "1");
+  return "#/commune?" + q;
+}
 // Vue d'un onglet autonome (Estimer, Investir, Prospection) : la fonction de route vit dans son module (js/estimer.js…).
 // Module absent ou en échec de chargement : message dans le volet plutôt qu'une page blanche.
 // Titre de la page (onglet du navigateur, historique) : « <vue précise> — DPE Finder ». Les vues le précisent une fois les données
@@ -169,23 +183,52 @@ async function routeBien(num, tab) {
   if (found) showDetail(found, tab);
 }
 
+// Menu principal : onglets grand public, puis le menu « Outils pro » (bouton de divulgation, aria-expanded), placé avant Favoris.
+function tabsHtml() {
+  const lien = t => `<a href="${t.hash}" data-tab="${t.id}">${esc(t.label)}</a>`;
+  const vis = TABS.filter(t => t.visible && !t.pro), fav = vis.filter(t => t.id === "favoris"), autres = vis.filter(t => t.id !== "favoris");
+  const pro = `<div class="tabpro"><button type="button" id="proMenuBtn" aria-expanded="false" aria-controls="proMenu">Outils pro <span aria-hidden="true">▾</span></button>`
+    + `<ul id="proMenu" class="promenu" hidden>${OUTILS_PRO.map(o => `<li><a href="${o.hash}" ${o.id === "passoires" ? `data-pro="passoires"` : `data-tab="${o.id}"`}>${esc(o.label)}<span class="hint">${esc(o.desc)}</span></a></li>`).join("")}`
+    + `<li class="hint pronote">Outils destinés aux professionnels : ils listent des logements identifiables (adresse et DPE). Usage soumis au RGPD (information des personnes, droit d'opposition).</li></ul></div>`;
+  return autres.map(lien).join("") + pro + fav.map(lien).join("");
+}
 function renderTabs() {
-  $("#tabs").innerHTML = TABS.filter(t => t.visible)
-    .map(t => `<a href="${t.hash}" data-tab="${t.id}">${esc(t.label)}</a>`).join("");
+  $("#tabs").innerHTML = tabsHtml();
   if (typeof favUpdateBadge === "function") favUpdateBadge(); // badge « nouveaux DPE » (les comptes peuvent être déjà arrivés)
+}
+function proMenu(ouvrir, focusBouton) {
+  const b = $("#proMenuBtn"), m = $("#proMenu"); if (!b || !m) return;
+  b.setAttribute("aria-expanded", String(ouvrir));
+  m.hidden = !ouvrir;
+  if (!ouvrir && focusBouton) b.focus();
 }
 // L'onglet « Retrouver un DPE » ramène à la liste en cours (sans effacer formulaire ni résultats).
 $("#tabs").addEventListener("click", e => {
+  if (e.target.closest("#proMenuBtn")) { proMenu($("#proMenuBtn").getAttribute("aria-expanded") !== "true"); return; }
+  const p = e.target.closest("a[data-pro]");
+  if (p) { // commune affichée, sinon la dernière consultée
+    e.preventDefault(); proMenu(false);
+    Router.navigate(lienPassoires(vueOf(location.hash) === "commune" ? location.hash : Router.lastHash.commune));
+    return;
+  }
   const a = e.target.closest("a[data-tab]");
   if (!a) return;
+  proMenu(false);
   const t = a.dataset.tab;
   const last = t === "dpe" ? S.listHash : Router.lastHash[t];
   if (last) { e.preventDefault(); Router.navigate(last); }
 });
+// Échap referme le menu (focus rendu au bouton) ; clic ou focus hors du menu : refermé.
+$("#tabs").addEventListener("keydown", e => {
+  if (e.key === "Escape" && $("#proMenuBtn")?.getAttribute("aria-expanded") === "true") { e.preventDefault(); proMenu(false, true); }
+});
+document.addEventListener("click", e => { if (!e.target.closest || !e.target.closest(".tabpro")) proMenu(false); });
+document.addEventListener("focusin", e => { if (!e.target.closest || !e.target.closest(".tabpro")) proMenu(false); });
 // Vue autonome d'un hash (estimer, investir, prospection) ou null.
 const vueOf = h => (/^#\/(estimer|investir|prospection|commune|communes)(?:\?|$)/.exec(h || "") || [])[1] || null;
 function markTab(id) {
   $$("#tabs a").forEach(a => a.dataset.tab === id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  $("#proMenuBtn")?.classList.toggle("actif", OUTILS_PRO.some(o => o.id === id)); // vue d'un outil pro : bouton du menu souligné
 }
 
 window.addEventListener("hashchange", e => {
@@ -206,12 +249,7 @@ function piedDateMaj(meta) {
   return ` Agrégats par commune (DVF × DPE) mis à jour le ${m[3]}/${m[2]}/${m[1]}${per ? ` (ventes ${per})` : ""}.`
     + " L'onglet Marché d'une fiche interroge l'API DVF en direct : sa période (indiquée dans l'onglet) peut être plus récente.";
 }
-// Période DVF lue dans les données (meta.json ou fichier de commune) : « du 01/01/2021 au 31/12/2025 » ; "" si illisible.
-// Dates exactes plutôt qu'années : la période des agrégats et celle de l'API DVF en direct (onglet Marché) ne coïncident pas.
-function periodeTexte(p) {
-  const d = s => { const m = typeof s === "string" ? s.match(/^(\d{4})-(\d{2})-(\d{2})/) : null; return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
-  return p && d(p.debut) && d(p.fin) ? `du ${d(p.debut)} au ${d(p.fin)}` : "";
-}
+// Période : periodeTexte (js/rules.js), fonction unique partagée avec la vue Commune.
 async function piedInit() {
   const el = document.getElementById("piedMaj");
   if (!el) return;
@@ -241,4 +279,4 @@ document.addEventListener("DOMContentLoaded", () => {
   $(".skip")?.addEventListener("click", skipToContent);
   $("#showForm")?.addEventListener("click", ficheMontrerFormulaire);
 });
-if (typeof module !== "undefined") module.exports = { pageTitle, periodeTexte, piedDateMaj, TABS, ROUTES };
+if (typeof module !== "undefined") module.exports = { pageTitle, piedDateMaj, TABS, ROUTES, OUTILS_PRO, lienPassoires, tabsHtml };
