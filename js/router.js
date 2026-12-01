@@ -10,6 +10,7 @@
 //   #/investir?…                loyers et rendement (js/investir.js)
 //   #/prospection?…             DPE récents d'un secteur (js/prospection.js)
 //   #/commune?insee=…           marché de la commune, valeur verte, passoires (js/commune.js, js/passoires.js)
+//   #/communes?epci=…&insee=…   comparateur de communes, rattaché à l'onglet Commune (js/comparateur-communes.js)
 // ---------------------------------------------------------------------------
 // Onglets : seuls ceux marqués visible s'affichent. sub : sous-titre du bandeau (le titre principal reste « DPE Finder »).
 // (L'ancien onglet « historique », invisible et sans route, a été retiré : l'historique vit dans la fiche, #/bien/<n°>/historique.)
@@ -44,6 +45,7 @@ const ROUTES = [
   { tab:"estimer", re:/^#\/estimer(?:\?(.*))?$/, run:m => routeVue("routeEstimer", "estView", m[1]) },
   { tab:"investir", re:/^#\/investir(?:\?(.*))?$/, run:m => routeVue("routeInvestir", "invView", m[1]) },
   { tab:"commune", re:/^#\/commune(?:\?(.*))?$/, run:m => routeVue("routeCommune", "comView", m[1]) },
+  { tab:"commune", view:"communes", re:/^#\/communes(?:\?(.*))?$/, run:m => routeVue("routeComparateurCommunes", "ccmView", m[1]) },
   { tab:"prospection", re:/^#\/prospection(?:\?(.*))?$/, run:m => routeVue("routeProspection", "proView", m[1]) },
 ];
 
@@ -182,6 +184,7 @@ window.addEventListener("hashchange", e => {
   const oldH = e.oldURL ? new URL(e.oldURL).hash : "", newH = location.hash;
   const v = vueOf(oldH);
   if (v) Router.lastHash[v] = oldH;
+  else if (/^#\/communes(?:\?|$)/.test(oldH)) Router.lastHash.commune = oldH; // l'onglet Commune rouvre le comparateur quitté
   if (/^#\/bien\//.test(newH)) { if (v) Router.origin = oldH; }
   else Router.origin = null;
   route();
