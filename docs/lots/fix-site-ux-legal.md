@@ -99,6 +99,13 @@ Aucun BLOQUANT ; SRI et CSP vérifiées (empreintes recalculées, appels recens�
 - Prospection : homonymes signalés (la plus peuplée est retenue) et rappel que les codes postaux peuvent couvrir plusieurs communes.
 - Texte RGPD : conservation « hors liste d'opposition ».
 
+Contre-vérification : MAJEUR résolu, aucune régression. Corrigé ensuite (MINEUR / NIT de la contre-vérification) :
+- valeurs nominatives ou de dossier écartées dans tous les champs de complément (civilités, SCI/SAS/SARL…, préfixes de dossier,
+  mentions de cabinet de diagnostic), et saisies vides (« Sans objet », « Etage : », « Bat. N/A », « Bâtiment » seul, « 0022 ») ;
+- info-bulle qui suit son bouton au défilement (fermée seulement s'il sort de l'écran) ;
+- reformulation de la phrase de `mentions.html`.
+Le filtrage reste heuristique : un nom sans civilité ni forme sociale accompagné d'un mot d'adresse peut encore passer.
+
 Non corrigé (assumé) :
 - Exports CSV : le complément exporté est la valeur nettoyée (choix volontaire : ne pas exporter de noms de clients).
 - Doublon `comPeriodeDates` (commune.js) / `periodeTexte` (router.js) : modules indépendants testés sous Node séparément.

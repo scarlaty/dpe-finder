@@ -289,7 +289,10 @@ function gesClasseIncoherente(ges, classe, surface) {
 // mêlent références internes (n° de dossier, nom du client, « 1--24-DPE-4190-PP-… ») et vraies indications (« Etage 2 ; Porte 39 »).
 // Sont écartés : valeurs vides ou de remplissage (NC, -, 0…), références de dossier et, pour le bâtiment, toute valeur sans mot
 // d'adresse reconnu (bâtiment, escalier, entrée, tour, résidence…), souvent un nom de client ou une référence. Doublons retirés.
-const RULES_COMPL_VIDE = /^(?:nc|n\/?a|nr|néant|neant|sans|aucun|inconnu|non renseign[ée]e?|[-_./0\s]*)$/i;
+const RULES_COMPL_VIDE = /^(?:nc|n\/?a|nr|néant|neant|sans|sans objet|aucun|inconnu|non renseign[ée]e?|[-_./0\s]*|[\p{L} ]{2,20}\s*:\s*|(?:b[aâ]t(?:iment)?\.?|immeuble|r[ée]sidence|appartement|maison|logement)\s*(?:n\/?a)?|ce bien ne fait pas partie d.une copropri[ée]t[ée]\.?)$/iu;
+// Valeur nominative ou de dossier, écartée quel que soit le champ : civilité, forme de société, préfixe de dossier (« 25_04752_ »,
+// « 9886-SAS… », « D2511029-… »), mention d'un cabinet de diagnostic.
+const RULES_COMPL_NOM = /(?:^|[^\p{L}])(?:m\.|mme|mlle|mr|monsieur|madame|sci|sas|sasu|sarl|eurl|snc|indivision|succession|consorts)(?:$|[^\p{L}])|^\d{3,}[-_]|^[A-Z]\d{5,}|_\d{4,}_|diag\p{L}*\s?\d/iu;
 // Référence de dossier : « 26/GDE/2041 », « 59/2024/04/1944 » (6 caractères au moins : « 3/4 », « 5/7 » restent des numéros de logement).
 const RULES_COMPL_REF = /DPE-\d|^\d+--|-LogZone$|^\d{6,}$|^(?=\S{6,}$)[^\s/]*\d[^\s/]*\/\S*\d+$/i;
 // Bâtiment : mot d'adresse reconnu, ou désignation courte (« B », « A2 », « C12 »).
@@ -301,7 +304,7 @@ function complementParts(r) {
   const out = [], vus = [];
   const add = (k, v, filtre) => {
     const t = String(v ?? "").replace(/\s+/g, " ").trim();
-    if (!t || RULES_COMPL_VIDE.test(t) || RULES_COMPL_REF.test(t) || (filtre && !filtre.test(t))) return;
+    if (!t || RULES_COMPL_VIDE.test(t) || RULES_COMPL_REF.test(t) || RULES_COMPL_NOM.test(t) || (filtre && !filtre.test(t))) return;
     const cle = rulesMots(t);
     if (cle.trim() && vus.some(x => x.includes(cle))) return; // déjà dit par une partie précédente (mots entiers)
     const i = vus.findIndex(x => x.trim().length >= 3 && cle.includes(x)); // partie précédente plus courte reprise ici : remplacée
@@ -309,7 +312,7 @@ function complementParts(r) {
     vus.push(cle); out.push({ k, v: t });
   };
   add("logement", r.complement_adresse_logement);
-  add("residence", r.nom_residence);
+  add("residence", r.nom_residence, /\p{L}{2}/u); // « 0022 » : pas un nom de résidence
   add("batiment", r.complement_adresse_batiment, RULES_COMPL_BAT);
   const e = rulesNum(r.numero_etage_appartement);
   if (e != null && e > 0 && !out.some(x => /[ée]tage|\betg\b|\bR\+\d/i.test(x.v))) out.push({ k: "etage", v: `étage ${e}` });

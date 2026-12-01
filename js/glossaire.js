@@ -46,9 +46,16 @@ if (typeof document !== "undefined" && document.addEventListener) {
     if (p) { p.hidden = !ouvrir; if (ouvrir) glossPlacer(b, p); }
   }, true);
   // Bulle placée en position fixe, bornée à l'écran : pas rognée par un tableau défilant (.ccmscroll) ni hors écran en 390 px.
-  // Refermée au défilement (elle ne suivrait plus son bouton).
-  window.addEventListener("scroll", () => glossFermer(null), { passive: true, capture: true });
-  window.addEventListener("resize", () => glossFermer(null));
+  // Au défilement (page, tableau, ou ajustement automatique du navigateur) : la bulle suit son bouton ; refermée seulement si le
+  // bouton sort de l'écran.
+  const suivre = () => {
+    const b = document.querySelector('.gl-q[aria-expanded="true"]'); if (!b) return;
+    const p = document.getElementById(b.getAttribute("aria-controls")), r = b.getBoundingClientRect();
+    if (!b.isConnected || r.bottom < 0 || r.top > (document.documentElement.clientHeight || window.innerHeight) || (!r.width && !r.height)) glossFermer(null);
+    else if (p) glossPlacer(b, p);
+  };
+  window.addEventListener("scroll", suivre, { passive: true, capture: true });
+  window.addEventListener("resize", suivre);
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
     const ouvert = document.querySelector('.gl-q[aria-expanded="true"]');

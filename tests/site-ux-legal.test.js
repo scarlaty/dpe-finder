@@ -77,6 +77,13 @@ test("complementParts : références de dossier et noms de client écartés, dou
   assert.deepEqual(c("Esc 1 apt 3", "Esc 1", null, 0), [{ k: "logement", v: "Esc 1 apt 3" }]);
   assert.deepEqual(c("Apt 2", "DEBAERE 080125", null, 0), [{ k: "logement", v: "Apt 2" }]);           // nom de client écarté
   assert.deepEqual(c("Apt 2", "59/2024/04/1944", null, 0), [{ k: "logement", v: "Apt 2" }]);
+  // Contre-revue : valeurs nominatives ou de dossier contenant un mot d'adresse, saisies vides
+  for (const b of ["M. et Mme MORVAN 111 BLD DE MENILMONTANT BAT B R+6 DROITE", "25_04752_SCI PORTAL_Appt 8", "9886-SAS MADERAY-060126 APPT3",
+    "Diagperformance0872 - MFOUSSIE (Appt 2)", "D2511029-TRANSACTIONS ET PATRIMONE Appt 1"])
+    assert.deepEqual(c("Apt 2", b, null, 0), [{ k: "logement", v: "Apt 2" }], b);
+  for (const v of ["Sans objet", "Etage :", "Bat. N/A", "Ce bien ne fait pas partie d'une copropriété"]) assert.deepEqual(c(v, null, null, 0), [], v);
+  for (const v of ["Bâtiment", "Immeuble", "0022"]) assert.deepEqual(c(null, null, v, 0), [], v);
+  assert.deepEqual(c("321", null, "Résidence Les Tilleuls", 0), [{ k: "logement", v: "321" }, { k: "residence", v: "Résidence Les Tilleuls" }]);
   assert.deepEqual(R.complementParts(null), []);
   // Prospection : même nettoyage quand rules.js est chargé (navigateur) ; repli brut sous Node seul.
   assert.equal(P.proComplement({ complement_adresse_logement: "Apt 3", numero_etage_appartement: "2" }), "Apt 3 · étage 2");
