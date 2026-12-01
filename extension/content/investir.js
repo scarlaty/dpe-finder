@@ -110,6 +110,13 @@ const ExtInvestir = {
     if (!st) return [extH("p", { class: "h" }, "Identification de la commune…")];
     if (!st.insee) return [extH("p", { class: "h" }, "Commune non identifiée : loyer et encadrement non disponibles.")];
     if (!st.charge) return [extH("p", { class: "h" }, "Chargement…")];
+    // Accès facultatif non accordé (tabular-api.data.gouv.fr, loyerconforme.com) : seule une page de l'extension peut le demander.
+    if ((st.loyer && st.loyer.erreur === "autorisation") || (st.enc && st.enc.erreur === "autorisation")) {
+      const b = extH("button", { type: "button", class: "prim", title: "Ouvre les réglages de l'extension dans un nouvel onglet" }, "Autoriser la section Investir…");
+      b.addEventListener("click", () => this.envoyer({ t: "autoriser", quoi: "investir" }));
+      return [extH("p", { class: "h" }, "Cette section interroge deux services publics : l'API de data.gouv.fr (Carte des loyers, code INSEE de la commune envoyé) et loyerconforme.com (fichiers publics de l'encadrement, aucune donnée de l'annonce envoyée). Leur accès est facultatif : autorisez-le dans les réglages de l'extension, puis revenez sur cette annonce."),
+        extH("div", { class: "btns" }, b)];
+    }
     const loyer = st.loyer && !st.loyer.erreur ? st.loyer : null;
     const enc = st.enc && st.enc.ctx ? rtEncadrement(st.enc.ctx, a, st.choix) : null;
     const resultats = extH("div");

@@ -314,21 +314,25 @@ test("manifeste : PAP lu par les scripts de contenu, nouvelles API dans la CSP, 
   assert.doesNotMatch(fs.readFileSync(path.join(EXT, "content", "adapters", "pap.js"), "utf8"), /\bfetch\(|XMLHttpRequest|innerHTML/);
   // Le menu demande les mêmes origines que le manifeste
   const pop = fs.readFileSync(path.join(EXT, "popup", "popup.js"), "utf8");
-  for (const o of manifest.host_permissions) assert.ok(pop.includes(`"${o}"`), o);
+  for (const o of [...manifest.host_permissions, ...manifest.optional_host_permissions]) assert.ok(pop.includes(`"${o}"`), o);
 });
 
 // Service worker chargé dans un contexte vm avec un navigateur simulé (stockage en mémoire) et un réseau simulé (journal des URL).
-function swSimule({ reponses, maintenant }) {
-  const stock = {}, journal = [], ecouteurs = {};
+// accordees : origines facultatives accordées (par défaut toutes) ; les origines obligatoires le sont toujours.
+function swSimule({ reponses, maintenant, accordees = null, dvf = true }) {
+  const stock = {}, journal = [], ecouteurs = {}, onglets = [], messagesOnglets = [];
   const ev = nom => ({ addListener: f => { ecouteurs[nom] = f; } });
+  const facultatives = new Set(accordees || manifest.optional_host_permissions);
+  if (dvf) stock.prefs = { dvf: true }; // recherche de la vente activée (désactivée par défaut)
   const chrome = {
     runtime: { id: "ext", getURL: p => "chrome-extension://ext/" + p, onMessage: ev("message"), onStartup: ev("startup") },
-    tabs: { onUpdated: ev("tabs"), create: async () => {}, sendMessage: async () => {} },
-    permissions: { contains: async () => true },
+    tabs: { onUpdated: ev("tabs"), create: async o => { onglets.push(o); }, sendMessage: async (id, m) => { messagesOnglets.push([id, m]); }, query: async () => [{ id: 7 }] },
+    permissions: { contains: async ({ origins }) => origins.every(o => manifest.host_permissions.includes(o) || facultatives.has(o)),
+      onAdded: ev("permAjout"), onRemoved: ev("permRetrait") },
     storage: { local: {
       get: async k => { const out = {}; for (const c of [].concat(k)) if (c in stock) out[c] = JSON.parse(JSON.stringify(stock[c])); return out; },
       set: async o => { for (const [c, v] of Object.entries(o)) stock[c] = JSON.parse(JSON.stringify(v)); },
-      remove: async c => { delete stock[c]; },
+      remove: async c => { for (const k of [].concat(c)) delete stock[k]; },
     } },
   };
   const fetch = async url => {
@@ -342,8 +346,8 @@ function swSimule({ reponses, maintenant }) {
     Promise, Set, Map, Date: FausseDate, setTimeout: (f) => setImmediate(f), clearTimeout: () => {} });
   for (const f of manifest.background.scripts) vm.runInContext(fs.readFileSync(path.join(EXT, f), "utf8"), ctx, { filename: f });
   // Réponses recopiées hors du contexte vm (comparaisons deepEqual entre « mondes » différents)
-  const envoyer = (msg, url = "chrome-extension://ext/popup/popup.html") => new Promise(res => ecouteurs.message(msg, { id: "ext", url }, r => res(JSON.parse(JSON.stringify(r ?? null)))));
-  return { stock, journal, envoyer, ecouteurs };
+  const envoyer = (msg, url = "chrome-extension://ext/popup/popup.html", tab) => new Promise(res => ecouteurs.message(msg, { id: "ext", url, ...(tab ? { tab } : {}) }, r => res(JSON.parse(JSON.stringify(r ?? null)))));
+  return { stock, journal, envoyer, ecouteurs, facultatives, onglets, messagesOnglets };
 }
 
 test("service worker : lot DVF limité (3 annonces, 1 + 4 requêtes chacune au plus), puis rien avant 6 heures ; résultat dans la liste", async () => {
@@ -392,7 +396,7 @@ test("service worker : lot DVF limité (3 annonces, 1 + 4 requêtes chacune au p
   // Liste du menu : état DVF transmis ; préférence désactivable
   const liste = await sw.envoyer({ t: "liste" });
   assert.equal(liste.annonces.filter(e => e.dvf && e.dvf.s === "trouvee").length, 3);
-  assert.deepEqual(await sw.envoyer({ t: "dvfPref", actif: false }), { actif: false });
+  assert.deepEqual(await sw.envoyer({ t: "dvfPref", actif: false }), { actif: false, autorise: true });
   delete sw.stock.dvfLot;
   assert.equal((await sw.envoyer({ t: "dvfPref" })).actif, false);
   assert.equal((await sw.envoyer({ t: "dvf" })).raison, "desactive");
@@ -434,4 +438,79 @@ test("service worker : erreur réseau enregistrée sans exception, nouvel essai 
   assert.equal(e.dvf.s, "erreur");
   assert.equal(D.dvfAVerifier(e, maintenant + 864e5), false);
   assert.equal(D.dvfAVerifier(e, maintenant + 7 * 864e5), true);
+});
+
+test("service worker : recherche DVF désactivée par défaut, autorisations facultatives vérifiées avant toute requête, retrait", async () => {
+  const maintenant = J("2026-11-01");
+  const reponses = url => url.includes("apicarto") ? { features: [] } : null;
+  const PAP = "https://www.pap.fr/annonces/appartement-montreuil-93100-r400000009", tab = { id: 3, index: 0 };
+  const a = annoncePap({ id: "400000009", lat: undefined, lng: undefined, description: undefined });
+  // Préférence jamais cochée : aucun lot, aucune requête (même avec les autorisations)
+  let sw = swSimule({ reponses, maintenant, dvf: false });
+  sw.stock.historique = { v: 1, annonces: { "pap:400000001": suivie() } };
+  assert.equal((await sw.envoyer({ t: "dvf" })).raison, "desactive");
+  assert.deepEqual(await sw.envoyer({ t: "dvfPref" }), { actif: false, autorise: true });
+  assert.equal((await sw.envoyer({ t: "vu", annonce: a }, PAP, tab)).dvfActif, false);
+  assert.equal(sw.journal.length, 0);
+  // Case cochée mais hôtes facultatifs non accordés : aucun lot, aucune requête Investir ni IRIS
+  sw = swSimule({ reponses, maintenant, accordees: [] });
+  sw.stock.historique = { v: 1, annonces: { "pap:400000001": suivie() } };
+  assert.equal((await sw.envoyer({ t: "dvf" })).raison, "autorisation");
+  assert.deepEqual(await sw.envoyer({ t: "dvfPref" }), { actif: true, autorise: false });
+  assert.equal((await sw.envoyer({ t: "vu", annonce: a }, PAP, tab)).dvfActif, false);
+  assert.equal((await sw.envoyer({ t: "loyer", insee: "93048" }, PAP, tab)).erreur, "autorisation");
+  assert.equal((await sw.envoyer({ t: "encadrement", insee: "93048" }, PAP, tab)).erreur, "autorisation");
+  assert.equal((await sw.envoyer({ t: "iris", pos: { lat: 48.861, lng: 2.443 } }, PAP, tab)).erreur, "autorisation");
+  assert.equal(sw.journal.length, 0);
+  // Retrait des hôtes DVF dans le navigateur : case décochée, onglets des portails prévenus
+  sw = swSimule({ reponses, maintenant });
+  sw.ecouteurs.permRetrait({ origins: ["https://apicarto.ign.fr/*"] });
+  for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
+  assert.equal(sw.stock.prefs.dvf, false);
+  assert.ok(sw.messagesOnglets.some(([, m]) => m.t === "autorisations"));
+});
+
+test("service worker : quartier IRIS (WFS de l'IGN) par position arrondie, sans géométrie, mis en cache ; ouverture des réglages", async () => {
+  const maintenant = J("2026-11-01");
+  const reponses = url => {
+    if (!url.startsWith("https://data.geopf.fr/wfs/ows?")) return null;
+    const f = new URL(url).searchParams.get("CQL_FILTER");
+    if (/POINT\(48\.861 2\.443\)/.test(f)) return { type: "FeatureCollection", features: [{ geometry: null, properties: { code_insee: "93048", code_iris: "930480105", nom_iris: "Croix de Chavaux", type_iris: "H" } }] };
+    if (/POINT\(48\.9 2\.4\)/.test(f)) return { features: [{ properties: { code_insee: "93048", code_iris: "<img>" } }] };
+    return { features: [] };
+  };
+  const sw = swSimule({ reponses, maintenant });
+  const PAP = "https://www.pap.fr/annonces/appartement-montreuil-93100-r400000009", tab = { id: 3, index: 4 };
+  // Position reçue : arrondie à 3 décimales avant l'envoi
+  const r = await sw.envoyer({ t: "iris", pos: { lat: 48.86123, lng: 2.44312 } }, PAP, tab);
+  assert.deepEqual(r, { code: "930480105", insee: "93048", nom: "Croix de Chavaux", t: "H" });
+  assert.equal(sw.journal.length, 1);
+  const q = new URL(sw.journal[0]).searchParams;
+  assert.equal(q.get("CQL_FILTER"), "INTERSECTS(geometrie,POINT(48.861 2.443))");
+  assert.equal(q.get("propertyName"), "code_insee,code_iris,nom_iris,type_iris"); // aucune géométrie demandée
+  assert.ok(!/2\.44312|48\.86123/.test(sw.journal[0]));
+  await sw.envoyer({ t: "iris", pos: { lat: 48.8611, lng: 2.4429 } }, PAP, tab); // même position arrondie : cache
+  assert.equal(sw.journal.length, 1);
+  assert.equal((await sw.envoyer({ t: "iris", pos: { lat: 48.9, lng: 2.4 } }, PAP, tab)).erreur, "aucun"); // réponse inattendue
+  assert.equal((await sw.envoyer({ t: "iris", pos: { lat: 10, lng: 10 } }, PAP, tab)).erreur, "aucun"); // hors IRIS
+  assert.equal((await sw.envoyer({ t: "iris", pos: { lat: "x", lng: 2 } }, PAP, tab)).erreur, "position");
+  assert.equal((await sw.envoyer({ t: "iris", pos: { lat: 48.861, lng: 2.443 } })).erreur, "contexte"); // hors onglet de portail
+  // « Autoriser… » depuis le panneau : réglages de l'extension ouverts à côté de l'onglet, fonctions connues seulement
+  assert.deepEqual(await sw.envoyer({ t: "autoriser", quoi: "iris" }, PAP, tab), { ok: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(sw.onglets[0])), { url: "chrome-extension://ext/popup/popup.html?onglet=1&demande=iris", index: 5 });
+  assert.equal((await sw.envoyer({ t: "autoriser", quoi: "__proto__" }, PAP, tab)).erreur, "contexte");
+  assert.equal((await sw.envoyer({ t: "autoriser", quoi: "iris" })).erreur, "contexte");
+});
+
+test("service worker : lectures partielles comptées localement (une fois par annonce), lues par le menu, effacées avec l'historique", async () => {
+  const sw = swSimule({ reponses: () => null, maintenant: J("2026-11-01") });
+  const PAP = "https://www.pap.fr/annonces/appartement-montreuil-93100-r400000009", tab = { id: 3, index: 0 };
+  const a = annoncePap({ id: "400000009", lat: undefined, lng: undefined, description: undefined });
+  for (let i = 0; i < 2; i++) await sw.envoyer({ t: "vu", annonce: a, degrade: true }, PAP, tab);
+  await sw.envoyer({ t: "vu", annonce: { ...a, id: "400000010" } }, PAP, tab); // lecture normale : non comptée
+  assert.deepEqual(await sw.envoyer({ t: "lectures" }), { lectures: { pap: { n: 1, der: "2026-11-01" } } });
+  assert.equal((await sw.envoyer({ t: "lectures" }, PAP, tab)).erreur, "contexte");
+  assert.equal(sw.journal.length, 0); // rien n'est envoyé
+  await sw.envoyer({ t: "effacer" });
+  assert.deepEqual(await sw.envoyer({ t: "lectures" }), { lectures: {} });
 });

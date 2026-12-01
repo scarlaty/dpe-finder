@@ -232,28 +232,34 @@ const lsCleCommune = v => `${v.cp}|${lsTexte(v.ville).toLowerCase()}`;
 const lsNb = v => Math.round(v).toLocaleString("fr-FR").replace(/[  ]/g, " ");
 const lsEur = v => Number.isFinite(v) ? lsNb(v) + " €" : "–";
 const lsJour = j => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(j || "")); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
-const LS_BASE = "Comparaison avec les ventes DVF de toute la commune (médiane et moitié centrale des ventes), pas du quartier : ce n'est pas une expertise.";
+const LS_BASE = "Comparaison avec les ventes DVF de toute la commune (quartiers chers et moins chers mêlés), pas du quartier de l'annonce : ce n'est pas une expertise.";
+const LS_POSITIONS = { sous: "sous la moitié centrale des ventes de la commune", dans: "dans la moitié centrale des ventes de la commune",
+  dessus: "au-dessus de la moitié centrale des ventes de la commune" };
 
-// Badge « position vs marché ». m : { erreur, message } (service worker), { resultat: mkVerdict(…), dpe (étiquette lue) } ou { manque }.
-// → { cls: "sous" | "dans" | "dessus" | "nd", texte, aide }
+// Badge « position vs marché », toujours nommé par rapport à la commune entière (les cartes des listes ne donnent pas de position
+// précise : pas de quartier IRIS). m : { erreur, message } (service worker), { resultat: mkVerdict(…), dpe (étiquette lue) } ou
+// { manque }. → { cls: "sous" | "dans" | "dessus" | "nd", texte (« −12 % vs médiane commune »), aide (infobulle), court (lecteur d'écran) }
 function lsBadgeMarche(m) {
-  const nd = raison => ({ cls: "nd", texte: "données insuffisantes", aide: `DPE Finder : ${raison} ${LS_BASE}` });
+  const nd = raison => ({ cls: "nd", texte: "données insuffisantes", aide: `DPE Finder : ${raison} ${LS_BASE}`,
+    court: "comparaison avec la commune impossible ; détail dans l'infobulle" });
   if (!m) return nd("données de la commune indisponibles.");
   if (m.manque) return nd(`${m.manque} : pas de comparaison.`);
   if (m.erreur) return nd(m.message ? String(m.message).slice(0, 200) : "données de la commune indisponibles.");
   const r = m.resultat;
   if (!r || r.statut !== "ok" || !r.verdict || !r.verdict.position) return nd(r && r.message ? String(r.message).slice(0, 300) : "comparaison impossible.");
   const v = r.verdict, ref = r.ajuste || r.ref, pct = Math.round(Math.abs(v.ecart));
-  const texte = v.position === "sous" ? `sous le marché −${pct} %` : v.position === "dessus" ? `au-dessus +${pct} %` : "dans la fourchette";
+  const ecart = `${pct === 0 ? "" : v.ecart < 0 ? "−" : "+"}${pct} %`;
+  const texte = `${ecart} vs médiane commune`;
   const nom = (r.commune && r.commune.nom) || "la commune";
   const dpe = r.ajuste ? `médiane ajustée selon l'étiquette DPE ${m.dpe || ""} lue dans la liste`
     : m.dpe ? `étiquette DPE ${m.dpe} lue dans la liste, sans ajustement (${r.adj && r.adj.message ? String(r.adj.message).replace(/\.$/, "") : "écart non significatif"})`
       : "sans ajustement selon le DPE : étiquette non lue dans la liste";
-  const signe = v.ecart < 0 ? "−" : "+";
-  const aide = `DPE Finder : ${lsEur(v.m2)}/m² contre une médiane DVF de ${lsEur(ref.m2Med)}/m² à ${nom} (moitié centrale des ventes : `
-    + `${lsNb(ref.m2Bas)} à ${lsEur(ref.m2Haut)}/m² ; ${lsNb(r.ref.n)} ventes ; ${dpe}). Écart à la médiane : ${signe}${pct} %. ${LS_BASE}`
+  const fourchette = `${lsNb(ref.m2Bas)} à ${lsEur(ref.m2Haut)}/m²`;
+  const aide = `DPE Finder : ${ecart} vs médiane commune. ${lsEur(v.m2)}/m² contre une médiane DVF de ${lsEur(ref.m2Med)}/m² pour toute la commune de ${nom}, `
+    + `${LS_POSITIONS[v.position]} (25 % à 75 % : ${fourchette} ; ${lsNb(r.ref.n)} ventes ; ${dpe}). ${LS_BASE}`
     + (r.ref.n < 20 ? " Référence fragile (moins de 20 ventes)." : "");
-  return { cls: v.position, texte, aide };
+  const court = `${ecart} par rapport à la médiane de toute la commune, ${LS_POSITIONS[v.position]} (${fourchette}) ; pas une expertise, détail dans l'infobulle`;
+  return { cls: v.position, texte, aide, court };
 }
 
 // Badge d'historique. h : réponse du service worker pour la clé ({ suivie: { prem, der, premierPrix, premierJour }, autre: { site, id, prem } })

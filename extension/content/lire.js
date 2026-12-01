@@ -1,7 +1,9 @@
 // ---------------------------------------------------------------------------
 // Lecture d'une annonce à partir d'un instantané de la page (pur : testable sous Node).
-// instantane : { url, scripts: [{ id, type, texte }], criteres: { data-qa-id: texte }, prixTexte, titre, texteVisible, pap (papInstantane) }
-// → { annonce (modèle de core/annonce.js, avec description), perime, raison } ou null si la page n'est pas une annonce prise en charge ;
+// instantane : { url, initial (true : URL du document chargé, pas d'une navigation interne), scripts: [{ id, type, texte }],
+//   criteres: { data-qa-id: texte }, prixTexte, titre, texteVisible, pap (papInstantane) }
+// → { annonce (modèle de core/annonce.js, avec description), perime, degrade (extDegrade), raison } ou null si la page n'est pas une
+//   annonce prise en charge ;
 //   { annonce: null, horsVente: true } pour une location PAP (même forme d'URL que les ventes).
 // Dépend de : core/annonce.js, adapters/lbc.js, adapters/seloger.js, adapters/pap.js, adapters/generic.js, lib/parse.js (globales ou require).
 // ---------------------------------------------------------------------------
@@ -89,7 +91,21 @@ function extLire(inst) {
   parts.push({ source: "texte", valeurs: tx });
   const annonce = extF("extFusionner")({ site: ident.site, id: ident.id, url: inst.url.split("#")[0] }, parts);
   if (!annonce.description && descr) annonce.description = descr;
-  return { annonce, perime, raison: perime ? "Page ouverte sans rechargement : annonce lue dans l'affichage, lecture moins sûre." : "" };
+  const degrade = extDegrade(ident.site, inst, scripts, parts);
+  return { annonce, perime, degrade,
+    raison: perime && !degrade ? "Page ouverte sans rechargement : annonce lue dans l'affichage, lecture moins sûre." : "" };
+}
+
+// Adaptateur dégradé : la source structurée attendue manque (ou ne décrit pas l'annonce) sur une page chargée directement, et
+// l'annonce est lue dans l'affichage ou le texte. Après une navigation interne (inst.initial faux), les données intégrées décrivent
+// normalement la page précédente : ce n'est pas un signe de changement de format. → { site, attendu } ou null.
+const EXT_SOURCES_ATTENDUES = { lbc: "__NEXT_DATA__ (props.pageProps.ad)", seloger: "__UFRN_LIFECYCLE_SERVERREQUEST__", pap: "JSON-LD Product" };
+function extDegrade(site, inst, scripts, parts) {
+  const structuree = parts.some(p => p.source === (site === "pap" ? "jsonld" : "json"));
+  if (structuree) return null;
+  if (site !== "pap" && !inst.initial) return null; // navigation interne : données intégrées périmées, attendu
+  return { site, attendu: EXT_SOURCES_ATTENDUES[site] || "données structurées",
+    present: site === "lbc" ? scripts.some(s => s && s.id === "__NEXT_DATA__") : site === "seloger" ? scripts.some(s => s && !s.type) : scripts.some(s => s && /ld\+json/i.test(s.type || "")) };
 }
 
 // ---- Affichage encore celui d'une autre annonce (navigation interne) ----
@@ -106,4 +122,4 @@ function extMemoriser(memo, sig, cle) {
   while (memo.size > EXT_MEMO_MAX) memo.delete(memo.keys().next().value);
 }
 
-if (typeof module !== "undefined") module.exports = { extIdentifier, extLire, extAffichageAncien, extMemoriser };
+if (typeof module !== "undefined") module.exports = { extIdentifier, extLire, extDegrade, extAffichageAncien, extMemoriser };

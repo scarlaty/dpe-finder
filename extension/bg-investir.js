@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
 // Arrière-plan de la section « Investir » du panneau (appelé par bg.js : messages « loyer » et « encadrement »). Seul code réseau
-// de la section ; jamais de requête vers les portails.
+// de la section ; jamais de requête vers les portails. Hôtes facultatifs (BGI_ORIGINES) : rien n'est demandé sans l'autorisation
+// accordée dans le menu de l'extension, vérifiée à chaque message et avant chaque téléchargement.
 //  - Loyer d'annonce : Carte des loyers (ANIL) via l'API tabulaire de data.gouv.fr ; le code INSEE de la commune est envoyé dans
 //    l'adresse de la requête (comme sur le site). Ligne réduite gardée 7 jours (40 au plus).
 //  - Encadrement des loyers (fichiers Loyer Conforme, ODbL) : communes.csv et arretes.csv (quelques Ko, gardés 7 jours, colonnes
@@ -75,6 +76,7 @@ function bgiUnique(cle, fn) {
 // ---- Réseau ----
 // Délai pour les en-têtes, puis délai plus long pour le corps (6 Mo en connexion lente), comme le site.
 async function bgiTexte(url) {
+  if (!(await bgiAutorise())) throw new Error("autorisation retirée"); // hôtes facultatifs : vérifiés avant chaque requête
   const ctl = new AbortController();
   let t = setTimeout(() => ctl.abort(), ENC_TIMEOUT);
   try {
@@ -169,12 +171,13 @@ async function bgiEncadrement({ insee, lat, lng }) {
   return { ctx: bgiReduire(ctx) };
 }
 
+// Hôtes facultatifs (optional_host_permissions) : accordés dans le menu de l'extension, retirables à tout moment.
 async function bgiAutorise() {
-  try { return await bgiApi.permissions.contains({ origins: BGI_ORIGINES }); } catch { return true; }
+  try { return await bgiApi.permissions.contains({ origins: BGI_ORIGINES }); } catch { return false; }
 }
 // Point d'entrée (bg.js, messages d'un script de contenu d'un portail).
 async function bgInvestir(msg) {
-  if (!(await bgiAutorise())) return { erreur: "autorisation", message: "Accès à tabular-api.data.gouv.fr et loyerconforme.com non autorisé : ouvrez le menu de l'extension pour l'accorder." };
+  if (!(await bgiAutorise())) return { erreur: "autorisation", message: "Section « Investir » : accès à tabular-api.data.gouv.fr et loyerconforme.com non accordé (facultatif, dans les réglages de l'extension)." };
   try {
     if (msg.t === "loyer") return await bgiLoyer(msg);
     return await bgiEncadrement(msg);

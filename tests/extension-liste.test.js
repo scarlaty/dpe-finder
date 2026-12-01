@@ -157,13 +157,19 @@ test("badge marché : même verdict que le panneau (mkVerdict), écart à la mé
   const c = commune();
   const badge = (v, dpe) => L.lsBadgeMarche({ resultat: mkVerdict({ type: "appartement", surface: 50, ...v }, c), dpe });
   let b = badge({ prix: 150000 }); // 3 000 €/m²
-  assert.deepEqual([b.cls, b.texte], ["sous", "sous le marché −32 %"]);
-  assert.match(b.aide, /3 000 €\/m² contre une médiane DVF de 4 400 €\/m² à Tours/);
+  assert.deepEqual([b.cls, b.texte], ["sous", "−32 % vs médiane commune"]);
+  assert.match(b.aide, /^DPE Finder : −32 % vs médiane commune\./);
+  assert.match(b.aide, /3 000 €\/m² contre une médiane DVF de 4 400 €\/m² pour toute la commune de Tours/);
+  assert.match(b.aide, /sous la moitié centrale des ventes de la commune \(25 % à 75 % : 3 740 à 5 060 €\/m²/); // dispersion rappelée
   assert.match(b.aide, /toute la commune/); assert.match(b.aide, /pas une expertise/); assert.match(b.aide, /sans ajustement selon le DPE/);
+  assert.match(b.court, /^−32 % par rapport à la médiane de toute la commune, sous la moitié centrale .*3 740 à 5 060 €\/m²/); // lecteur d'écran
   b = badge({ prix: 220000 });
-  assert.deepEqual([b.cls, b.texte], ["dans", "dans la fourchette"]);
+  assert.deepEqual([b.cls, b.texte], ["dans", "0 % vs médiane commune"]);
+  b = badge({ prix: 230000 });
+  assert.deepEqual([b.cls, b.texte], ["dans", "+5 % vs médiane commune"]); // dans la fourchette : écart nommé quand même
+  assert.match(b.aide, /dans la moitié centrale des ventes de la commune/);
   b = badge({ prix: 300000 });
-  assert.deepEqual([b.cls, b.texte], ["dessus", "au-dessus +36 %"]);
+  assert.deepEqual([b.cls, b.texte], ["dessus", "+36 % vs médiane commune"]);
   // Étiquette DPE lue dans la liste : ajustement comme le panneau (G : médiane plus basse → écart plus grand)
   const sans = badge({ prix: 240000 }), avecG = badge({ prix: 240000, dpe: "G" }, "G");
   assert.equal(sans.cls, "dans"); assert.equal(avecG.cls, "dessus");
