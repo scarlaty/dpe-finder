@@ -1,0 +1,154 @@
+// ---------------------------------------------------------------------------
+// Service worker (Chrome) / script d'arrière-plan (Firefox) de l'extension DPE Finder.
+//  - Seul à écrire l'historique (storage.local) : écritures sérialisées, pas de perte entre deux onglets.
+//  - Seul à appeler le réseau : geo.api.gouv.fr (code postal → code INSEE) et les agrégats par commune publiés avec le site
+//    (scarlaty.github.io). Les scripts de contenu de Chrome subissent le CORS de la page : ils passent par ici. Aucune requête vers
+//    les portails.
+//  - Navigation interne des portails (SPA) : tabs.onUpdated (changeInfo.url) prévient le script de contenu de l'onglet.
+// ---------------------------------------------------------------------------
+if (typeof importScripts === "function" && typeof stEnregistrer === "undefined") importScripts("core/annonce.js", "core/marche.js", "store.js");
+
+const api = globalThis.browser ?? globalThis.chrome;
+const BG_GEO = "https://geo.api.gouv.fr/communes";
+const BG_DATA = "https://scarlaty.github.io/dpe-finder/data/communes/";
+const BG_CACHE_CLE = "communes";
+const BG_CACHE_MAX = 40;                  // communes gardées en cache (extraits de quelques Ko)
+const BG_CACHE_DUREE = 7 * 864e5;         // 7 jours (les agrégats changent au plus une fois par mois)
+const BG_TIMEOUT = 15000;
+const BG_PORTAILS = /^https:\/\/(?:www\.)?(?:leboncoin\.fr|seloger\.com)\//;
+
+// ---- Historique (écritures sérialisées) ----
+let bgFile = Promise.resolve();
+let bgEtat = null; // copie en mémoire tant que le service worker vit
+function bgSerie(fn) {
+  const p = bgFile.then(fn);
+  bgFile = p.catch(() => {});
+  return p;
+}
+async function bgCharger() {
+  if (!bgEtat) { const r = await api.storage.local.get(ST_CLE); bgEtat = stDepuisStockage(r[ST_CLE]); }
+  return bgEtat;
+}
+async function bgSauver(etat) {
+  bgEtat = etat;
+  try { await api.storage.local.set({ [ST_CLE]: etat }); }
+  catch (e) { bgEtat = null; throw e; } // quota dépassé… : l'état en mémoire n'est plus fiable
+}
+
+// ---- Réseau ----
+async function bgFetchJson(url) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), BG_TIMEOUT);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "default" });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+async function bgCommune({ cp, ville, insee }) {
+  const c = extCp(cp);
+  if (!c) return { erreur: "commune", message: "Code postal non lu : commune non identifiée." };
+  let choix = extChoisirCommune([], { cp: c, ville }); // arrondissements de Paris, Lyon, Marseille
+  if (!choix) {
+    const liste = await bgFetchJson(`${BG_GEO}?codePostal=${encodeURIComponent(c)}&fields=nom,code&format=json`);
+    choix = extChoisirCommune(liste, { cp: c, ville, indice: insee });
+  }
+  if (!choix) return { erreur: "commune", message: "Commune non identifiée avec certitude (code postal partagé par plusieurs communes, ou inconnu de l'API Géo)." };
+  return { insee: choix.insee, nom: choix.nom, data: await bgAgregats(choix.insee) };
+}
+// Cache des communes sans les entrées de plus de 7 jours (ou invalides) ; la purge est écrite aussitôt.
+async function bgCache() {
+  const r = await api.storage.local.get(BG_CACHE_CLE);
+  const cache = r[BG_CACHE_CLE] && typeof r[BG_CACHE_CLE] === "object" ? r[BG_CACHE_CLE] : {};
+  let purge = false;
+  for (const k of Object.keys(cache)) if (!(cache[k] && Date.now() - cache[k].t < BG_CACHE_DUREE)) { delete cache[k]; purge = true; }
+  if (purge) await api.storage.local.set({ [BG_CACHE_CLE]: cache });
+  return cache;
+}
+bgCache().catch(() => {}); // à chaque démarrage du service worker
+async function bgAgregats(insee) {
+  const cache = await bgCache();
+  const h = cache[insee];
+  if (h) return h.d;
+  const dep = insee.startsWith("97") ? insee.slice(0, 3) : insee.slice(0, 2);
+  const data = mkExtrait(await bgFetchJson(`${BG_DATA}${dep}/${insee}.json`));
+  cache[insee] = { t: Date.now(), d: data };
+  const cles = Object.keys(cache).sort((a, b) => cache[b].t - cache[a].t);
+  for (const k of cles.slice(BG_CACHE_MAX)) delete cache[k];
+  await api.storage.local.set({ [BG_CACHE_CLE]: cache });
+  return data;
+}
+
+// Autorisations d'accès (Firefox : l'utilisateur peut retirer les autorisations d'hôte).
+const BG_ORIGINES = ["https://geo.api.gouv.fr/*", "https://scarlaty.github.io/*"];
+async function bgAutorise() {
+  try { return await api.permissions.contains({ origins: BG_ORIGINES }); } catch { return true; }
+}
+
+// ---- Messages ----
+function bgReponse(fn) {
+  return (msg, sender, repondre) => {
+    if (!sender || sender.id !== api.runtime.id) return false; // messages de l'extension seulement
+    Promise.resolve().then(() => fn(msg || {}, sender)).then(r => repondre(r), e => repondre({ erreur: String(e && e.message || e) }));
+    return true; // réponse asynchrone
+  };
+}
+// Page de l'extension (menu, ou menu ouvert dans un onglet pour l'import sous Firefox).
+const bgPopup = sender => typeof sender.url === "string" && sender.url.startsWith(api.runtime.getURL("popup/"));
+const bgContenu = sender => !!sender.tab && typeof sender.url === "string" && BG_PORTAILS.test(sender.url);
+api.runtime.onMessage.addListener(bgReponse(async (msg, sender) => {
+  switch (msg.t) {
+    case "vu": {
+      if (!bgContenu(sender)) return { erreur: "contexte" };
+      const a = msg.annonce || {};
+      return bgSerie(async () => {
+        const etat = await bgCharger();
+        const { entree } = stEnregistrer(etat, a);
+        await bgSauver(etat);
+        return { entree, resume: stResume(entree), rapproche: stRapprocher(etat, entree) };
+      });
+    }
+    case "marche": {
+      if (!bgContenu(sender)) return { erreur: "contexte" };
+      if (!(await bgAutorise())) return { erreur: "autorisation", message: "Accès à geo.api.gouv.fr et scarlaty.github.io non autorisé : ouvrez le menu de l'extension pour l'accorder." };
+      try { return await bgCommune(msg.annonce || {}); }
+      catch (e) { return { erreur: "reseau", message: "Données de la commune indisponibles (réseau)." }; }
+    }
+    case "ouvrir": {
+      if (!extLienAutorise(msg.url)) return { erreur: "lien refusé" };
+      await api.tabs.create({ url: msg.url, ...(sender.tab ? { index: sender.tab.index + 1 } : {}) });
+      return { ok: true };
+    }
+    case "prefs": {
+      const r = await api.storage.local.get("prefs");
+      const p = r.prefs && typeof r.prefs === "object" ? r.prefs : {};
+      if (msg.set && typeof msg.set === "object" && typeof msg.set.replie === "boolean") { p.replie = msg.set.replie; await api.storage.local.set({ prefs: p }); }
+      return { replie: !!p.replie };
+    }
+    // Popup seulement
+    case "liste": case "suppr": case "effacer": case "exporter": case "importer": {
+      if (!bgPopup(sender)) return { erreur: "contexte" };
+      return bgSerie(async () => {
+        const etat = await bgCharger();
+        if (msg.t === "liste") {
+          return { annonces: Object.values(etat.annonces).sort((a, b) => b.derTs - a.derTs)
+            .map(e => ({ ...e, resume: stResume(e), libelle: extLibelle(e) })), max: ST_MAX };
+        }
+        if (msg.t === "suppr") { delete etat.annonces[String(msg.cle)]; await bgSauver(etat); return { ok: true }; }
+        if (msg.t === "effacer") { await bgSauver(stEtatVide()); await api.storage.local.remove(BG_CACHE_CLE); return { ok: true }; }
+        if (msg.t === "exporter") return { donnees: stExporter(etat) };
+        const r = stImporter(etat, msg.donnees);
+        await bgSauver(r.etat);
+        return { ajoutees: r.ajoutees, fusionnees: r.fusionnees, rejetees: r.rejetees };
+      });
+    }
+  }
+  return { erreur: "message inconnu" };
+}));
+
+// Navigation interne d'un portail : l'URL change sans rechargement ; on prévient le script de contenu de l'onglet.
+// (Sans autorisation « tabs » : changeInfo.url n'est fourni que pour les onglets des sites autorisés, filtrés ici aussi.)
+api.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (!changeInfo || typeof changeInfo.url !== "string" || !BG_PORTAILS.test(changeInfo.url)) return;
+  Promise.resolve(api.tabs.sendMessage(tabId, { t: "url", url: changeInfo.url })).catch(() => { /* script de contenu absent */ });
+});

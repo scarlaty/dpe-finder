@@ -35,7 +35,7 @@ jobs:
           mkdir _site
           rsync -a \
             --exclude '/.git' --exclude '/.github' --exclude '/_site' --exclude '/node_modules' \
-            --exclude '/scripts' --exclude '/tests' --exclude '/data' \
+            --exclude '/scripts' --exclude '/tests' --exclude '/data' --exclude '/extension' --exclude '/dist' \
             --exclude '*.md' --exclude '.gitignore' \
             ./ _site/
           touch _site/.nojekyll

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DPE Finder – annonces suivies</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <h1>Annonces suivies</h1>
+  <p class="h" id="compte" role="status"></p>
+</header>
+<section id="autorisation" hidden>
+  <p class="note orange">L'extension n'a pas accès à tous les sites dont elle a besoin (portails, geo.api.gouv.fr, données du site DPE Finder).
+    Sans cet accès, le panneau ou la comparaison avec la commune ne fonctionnent pas.</p>
+  <button type="button" id="autoriser" class="prim">Accorder l'accès</button>
+</section>
+<main>
+  <ul id="liste" aria-label="Annonces vues, la plus récente d'abord"></ul>
+  <p id="vide" class="h" hidden>Aucune annonce vue pour l'instant. Ouvrez une annonce de vente sur Leboncoin ou SeLoger : le panneau DPE Finder s'affiche en bas à droite.</p>
+</main>
+<footer>
+  <div class="btns">
+    <button type="button" id="exporter">Exporter (JSON)</button>
+    <button type="button" id="importer">Importer…</button>
+    <input type="file" id="fichier" accept="application/json,.json" hidden>
+    <button type="button" id="effacer" class="danger">Tout effacer</button>
+  </div>
+  <p class="h" id="msg" role="status" aria-live="polite"></p>
+  <p class="h">Historique conservé uniquement dans ce navigateur (2 000 annonces au plus, les plus anciennes sont effacées).
+    <a href="https://scarlaty.github.io/dpe-finder/confidentialite.html" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a></p>
+</footer>
+<script src="../core/annonce.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

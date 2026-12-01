@@ -1,0 +1,194 @@
+// ---------------------------------------------------------------------------
+// Panneau affiché sur la page de l'annonce : Shadow DOM fermé (styles isolés, contenu inaccessible aux scripts de la page),
+// repliable, accessible au clavier. Toutes les données viennent d'une page non fiable : elles ne sont insérées que par textContent
+// (jamais innerHTML) ; les seuls liens ouverts sont ceux du site DPE Finder, via le service worker.
+// ---------------------------------------------------------------------------
+
+const EXT_CSS = `
+:host { all: initial; }
+.p { position: fixed; right: 16px; bottom: 16px; z-index: 2147483646; width: 340px; max-width: calc(100vw - 32px);
+  max-height: min(75vh, 640px); display: flex; flex-direction: column; box-sizing: border-box;
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2933; background: #fff;
+  border: 1px solid #c5ccd3; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+.p.replie { width: auto; }
+.t { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; border-bottom: 1px solid #e3e7eb; }
+.p.replie .t { border-bottom: 0; }
+h2 { font-size: 14px; margin: 0; flex: 1; font-weight: 700; color: #0b4f6c; }
+.p.replie .c { display: none; }
+.c { overflow: auto; padding: 8px 12px 12px; }
+h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: #52606d; margin: 12px 0 4px; }
+h3:first-child { margin-top: 2px; }
+button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid #9aa5b1; background: #f5f7fa; color: #1f2933; padding: 3px 8px; }
+button:hover { background: #e4e7eb; }
+button:focus-visible { outline: 2px solid #0b69a3; outline-offset: 2px; }
+button.i { border: 0; background: transparent; font-size: 16px; line-height: 1; padding: 4px 6px; }
+button.prim { background: #0b69a3; border-color: #0b69a3; color: #fff; }
+button.prim:hover { background: #0a558c; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
+dt { color: #52606d; } dd { margin: 0; }
+.src { color: #7b8794; font-size: 11px; }
+.note { margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: #f5f7fa; }
+.note.vert { background: #e3f9e5; } .note.bleu { background: #e6f6ff; } .note.orange { background: #fff3c4; } .note.rouge { background: #ffe3e3; }
+.h { color: #616e7c; font-size: 12px; margin: 4px 0; }
+ul { margin: 4px 0; padding-left: 18px; } li { margin: 1px 0; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.baisse { color: #0e7c3a; font-weight: 600; } .hausse { color: #b44d12; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  .p { color: #e4e7eb; background: #1f2933; border-color: #3e4c59; }
+  .t { border-color: #323f4b; } h2 { color: #7cc4fa; } h3, dt, .h { color: #9aa5b1; } .src { color: #7b8794; }
+  button { background: #323f4b; color: #e4e7eb; border-color: #52606d; } button:hover { background: #3e4c59; }
+  button.prim { background: #2186c4; border-color: #2186c4; }
+  .note { background: #323f4b; } .note.vert { background: #164e2a; } .note.bleu { background: #0b3a5a; }
+  .note.orange { background: #5c4813; } .note.rouge { background: #611818; }
+  .baisse { color: #57d98a; } .hausse { color: #f7b267; }
+}
+@media (prefers-reduced-motion: no-preference) { .p { transition: box-shadow .2s; } }
+`;
+
+// Élément DOM : h("p", { class: "note" }, "texte", autreElement). Attributs on* et innerHTML refusés ; texte via textContent.
+function extH(tag, attrs, ...enfants) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false || /^on/i.test(k) || k === "innerHTML" || k === "style") continue;
+    el.setAttribute(k, v === true ? "" : String(v));
+  }
+  for (const c of enfants.flat()) {
+    if (c == null || c === false || c === "") continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+
+const EXT_LIB_SOURCE = { json: "données de la page", jsonld: "données structurées", dom: "affichage", texte: "texte de l'annonce" };
+const extPct = v => (v >= 0 ? "" : "−") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %";
+const extJ = n => n <= 0 ? "aujourd'hui" : n === 1 ? "1 jour" : `${n} jours`;
+const extNb = v => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }).replace(/[  ]/g, " ");
+
+const ExtPanneau = {
+  hote: null, racine: null, boite: null, replie: false, ferme: null,
+  // Crée l'hôte (une seule fois par page) dans <html> pour échapper aux styles et réarrangements du <body> de la page.
+  monter() {
+    if (this.hote && this.hote.isConnected) return;
+    this.hote = document.createElement("dpe-finder-panneau");
+    this.racine = this.hote.attachShadow({ mode: "closed" });
+    let ok = false;
+    try {
+      const s = new CSSStyleSheet(); s.replaceSync(EXT_CSS);
+      this.racine.adoptedStyleSheets = [s]; ok = this.racine.adoptedStyleSheets.length === 1;
+    } catch { /* Firefox (Xray) ou navigateur ancien : <style> */ }
+    if (!ok) this.racine.append(extH("style", null, EXT_CSS));
+    this.boite = extH("section", { class: "p", role: "complementary", "aria-label": "DPE Finder : analyse de l'annonce" });
+    this.racine.append(this.boite);
+    document.documentElement.append(this.hote);
+  },
+  retirer() { if (this.hote) this.hote.remove(); this.hote = null; this.racine = null; this.boite = null; },
+  // vue : { annonce, lecture, histo, marche, message }
+  rendre(vue, actions) {
+    this.monter();
+    const b = this.boite;
+    b.replaceChildren();
+    b.classList.toggle("replie", this.replie);
+    const btnR = extH("button", { class: "i", type: "button", "aria-expanded": String(!this.replie), "aria-controls": "dpef-c",
+      title: this.replie ? "Déplier" : "Replier" }, this.replie ? "▴" : "▾");
+    btnR.addEventListener("click", () => { this.replie = !this.replie; actions.replier(this.replie); this.rendre(vue, actions); this.focus(".t button"); });
+    const btnF = extH("button", { class: "i", type: "button", title: "Masquer pour cette annonce", "aria-label": "Masquer le panneau pour cette annonce" }, "×");
+    btnF.addEventListener("click", () => actions.fermer());
+    b.append(extH("div", { class: "t" }, extH("h2", null, "DPE Finder"), btnR, btnF));
+    const c = extH("div", { class: "c", id: "dpef-c" });
+    b.append(c);
+    if (this.replie) return;
+    const a = vue.annonce;
+    if (!a) {
+      c.append(extH("p", { class: "h" }, vue.message || "Lecture de l'annonce…"));
+      if (vue.relire) { const b = extH("button", { type: "button" }, "Relire la page"); b.addEventListener("click", () => actions.relire()); c.append(b); }
+      return;
+    }
+    c.append(...this.blocLecture(a, vue.lecture), ...this.blocMarche(a, vue.marche), ...this.blocHisto(a, vue.histo), ...this.blocLiens(a, actions));
+    c.append(extH("p", { class: "h" }, "Lu sur la page affichée, analysé dans votre navigateur. Seuls le code postal et la commune sont envoyés à geo.api.gouv.fr et au site DPE Finder (données publiques)."));
+  },
+  focus(sel) { const el = this.racine && this.racine.querySelector(sel); if (el) el.focus(); },
+
+  blocLecture(a, lecture) {
+    const lignes = [];
+    const ligne = (dt, val, champ) => { if (val) lignes.push(extH("dt", null, dt), extH("dd", null, val, a.sources && a.sources[champ] ? extH("span", { class: "src" }, ` · ${EXT_LIB_SOURCE[a.sources[champ]] || a.sources[champ]}`) : null)); };
+    ligne("Prix", a.prix ? extEur(a.prix) : "", "prix");
+    ligne("Surface", a.surface ? `${extNb(a.surface)} m²` : "", "surface");
+    if (a.prix && a.surface) lignes.push(extH("dt", null, "Prix au m²"), extH("dd", null, `${extEur(a.prix / a.surface)}/m²`));
+    ligne("Type", a.type ? (a.type === "maison" ? "Maison" : "Appartement") + (a.pieces ? `, ${a.pieces} pièce${a.pieces > 1 ? "s" : ""}` : "") : "", "type");
+    ligne("DPE", a.dpe ? `${a.dpe}${a.conso ? ` (${extNb(a.conso)} kWh/m²/an)` : ""}` : "", "dpe");
+    ligne("GES", a.ges ? `${a.ges}${a.gesVal ? ` (${extNb(a.gesVal)} kg CO₂/m²/an)` : ""}` : "", "ges");
+    ligne("Commune", a.ville || a.cp ? [a.ville, a.cp && `(${a.cp})`].filter(Boolean).join(" ") : "", a.ville ? "ville" : "cp");
+    const out = [extH("h3", null, "Annonce lue"), extH("dl", null, lignes)];
+    if (!a.prix || !a.surface) out.push(extH("p", { class: "note orange" }, `${!a.prix ? "Prix" : "Surface"} non lu${!a.prix ? "" : "e"} : comparaison impossible.`));
+    if (lecture && lecture.raison) out.push(extH("p", { class: "h" }, lecture.raison));
+    out.push(extH("p", { class: "h" }, `Fiabilité de la lecture : ${a.confiance}.`));
+    return out;
+  },
+
+  blocMarche(a, m) {
+    const out = [extH("h3", null, "Prix au m² et ventes de la commune")];
+    const zone = extH("div", { "aria-live": "polite" });
+    out.push(zone);
+    if (!m) { zone.append(extH("p", { class: "h" }, "Chargement des ventes DVF de la commune…")); return out; }
+    if (m.erreur) { zone.append(extH("p", { class: "h" }, m.message || m.erreur)); return out; }
+    const r = m.resultat;
+    if (!r || r.statut === "impossible") { zone.append(extH("p", { class: "h" }, r ? r.message : "Comparaison impossible.")); return out; }
+    if (r.statut === "aberrant") { zone.append(extH("p", { class: "note orange" }, r.message)); return out; }
+    const v = r.verdict, ref = r.ajuste || r.ref;
+    const pos = { sous: ["Sous la fourchette habituelle", "bleu"], dans: ["Dans la fourchette habituelle", "vert"], dessus: ["Au-dessus de la fourchette habituelle", "orange"] }[v.position];
+    zone.append(
+      extH("p", { class: `note ${pos[1]}` }, extH("b", null, pos[0]), ` des ventes de ${r.commune.nom || "la commune"} : ${extEur(v.m2)}/m² contre une médiane de ${extEur(ref.m2Med)}/m² (moitié centrale des ventes : ${extEur(ref.m2Bas)} à ${extEur(ref.m2Haut)}/m²).`),
+      extH("p", { class: "h" }, `Référence : ${r.ref.n.toLocaleString("fr-FR")} ${r.ref.libelle}${r.commune.periode && r.commune.periode.fin ? `, ventes jusqu'au ${extDateFr(r.commune.periode.fin)}` : ""}.`));
+    if (r.adj && r.adj.message) zone.append(extH("p", { class: "h" }, r.ajuste ? `Ajusté selon l'étiquette DPE : ${r.adj.message}` : r.adj.message));
+    if (v.position === "sous") zone.append(extH("p", { class: "h" }, "Un prix bas peut signaler une bonne affaire, mais aussi des travaux, un défaut ou une erreur de surface."));
+    zone.append(extH("ul", { class: "h" }, r.mentions.map(t => extH("li", null, t))));
+    return out;
+  },
+
+  blocHisto(a, h) {
+    const out = [extH("h3", null, "Historique (vu sur cet ordinateur)")];
+    if (!h) { out.push(extH("p", { class: "h" }, "Historique indisponible.")); return out; }
+    if (h.erreur) { out.push(extH("p", { class: "h" }, "Historique indisponible : " + h.erreur)); return out; }
+    const s = h.resume, e = h.entree;
+    if (s.enLigneJours != null)
+      out.push(extH("p", null, s.origine === "portail"
+        ? s.enLigneJours <= 0 ? `Publiée aujourd'hui selon le portail.` : `En ligne depuis ${extJ(s.enLigneJours)} (1re publication indiquée par le portail : ${extDateFr(s.depuis)}).`
+        : s.enLigneJours <= 0 ? `Vue pour la première fois aujourd'hui (date de publication non fournie par le portail).` : `Vue pour la première fois il y a ${extJ(s.enLigneJours)} (${extDateFr(s.depuis)} ; date de publication non fournie par le portail).`));
+    if (s.remontee) out.push(extH("p", { class: "note" }, `Annonce remontée ou mise à jour le ${extDateFr(s.remontee.maj)} : publiée à l'origine le ${extDateFr(s.remontee.pub)}.`));
+    if (s.baisse > 0) out.push(extH("p", null, extH("span", { class: "baisse" }, `Baisse de ${extEur(s.baisse)} (${extPct(-s.baissePct)})`), ` depuis la première visite (${extEur(s.premierPrix)} le ${extDateFr(e.prix[0].j)}).`));
+    else if (s.baisse < 0) out.push(extH("p", null, extH("span", { class: "hausse" }, `Hausse de ${extEur(-s.baisse)} (+${extPct(-s.baissePct)})`), ` depuis la première visite.`));
+    if (s.ancienPrixPortail) out.push(extH("p", { class: "h" }, `Le portail affiche un ancien prix de ${extEur(s.ancienPrixPortail)}.`));
+    if (e.prix && e.prix.length > 1) out.push(extH("ul", { class: "h" }, e.prix.slice(-8).map(x => extH("li", null, `${extDateFr(x.j)} : ${extEur(x.p)}`))));
+    if (!s.baisse && e.prix && e.prix.length <= 1 && e.prem === e.der) out.push(extH("p", { class: "h" }, "Première visite : les changements de prix apparaîtront lors de vos prochaines visites."));
+    const r = h.rapproche || { fortes: [], faibles: [] };
+    const nomSite = x => (typeof EXT_SITES !== "undefined" && EXT_SITES[x.site]) || x.site;
+    for (const o of r.fortes.slice(0, 3)) {
+      out.push(extH("p", { class: "note orange" }, `Probablement le même bien, déjà vu le ${extDateFr(o.prem)} sous l'annonce ${nomSite(o)} n° ${o.id}${o.prix ? ` à ${extEur(o.prix)}` : ""}`
+        + `${o.datePub ? ` (publiée le ${extDateFr(o.datePub)})` : ""} : mêmes étiquettes, consommation, émissions, surface et code postal. Dans un immeuble neuf ou récent, des lots identiques peuvent avoir le même DPE : à vérifier.`
+        + (o.site === a.site && e.datePub && (o.datePub || o.prem) < e.datePub ? " Si c'est bien le même bien, il était en ligne avant la date de publication affichée (republication possible)." : "")));
+    }
+    if (!r.fortes.length && r.faibles.length) {
+      const o = r.faibles[0];
+      out.push(extH("p", { class: "note" }, `Bien similaire déjà vu le ${extDateFr(o.prem)} (annonce ${nomSite(o)} n° ${o.id}${o.prix ? `, ${extEur(o.prix)}` : ""}) : même étiquette, surface proche, même code postal. Ce peut être un autre bien.`));
+    }
+    return out;
+  },
+
+  blocLiens(a, actions) {
+    const out = [];
+    const rech = extLienRecherche(a), est = extLienEstimer(a);
+    const btns = extH("div", { class: "btns" });
+    if (rech) {
+      const b = extH("button", { type: "button", class: "prim", title: "Ouvre DPE Finder dans un nouvel onglet : recherche du DPE avec les critères de l'annonce" }, "Analyse complète dans DPE Finder");
+      b.addEventListener("click", () => actions.ouvrir(rech));
+      btns.append(b);
+    }
+    if (est && a.surface) {
+      const b = extH("button", { type: "button", title: "Ouvre l'onglet Estimer de DPE Finder (adresse à préciser)" }, "Estimer");
+      b.addEventListener("click", () => actions.ouvrir(est));
+      btns.append(b);
+    }
+    if (btns.childElementCount) out.push(btns);
+    return out;
+  },
+};

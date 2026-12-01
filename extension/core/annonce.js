@@ -1,0 +1,221 @@
+// ---------------------------------------------------------------------------
+// Modèle commun d'une annonce lue sur un portail, fusion des sources, dates, empreintes DPE.
+// Logique pure (aucun accès au DOM ni au stockage) : chargée par les scripts de contenu, le service worker et les tests Node.
+// Noms préfixés ext / EXT : les scripts de contenu partagent une même portée globale avec lib/parse.js et lib/site.js.
+//
+// Modèle : { site, id, url, prix, surface, pieces, type ("appartement" | "maison" | null), dpe, ges (lettres A–G), conso (kWh/m²/an),
+//   gesVal (kg CO2/m²/an), cp, ville, insee, lat, lng, datePub, dateMaj ("AAAA-MM-JJ"), oldPrice, description (jamais stockée),
+//   source ("json" | "jsonld" | "dom" | "texte" : source du prix), sources ({ champ: source }), confiance ("haute" | "moyenne" | "faible") }
+// ---------------------------------------------------------------------------
+
+const EXT_CHAMPS = ["prix", "surface", "pieces", "type", "dpe", "ges", "conso", "gesVal", "cp", "ville", "insee", "lat", "lng", "datePub",
+  "dateMaj", "oldPrice", "inseeIndice", "description"];
+const EXT_RANG_SOURCE = { json: 0, jsonld: 1, dom: 2, texte: 3 };
+const EXT_SITES = { lbc: "Leboncoin", seloger: "SeLoger" };
+
+// Nombre fini > 0 dans [min ; max], sinon null. Accepte « 1 230,5 ».
+function extNombre(v, min = 0, max = Infinity) {
+  if (v == null || v === "" || typeof v === "boolean") return null;
+  const n = typeof v === "number" ? v : Number(String(v).replace(/[\s  ]/g, "").replace(",", "."));
+  return Number.isFinite(n) && n > min && n <= max ? n : null;
+}
+const extLettre = v => { const s = String(v ?? "").trim().toUpperCase(); return /^[A-G]$/.test(s) ? s : null; };
+const extCp = v => { const s = String(v ?? "").trim(); return /^(?:0[1-9]|[1-8]\d|9[0-5]|2[AB])\d{3}$|^97[1-6]\d{2}$/i.test(s) ? s.toUpperCase() : null; };
+const extInsee = v => { const s = String(v ?? "").trim().toUpperCase(); return /^(?:\d{5}|2[AB]\d{3})$/.test(s) ? s : null; };
+const extTexte = (v, max = 120) => { const s = String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim(); return s ? s.slice(0, max) : null; };
+function extType(v) {
+  const s = String(v ?? "").toLowerCase();
+  if (/maison|villa|house|pavillon/.test(s)) return "maison";
+  if (/appartement|apartment|flat|studio|duplex|loft/.test(s)) return "appartement";
+  return null;
+}
+
+// Date → « AAAA-MM-JJ » (jour civil à Paris) ; null si illisible.
+// « 2025-04-26 04:20:57 » (Leboncoin : heure de Paris sans fuseau) : la date est prise telle quelle.
+// « 2026-06-05T18:14:00Z » (ISO avec fuseau) : convertie en jour civil à Paris.
+function extDate(v) {
+  if (v == null || v === "") return null;
+  const s = String(v).trim();
+  const local = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?$/.exec(s);
+  if (local) return extJourValide(+local[1], +local[2], +local[3]);
+  const d = new Date(s);
+  if (!Number.isFinite(d.getTime())) return null;
+  return extJourParis(d);
+}
+function extJourValide(a, m, j) {
+  const d = new Date(Date.UTC(a, m - 1, j));
+  return a >= 2000 && a <= 2100 && d.getUTCMonth() === m - 1 && d.getUTCDate() === j
+    ? `${a}-${String(m).padStart(2, "0")}-${String(j).padStart(2, "0")}` : null;
+}
+// Jour civil à Paris d'un instant (Date ou nombre).
+function extJourParis(t) {
+  const d = new Date(t);
+  if (!Number.isFinite(d.getTime())) return null;
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(d).map(x => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}`;
+  } catch { return d.toISOString().slice(0, 10); }
+}
+// Nombre de jours entiers entre deux jours « AAAA-MM-JJ » (b − a) ; null si l'un est invalide.
+function extJours(a, b) {
+  const ta = Date.parse(a + "T00:00:00Z"), tb = Date.parse(b + "T00:00:00Z");
+  return Number.isFinite(ta) && Number.isFinite(tb) ? Math.round((tb - ta) / 864e5) : null;
+}
+// « AAAA-MM-JJ » → « JJ/MM/AAAA » (court : « JJ/MM »).
+function extDateFr(j, court = false) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(j || ""));
+  return m ? (court ? `${m[3]}/${m[2]}` : `${m[3]}/${m[2]}/${m[1]}`) : "";
+}
+
+// Nettoie un objet partiel (sortie d'un adaptateur) : types, bornes, longueurs. Champs invalides retirés.
+function extNettoyer(a) {
+  const o = {};
+  if (!a || typeof a !== "object") return o;
+  const put = (k, v) => { if (v != null) o[k] = v; };
+  put("prix", extNombre(a.prix, 1000, 1e8));
+  put("surface", extNombre(a.surface, 5, 5000));
+  put("pieces", extNombre(a.pieces, 0, 50));
+  if (o.pieces != null) o.pieces = Math.round(o.pieces);
+  put("type", extType(a.type));
+  put("dpe", extLettre(a.dpe));
+  put("ges", extLettre(a.ges));
+  put("conso", extNombre(a.conso, 0, 2000));
+  put("gesVal", extNombre(a.gesVal, 0, 600));
+  put("cp", extCp(a.cp));
+  put("ville", extTexte(a.ville, 80));
+  put("insee", extInsee(a.insee));
+  put("inseeIndice", extInsee(a.inseeIndice)); // code INSEE proposé par le portail, non garanti : indice pour geo.api.gouv.fr, jamais stocké
+  const coord = (v, lim) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim ? v : null;
+  const lat = coord(a.lat, 90), lng = coord(a.lng, 180);
+  if (lat != null && lng != null) { o.lat = lat; o.lng = lng; }
+  put("datePub", extDate(a.datePub));
+  put("dateMaj", extDate(a.dateMaj));
+  put("oldPrice", extNombre(a.oldPrice, 1000, 1e8));
+  if (typeof a.description === "string" && a.description.trim()) o.description = a.description.slice(0, 20000);
+  return o;
+}
+
+// Valeurs lues par parseAnnonce (lib/parse.js) dans un texte → objet partiel du modèle.
+function extDepuisTexte(texte) {
+  const parse = typeof parseAnnonce === "function" ? parseAnnonce : (typeof require === "function" ? require("../lib/parse.js").parseAnnonce : null);
+  if (!parse || !String(texte || "").trim()) return {};
+  const v = parse(String(texte).slice(0, 50000)).values || {};
+  const cps = String(v.loc || "").split(",").map(s => s.trim()).filter(Boolean);
+  return extNettoyer({ prix: v.prix, surface: v.surf, type: v.type, dpe: v.etiq, ges: v.etiqGes, conso: v.conso, gesVal: v.ges,
+    cp: cps.length === 1 ? cps[0] : null });
+}
+
+// Fusion champ par champ : parts = [{ source, valeurs }] ; pour chaque champ, la source la plus fiable (json > jsonld > dom > texte)
+// qui le fournit l'emporte. base : { site, id, url }.
+function extFusionner(base, parts) {
+  const out = { site: base.site, id: String(base.id), url: base.url || "", sources: {} };
+  const tri = (parts || []).filter(p => p && p.valeurs).slice()
+    .sort((a, b) => (EXT_RANG_SOURCE[a.source] ?? 9) - (EXT_RANG_SOURCE[b.source] ?? 9));
+  for (const k of EXT_CHAMPS) {
+    for (const p of tri) {
+      const v = extNettoyer(p.valeurs)[k];
+      if (v != null) { out[k] = v; out.sources[k] = p.source; break; }
+    }
+  }
+  // lat / lng vont ensemble (nettoyés ensemble)
+  if ((out.lat == null) !== (out.lng == null)) { delete out.lat; delete out.lng; }
+  out.source = out.sources.prix || out.sources.surface || (tri[0] && tri[0].source) || "texte";
+  const r = EXT_RANG_SOURCE[out.source] ?? 3;
+  out.confiance = r <= 1 && out.prix && out.surface ? "haute" : r <= 2 && out.prix ? "moyenne" : "faible";
+  return out;
+}
+
+// Code INSEE de l'arrondissement municipal (Paris, Lyon, Marseille) déduit du code postal, sinon null.
+// Les agrégats par commune du site sont publiés par arrondissement (75101…75120, 69381…69389, 13201…13216).
+function extArrondissement(cp) {
+  const s = String(cp || "");
+  let m;
+  if ((m = /^750(\d{2})$/.exec(s)) && +m[1] >= 1 && +m[1] <= 20) return "751" + m[1];
+  if (s === "75116") return "75116";
+  if ((m = /^6900(\d)$/.exec(s)) && +m[1] >= 1) return "6938" + m[1];
+  if ((m = /^130(\d{2})$/.exec(s)) && +m[1] >= 1 && +m[1] <= 16) return "132" + m[1];
+  return null;
+}
+const extNorm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  .replace(/\b(\d+)\s*(?:e|eme|er)\b.*$/, "").replace(/\barrondissement\b.*$/, "").replace(/\bst\b/g, "saint").replace(/\bste\b/g, "sainte")
+  .replace(/[^a-z0-9]+/g, " ").trim();
+// Choix de la commune parmi la réponse de geo.api.gouv.fr (?codePostal=…) : [{ nom, code }]. indice : code INSEE proposé par le
+// portail (non garanti), retenu seulement s'il figure dans la réponse. → { insee, nom } ou null (ambigu ou introuvable).
+function extChoisirCommune(communes, { cp, ville, indice } = {}) {
+  const arr = extArrondissement(cp);
+  if (arr) return { insee: arr, nom: ville || "" };
+  const liste = (Array.isArray(communes) ? communes : []).filter(c => c && extInsee(c.code) && typeof c.nom === "string");
+  if (!liste.length) return null;
+  const ind = extInsee(indice);
+  if (ind) { const c = liste.find(x => x.code === ind); if (c) return { insee: c.code, nom: c.nom }; }
+  if (liste.length === 1) return { insee: liste[0].code, nom: liste[0].nom };
+  const v = extNorm(ville);
+  if (!v) return null;
+  const memes = liste.filter(c => extNorm(c.nom) === v);
+  if (memes.length === 1) return { insee: memes[0].code, nom: memes[0].nom };
+  return null;
+}
+
+// ---- Empreintes DPE (republication probable) ----
+// Forte : étiquettes énergie + GES, consommation et émissions (arrondies), surface arrondie au m², commune (code postal, présent sur
+// tous les portails ; à défaut code INSEE).
+// Faible : étiquette énergie + commune (+ type), la surface est comparée à ±1 m² au moment de la recherche. null si incomplète.
+function extCommuneCle(a) { return a.cp || (a.insee ? "i" + a.insee : null); }
+function extEmpreinteForte(a) {
+  if (!a || !a.dpe || !a.ges || !(a.conso > 0) || !(a.gesVal > 0) || !(a.surface > 0)) return null;
+  const c = extCommuneCle(a);
+  return c ? `F|${a.dpe}${a.ges}|${Math.round(a.conso)}|${Math.round(a.gesVal)}|${Math.round(a.surface)}|${c}` : null;
+}
+function extEmpreinteFaible(a) {
+  if (!a || !a.dpe || !(a.surface > 0)) return null;
+  const c = extCommuneCle(a);
+  return c ? `f|${a.dpe}|${a.type || "?"}|${c}` : null;
+}
+
+// Libellé court d'une annonce (sans titre ni description) : « Appartement 3 p. 58 m² · Vouvray (37210) ».
+function extLibelle(a) {
+  const t = a.type === "maison" ? "Maison" : a.type === "appartement" ? "Appartement" : "Bien";
+  const p = a.pieces ? ` ${a.pieces} p.` : "", s = a.surface ? ` ${String(Math.round(a.surface * 10) / 10).replace(".", ",")} m²` : "";
+  const lieu = a.ville ? ` · ${a.ville}${a.cp ? ` (${a.cp})` : ""}` : a.cp ? ` · ${a.cp}` : "";
+  return `${t}${p}${s}${lieu}`;
+}
+const extEur = v => Number.isFinite(v) ? Math.round(v).toLocaleString("fr-FR").replace(/[  ]/g, " ") + " €" : "–";
+
+// ---- Liens vers le site DPE Finder (nouvel onglet) ----
+const EXT_SITE_URL = "https://scarlaty.github.io/dpe-finder/";
+// #/dpe : recherche du DPE (champs du formulaire de js/search.js : loc, type, surf, conso, ges, etiq, etiqGes) ; null sans code postal.
+function extLienRecherche(a) {
+  if (!a || !a.cp) return null;
+  const q = new URLSearchParams();
+  q.set("loc", a.cp);
+  if (a.type) q.set("type", a.type);
+  if (a.surface) q.set("surf", String(Math.round(a.surface * 100) / 100));
+  if (a.conso) q.set("conso", String(Math.round(a.conso)));
+  if (a.gesVal) q.set("ges", String(Math.round(a.gesVal)));
+  if (a.dpe) q.set("etiq", a.dpe);
+  if (a.ges) q.set("etiqGes", a.ges);
+  return EXT_SITE_URL + "#/dpe?" + q.toString();
+}
+// #/estimer : paramètres de estParseQuery (js/estimer.js) ; l'adresse précise reste à choisir sur le site. Le prix reste dans le hash
+// (jamais envoyé à un serveur : le fragment d'URL n'est pas transmis).
+function extLienEstimer(a) {
+  if (!a) return null;
+  const q = new URLSearchParams();
+  const lieu = [a.ville, a.cp].filter(Boolean).join(" ");
+  if (lieu) q.set("adresse", lieu.slice(0, 200));
+  if (a.insee) q.set("insee", a.insee);
+  q.set("type", a.type === "maison" ? "M" : "A");
+  if (a.surface >= 9 && a.surface <= 5000) q.set("surf", String(Math.round(a.surface * 100) / 100));
+  if (a.pieces >= 1 && a.pieces <= 20) q.set("pieces", String(a.pieces));
+  q.set("R", "300");
+  if (a.dpe) q.set("etiq", a.dpe);
+  if (a.prix) q.set("prix", String(Math.round(a.prix)));
+  return EXT_SITE_URL + "#/estimer?" + q.toString();
+}
+// URL autorisée à l'ouverture par le service worker (lien vers le site seulement).
+const extLienAutorise = u => typeof u === "string" && u.length < 2000 && u.startsWith(EXT_SITE_URL);
+
+if (typeof module !== "undefined") module.exports = { EXT_CHAMPS, EXT_SITES, EXT_SITE_URL, extNombre, extLettre, extCp, extInsee, extType, extDate,
+  extJourParis, extJours, extDateFr, extNettoyer, extDepuisTexte, extFusionner, extArrondissement, extChoisirCommune, extNorm,
+  extEmpreinteForte, extEmpreinteFaible, extLibelle, extEur, extLienRecherche, extLienEstimer, extLienAutorise };
