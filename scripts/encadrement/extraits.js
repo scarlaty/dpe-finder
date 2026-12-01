@@ -11,9 +11,12 @@
 // qui ne sont pas terminés (en vigueur ou à venir), pour couvrir le changement d'arrêté entre deux publications. Un millésime absent de
 // l'extrait (ou sans loyers) est lu à la source par le navigateur (repli de js/encadrement.js).
 //
-// Garde-fous (échec explicite, code 1) : en-têtes des CSV différents de ceux attendus, GeoJSON sans les propriétés utiles, nombre de
-// territoires hors bornes, territoire d'arrêté inconnu de communes.csv, fichier produit trop gros.
-// Code 3 : source injoignable (réseau, HTTP) — le workflow publie alors le site sans extraits (le navigateur lit la source).
+// Garde-fous (échec explicite, code 4) : en-têtes des CSV différents de ceux attendus, GeoJSON sans les propriétés utiles, nombre de
+// territoires hors bornes, territoire d'arrêté inconnu de communes.csv, identifiants inattendus, fichier produit trop gros. Le workflow
+// fait alors échouer l'exécution mensuelle (schedule) ; sur un push, il publie le site SANS extraits avec une annotation ::error::
+// (un correctif du site n'est pas bloqué par un tiers, et le navigateur se replie sur la source).
+// Code 3 : source injoignable (réseau, HTTP, corps interrompu) — site publié sans extraits. Code 1 : autre erreur (bogue du script).
+// Un millésime dont le nombre de lignes diffère de nb_loyers (arretes.csv) n'est pas précalculé (le navigateur fait la même vérification).
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -87,15 +90,25 @@ function construire(textes, { date = new Date(), genereLe = new Date().toISOStri
   for (const t of territoires) {
     if (!/^[a-z0-9-]+$/.test(t)) throw new GardeFou(`identifiant de territoire inattendu : ${t}`);
     const retenus = arretesRetenus(arretes, t, date);
-    const doc = { format: FORMAT, territoire: t, territoire_nom: retenus[0] ? retenus[0].territoire_nom : "", genere_le: genereLe, source: PAGE_SOURCE,
+    // Pas de date de génération dans le fichier de territoire : son empreinte (?v=) ne change que si les données changent.
+    const doc = { format: FORMAT, territoire: t, territoire_nom: retenus[0] ? retenus[0].territoire_nom : "", source: PAGE_SOURCE,
       attribution: E.ENC_ATTRIBUTION, licence: "ODbL-1.0", notice: "NOTICE.txt", colonnes: E.ENC_COLS, loyers: {}, zonages: {} };
     const millesimes = [];
     for (const a of retenus) {
-      const lignes = E.encFiltrerLoyers(loyers, t, a.millesime);
+      const m = String(a.millesime);
+      if (!/^\d{4}$/.test(m)) throw new GardeFou(`${t} : millésime inattendu (${m})`);
+      if (a.zonage && !/^[a-z0-9-]+$/.test(a.zonage)) throw new GardeFou(`${t} : identifiant de zonage inattendu (${a.zonage})`);
+      const lignes = E.encFiltrerLoyers(loyers, t, m);
       if (!lignes.length) continue; // millésime annoncé mais loyers pas encore publiés : le navigateur interrogera la source
-      doc.loyers[a.millesime] = lignes.map(r => E.ENC_COLS.map(k => r[k]));
-      millesimes.push(String(a.millesime));
-      if (a.zonage && !(a.zonage in doc.zonages)) doc.zonages[a.zonage] = E.encFiltrerZonage(geo, t, a.zonage);
+      // Le navigateur n'utilise l'extrait que si son nombre de lignes égale nb_loyers de arretes.csv (lu en direct) : un extrait
+      // incohérent dès la génération serait toujours ignoré, inutile de le publier.
+      if (String(lignes.length) !== String(a.nb_loyers).trim()) {
+        console.warn(`::warning::${t} ${m} : ${lignes.length} lignes de loyers pour nb_loyers=${a.nb_loyers} : millésime non précalculé`);
+        continue;
+      }
+      doc.loyers[m] = lignes.map(r => E.ENC_COLS.map(k => r[k]));
+      millesimes.push(m);
+      if (a.zonage && !Object.hasOwn(doc.zonages, a.zonage)) doc.zonages[a.zonage] = E.encFiltrerZonage(geo, t, a.zonage);
     }
     if (!millesimes.length) continue;
     const texte = JSON.stringify(doc);
@@ -146,7 +159,8 @@ async function telecharger(nom) {
   try { r = await fetch(SOURCE + nom, { signal: AbortSignal.timeout(120000) }); }
   catch (e) { throw new SourceInjoignable(`${nom} : ${e.message}`); }
   if (!r.ok) throw new SourceInjoignable(`${nom} : HTTP ${r.status}`);
-  return r.text();
+  try { return await r.text(); } // coupure ou délai pendant la lecture du corps : source injoignable aussi
+  catch (e) { throw new SourceInjoignable(`${nom} : ${e.message}`); }
 }
 
 async function principal(argv) {
@@ -171,7 +185,7 @@ if (require.main === module) {
   principal(process.argv.slice(2)).catch(e => {
     if (e instanceof SourceInjoignable) { console.error(`::warning::Loyer Conforme injoignable (${e.message})`); process.exit(3); }
     console.error(`::error::extraits d'encadrement : ${e.message}`);
-    process.exit(1);
+    process.exit(e instanceof GardeFou ? 4 : 1);
   });
 }
 

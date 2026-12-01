@@ -73,14 +73,20 @@ jobs:
             *) echo "::error::téléchargement de l'archive impossible (code $rc) : on ne publie pas un site sans données par erreur"; exit 1 ;;
           esac
       # Extraits par territoire et millésime utile (data/encadrement/<territoire>.json + index.json + NOTICE.txt ODbL) : le navigateur
-      # n'a plus à télécharger loyers-reference.csv (6 Mo) ni zonages.geojson (1,6 Mo). Garde-fous (en-têtes de la source modifiés,
-      # nombre de territoires, taille) : échec explicite. Source injoignable (code 3) : site publié sans extraits, le navigateur lit la source.
+      # n'a plus à télécharger loyers-reference.csv (6 Mo) ni zonages.geojson (1,6 Mo). Source injoignable (code 3) : site publié sans
+      # extraits, le navigateur lit la source. Garde-fou (code 4 : en-têtes de la source modifiés, nombre de territoires, taille…) :
+      # échec explicite de l'exécution mensuelle ; sur les autres déclencheurs, annotation ::error:: et publication sans extraits
+      # (un correctif du site n'est pas bloqué par un tiers). Autre code : bogue du script, échec.
       - name: Extraits d'encadrement des loyers (Loyer Conforme, ODbL)
+        env:
+          EVENEMENT: ${{ github.event_name }}
         run: |
           rc=0; node scripts/encadrement/extraits.js _site/data/encadrement || rc=$?
           case $rc in
             0) ;;
             3) echo "::warning::Loyer Conforme injoignable : site publié sans extraits d'encadrement (repli du navigateur sur la source)"; rm -rf _site/data/encadrement ;;
+            4) if [ "$EVENEMENT" = "schedule" ]; then echo "::error::garde-fou des extraits d'encadrement : source à relire (voir ci-dessus)"; exit 1; fi
+               echo "::error::garde-fou des extraits d'encadrement : site publié SANS extraits (repli sur la source) ; source à relire"; rm -rf _site/data/encadrement ;;
             *) exit 1 ;;
           esac
       # En dernier (après toute écriture de page) : ?v=<empreinte du contenu> sur les js/ et css/ des pages (cache de 10 min de Pages).

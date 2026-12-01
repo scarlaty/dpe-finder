@@ -92,8 +92,11 @@ test("workflow de publication : extraits d'encadrement puis empreintes, juste av
     "node scripts/site/empreintes.js _site", "actions/upload-pages-artifact"].map(pos);
   assert.deepEqual([...ordre].sort((a, b) => a - b), ordre, "ordre des étapes");
   assert.match(wf, /schedule:\s*\n\s*- cron: "[0-9]+ [0-9]+ [0-9]+ \* \*"/, "rafraîchissement mensuel");
-  // Source injoignable (code 3) : publication sans extraits ; garde-fou (autre code) : échec
-  assert.match(wf, /3\)[^\n]*::warning::/);
+  // Source injoignable (code 3) : publication sans extraits ; garde-fou (code 4) : échec de l'exécution mensuelle, sinon publication
+  // sans extraits avec ::error:: ; autre code (bogue) : échec
+  assert.match(wf, /3\)[^\n]*::warning::[^\n]*rm -rf _site\/data\/encadrement/);
+  assert.match(wf, /4\) if \[ "\$EVENEMENT" = "schedule" \]; then [^\n]*exit 1; fi\r?\n\s*echo "::error::[^\n]*rm -rf _site\/data\/encadrement/);
+  assert.match(wf, /EVENEMENT: \$\{\{ github\.event_name \}\}/);
   assert.match(wf, /\*\) exit 1/);
   assert.ok(!/continue-on-error/.test(wf));
   assert.doesNotMatch(wf, /\t/);

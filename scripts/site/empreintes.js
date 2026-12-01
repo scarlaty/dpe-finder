@@ -5,6 +5,8 @@
 // 10 minutes d'anciens js/*.js ou css/*.css avec un index.html neuf (scripts globaux incohérents entre eux). Chaque référence locale
 // src="js/….js" / href="css/….css" des pages HTML à la racine du site reçoit « ?v=<empreinte du contenu> » (SHA-256, 10 caractères
 // hexadécimaux) : un fichier modifié change d'URL, un fichier inchangé garde la sienne (et reste en cache).
+// Limite : Pages ignore la requête ; un index.html ANCIEN encore en cache (10 min) qui demande ?v=ancien reçoit le contenu NOUVEAU
+// (déjà le cas sans empreintes). Seul le cas « index.html neuf + js/css anciens en cache » est supprimé.
 // Seuls les fichiers du dossier donné sont réécrits (jamais le dépôt). Les références externes (cdnjs, avec SRI), la CSP et l'ordre
 // des balises ne changent pas. Une référence vers un fichier absent est une erreur (code de sortie 1).
 "use strict";
@@ -54,7 +56,10 @@ if (require.main === module) {
   try {
     const res = versionnerSite(site);
     for (const { page, refs } of res) console.log(`${page} : ${refs.length} référence(s) versionnée(s)`);
-    if (!res.some(r => r.page === "index.html" && r.refs.length)) throw new Error("index.html : aucune référence js/ ou css/ versionnée");
+    // Contrôle final (idempotent : un second passage trouve des références déjà versionnées)
+    const idx = path.join(path.resolve(site), "index.html");
+    if (!fs.existsSync(idx) || !/\s(?:src|href)="(?:js|css)\/[^"?]+\?v=[0-9a-f]{10}"/.test(fs.readFileSync(idx, "utf8")))
+      throw new Error("index.html : aucune référence js/ ou css/ versionnée");
   } catch (e) { console.error(`::error::empreintes : ${e.message}`); process.exit(1); }
 }
 

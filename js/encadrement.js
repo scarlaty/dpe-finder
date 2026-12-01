@@ -416,57 +416,74 @@ function encFiltrerZonage(g, territoire, zonage) {
 // Extraits précalculés publiés avec le site (scripts/encadrement/extraits.js, workflow de publication ; même origine, CSP « self ») :
 // data/encadrement/index.json + <territoire>.json (lignes de loyers des millésimes utiles, unités des zonages ; ODbL, NOTICE.txt).
 // Lus en priorité : le navigateur évite loyers-reference.csv (6 Mo) et zonages.geojson (1,6 Mo). Repli sur la source Loyer Conforme
-// si l'extrait est absent (file://, site servi sans données, millésime non précalculé) ou illisible.
+// si l'extrait est absent (file://, site servi sans données, millésime non précalculé), illisible, trop vieux (plus de 45 jours :
+// rafraîchissement mensuel arrêté) ou incohérent avec la source (nombre de lignes ≠ nb_loyers d'arretes.csv, lu en direct : millésime
+// complété ou republié depuis la génération). Un zonage vide dans l'extrait (Grenoble) est relu à la source, comme avant.
 const ENC_LOCAL = "data/encadrement/";
 const ENC_LOCAL_FORMAT = 1;
+const ENC_LOCAL_DELAI_INDEX = 5000;
 const ENC_LOCAL_DELAI = 15000;
+const ENC_LOCAL_AGE_MAX = 45; // jours
 // Extrait de territoire valide (pur) : format connu, bon territoire, colonnes identiques à ENC_COLS.
 function encExtraitValide(doc, territoire) {
   return !!doc && doc.format === ENC_LOCAL_FORMAT && doc.territoire === territoire && Array.isArray(doc.colonnes)
     && doc.colonnes.join(",") === ENC_COLS.join(",") && !!doc.loyers && typeof doc.loyers === "object" && !!doc.zonages && typeof doc.zonages === "object";
 }
 const encPropre = (o, k) => !!o && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k);
-// Lignes d'un millésime d'un extrait (objets indexés par ENC_COLS, comme encFiltrerLoyers) ; null si le millésime n'y est pas.
-function encExtraitLoyers(doc, millesime) {
+// Lignes d'un millésime d'un extrait (objets indexés par ENC_COLS, comme encFiltrerLoyers) ; null si le millésime n'y est pas ou si
+// leur nombre diffère de nbLoyers (colonne nb_loyers de l'arrêté, lue à la source ; inconnue → null, par prudence).
+function encExtraitLoyers(doc, millesime, nbLoyers) {
   const l = doc && encPropre(doc.loyers, String(millesime)) ? doc.loyers[String(millesime)] : null;
   if (!Array.isArray(l) || !l.length || !l.every(r => Array.isArray(r) && r.length === ENC_COLS.length)) return null;
+  if (encNum(nbLoyers) !== l.length) return null;
   return l.map(r => Object.fromEntries(ENC_COLS.map((k, i) => [k, r[i] == null ? "" : String(r[i])])));
 }
-// Unités d'un zonage d'un extrait ([] : zonage sans géométrie, ex. Grenoble) ; null si le zonage n'y est pas.
+// Unités d'un zonage d'un extrait ; null si le zonage n'y est pas ou s'il est vide (relu à la source : géométries ajoutées depuis).
 function encExtraitZonage(doc, zonage) {
   const z = doc && encPropre(doc.zonages, String(zonage)) ? doc.zonages[String(zonage)] : null;
-  return Array.isArray(z) ? z : null;
+  return Array.isArray(z) && z.length ? z : null;
 }
-// URL (relative à la page) de l'extrait d'un territoire d'après l'index ; null si absent ou suspect.
-function encExtraitUrl(index, territoire) {
+// URL (relative à la page) de l'extrait d'un territoire d'après l'index ; null si absent, suspect ou index de plus de 45 jours.
+function encExtraitUrl(index, territoire, today) {
   const e = index && index.format === ENC_LOCAL_FORMAT && encPropre(index.territoires, territoire) ? index.territoires[territoire] : null;
   if (!e || !/^[a-z0-9-]+\.json$/.test(String(e.fichier || ""))) return null;
+  const gen = /^\d{4}-\d{2}-\d{2}/.test(String(index.genere_le || "")) ? Date.parse(String(index.genere_le).slice(0, 10) + "T00:00:00Z") : NaN;
+  const age = (Date.parse(encIso(today) + "T00:00:00Z") - gen) / 864e5;
+  if (!(age <= ENC_LOCAL_AGE_MAX)) return null;
   return ENC_LOCAL + e.fichier + (/^[0-9a-f]{6,64}$/.test(String(e.empreinte || "")) ? "?v=" + e.empreinte : "");
 }
-// JSON de même origine, au mieux : null en file:// (fetch interdit), hors navigateur, en cas d'échec ou de délai dépassé.
-async function encLocalJson(url) {
+// JSON de même origine : null en file:// (fetch interdit), hors navigateur, sur une réponse HTTP d'erreur ou un contenu illisible
+// (réponse définitive, mémorisée) ; rejette sur une erreur réseau ou un délai dépassé (non mémorisé : nouvel essai au prochain bien).
+async function encLocalJson(url, delai) {
   if (typeof location === "undefined" || !/^https?:$/.test(location.protocol) || typeof fetch !== "function") return null;
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ENC_LOCAL_DELAI);
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), delai);
   try {
     const r = await fetch(url, { signal: ctl.signal });
-    return r.ok ? await r.json() : null;
-  } catch { return null; } finally { clearTimeout(t); }
+    if (!r.ok) return null;
+    try { return await r.json(); } catch (e) { if (e && e.name === "AbortError") throw e; return null; }
+  } finally { clearTimeout(t); }
 }
-// Index et extraits mémorisés pour la session, échec compris (une seule requête 404 si le site est publié sans extraits).
-const encLocalIndex = () => encMemo("local|index", () => encLocalJson(ENC_LOCAL + "index.json"));
-const encLocalTerritoire = territoire => encMemo("local|" + territoire, async () => {
+// Index et extraits mémorisés pour la session (au plus une requête 404 si le site est publié sans extraits).
+const encLocalIndex = () => encMemo("extrait-index", () => encLocalJson(ENC_LOCAL + "index.json", ENC_LOCAL_DELAI_INDEX));
+const encLocalTerritoire = territoire => encMemo("extrait-territoire|" + territoire, async () => {
   const url = encExtraitUrl(await encLocalIndex(), territoire);
-  const doc = url ? await encLocalJson(url) : null;
+  const doc = url ? await encLocalJson(url, ENC_LOCAL_DELAI) : null;
   return encExtraitValide(doc, territoire) ? doc : null;
 });
+const encLocalOuNull = territoire => encLocalTerritoire(territoire).catch(() => null);
+// nb_loyers de l'arrêté d'un territoire et d'un millésime (arretes.csv, déjà chargé par encContexteAvec) ; null si inconnu.
+const encNbLoyers = async (territoire, millesime) => {
+  const a = (await encArretes().catch(() => [])).find(x => x.territoire === territoire && String(x.millesime) === String(millesime));
+  return a ? a.nb_loyers : null;
+};
 // Lignes de loyers d'un territoire et d'un millésime (colonnes utiles seulement) : extrait publié avec le site, sinon la source.
 const encLoyers = (territoire, millesime) => encMemo(`loyers|${territoire}|${millesime}`, () => encFiltrat(encCacheCle("loyers", territoire, millesime), async () =>
-  encExtraitLoyers(await encLocalTerritoire(territoire), millesime)
+  encExtraitLoyers(await encLocalOuNull(territoire), millesime, await encNbLoyers(territoire, millesime))
   || encFiltrerLoyers(encParseCsv(await encGrosLoyers()), territoire, millesime))); // analysé puis abandonné : seul le filtrat est conservé
 // Unités du zonage (géométries) d'un territoire : extrait publié avec le site, sinon la source.
 const encZonage = (territoire, zonage) => encMemo(`zonage|${territoire}|${zonage}`, () => encFiltrat(encCacheCle("zonage", territoire, zonage), async () =>
-  encExtraitZonage(await encLocalTerritoire(territoire), zonage)
-  ?? encFiltrerZonage(JSON.parse(await encGrosZonages()), territoire, zonage), ENC_TTL_VIDE)); // aucune géométrie (Grenoble) : marqueur d'un jour, pour ne pas analyser 1,6 Mo à chaque session
+  encExtraitZonage(await encLocalOuNull(territoire), zonage)
+  || encFiltrerZonage(JSON.parse(await encGrosZonages()), territoire, zonage), ENC_TTL_VIDE)); // aucune géométrie (Grenoble) : marqueur d'un jour, pour ne pas analyser 1,6 Mo à chaque session
 
 // Contexte d'encadrement d'une commune : { hors: true } hors territoire encadré, sinon
 // { commune, arrete, etat, rows, zones, zoneAuto, zonageErr }. lon/lat facultatifs (point-dans-polygone).

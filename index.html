@@ -227,7 +227,8 @@
 
 <!-- Tous les scripts (Leaflet et proj4 en tête compris) sont en « defer » : téléchargés sans bloquer l'affichage, exécutés dans
      l'ordre du document avant DOMContentLoaded (aussi en file://). Ne pas mélanger avec un script sans defer : il s'exécuterait avant
-     les autres (core.js suppose proj4 chargé). À la publication, ?v=<empreinte> est ajouté à chaque js/ et css/ (scripts/site/empreintes.js). -->
+     les autres (core.js suppose proj4 chargé). À la publication, ?v=<empreinte> est ajouté à chaque js/ et css/ (scripts/site/empreintes.js :
+     un index.html neuf ne charge plus d'anciens js/css en cache ; l'inverse reste possible pendant les 10 min de cache de Pages). -->
 <script src="js/core.js" defer></script>
 <script src="js/attribution.js" defer></script>
 <script src="js/glossaire.js" defer></script>
