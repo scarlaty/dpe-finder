@@ -77,6 +77,8 @@ function slDepuisScripts(textes, url) {
     }
   }
   const ll = sec.location && sec.location.geometry ? slCentroide(sec.location.geometry) : null;
+  // Année de construction : caractéristiques de la section énergie (« yearOfConstruction »), sinon suivi (year_of_construction).
+  const an = (sec.energy && Array.isArray(sec.energy.features) ? sec.energy.features : []).find(f => f && f.type === "yearOfConstruction");
   const typeRaw = String(raw.propertyType || "").toUpperCase();
   const valeurs = {
     prix: p.price,
@@ -86,7 +88,8 @@ function slDepuisScripts(textes, url) {
     dpe, ges, conso, gesVal,
     cp: adr.zipCode || p.estate_postalcode,
     ville: adr.city,
-    lat: ll ? ll[0] : null, lng: ll ? ll[1] : null, // centroïde du quartier : approximatif, jamais stocké
+    lat: ll ? ll[0] : null, lng: ll ? ll[1] : null, // centroïde du quartier : approximatif (geoPrecis absent), jamais stocké
+    annee: an && /^\s*\d{4}\s*$/.test(String(an.value)) ? String(an.value).trim() : p.year_of_construction,
     datePub: meta.creationDate,
     dateMaj: meta.updateDate,
     description: sec.description && typeof sec.description.description === "string" ? sec.description.description : "",

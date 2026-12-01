@@ -15,6 +15,12 @@ Sur une annonce de vente **Leboncoin** ou **SeLoger** que vous consultez, un pan
   consommation, émissions, surface arrondie, code postal) → « probablement le même bien, déjà vu le … sous l'annonce … à … € » (avec
   la réserve des lots identiques d'un immeuble neuf) ; empreinte faible (étiquette, type, surface à ±1 m², code postal, sans valeurs)
   → « bien similaire… ce peut être un autre bien » ;
+- une section repliable **« Investir »** (données demandées seulement à son ouverture) : loyer d'annonce estimé charges comprises
+  (Carte des loyers de l'ANIL, API tabulaire de data.gouv.fr), plafond de l'encadrement des loyers hors charges si la commune est
+  encadrée (fichiers Loyer Conforme, ODbL : zone trouvée par la position de l'annonce si elle est précise, sinon fourchette des zones ;
+  époque de construction lue sur l'annonce, sinon fourchette ou choix ; arrêté en vigueur ou échu, statut juridique daté), rendements
+  brut et net, cash-flow avant impôt avec hypothèses éditables (apport, taux, durée, charges, taxe foncière ; défauts datés du site),
+  bouton **« Ouvrir dans Investir »** (`#/investir?…` prérempli). Voir [docs/lots/ext-renta-panneau.md](../docs/lots/ext-renta-panneau.md) ;
 - un bouton **« Analyse complète dans DPE Finder »** (recherche du DPE, `#/dpe?loc=…&surf=…&conso=…`) et un bouton **« Estimer »**
   (`#/estimer?…&prix=…`, adresse à préciser), ouverts dans un nouvel onglet.
 
@@ -43,7 +49,10 @@ d'exporter ou d'importer l'historique (fichier JSON local).
   prix par annonce) ; ni description, ni photo, ni titre, ni coordonnées conservés. Aucun serveur propre, aucune base partagée.
 - **Deux requêtes vers des données publiques**, depuis le service worker : `geo.api.gouv.fr` (code postal → code INSEE, sauf
   arrondissements de Paris, Lyon et Marseille déduits du code postal) et `scarlaty.github.io/dpe-finder/data/communes/<dep>/<insee>.json`
-  (agrégats de la commune, gardés 7 jours en cache). Voir [PRIVACY.md](PRIVACY.md), publiée sur
+  (agrégats de la commune, gardés 7 jours en cache). Section « Investir », seulement si elle est ouverte (ou laissée ouverte) :
+  `tabular-api.data.gouv.fr` (code INSEE → loyer d'annonce de la Carte des loyers) et `loyerconforme.com` (fichiers publics de l'encadrement ; les gros fichiers
+  seulement pour une commune encadrée, filtrés au territoire, jamais stockés bruts) ; la position de l'annonce reste dans le
+  navigateur. Voir [PRIVACY.md](PRIVACY.md), publiée sur
   https://scarlaty.github.io/dpe-finder/confidentialite.html.
 
 ## Installation (mode développeur)
@@ -73,6 +82,8 @@ git ; un manifeste adapté à chaque navigateur ; le paquet Chrome sert aussi à
 | `https://www.leboncoin.fr/*`, `https://www.seloger.com/*` | lire la page d'annonce affichée ; suivre la navigation interne (l'URL change sans rechargement) |
 | `https://geo.api.gouv.fr/*` | code postal → code INSEE de la commune |
 | `https://scarlaty.github.io/*` | agrégats DVF de la commune publiés par le site DPE Finder |
+| `https://tabular-api.data.gouv.fr/*` | section « Investir » : loyer d'annonce de la commune (Carte des loyers ; code INSEE envoyé) |
+| `https://loyerconforme.com/*` | section « Investir » : fichiers publics de l'encadrement des loyers (aucune donnée de l'annonce envoyée) |
 
 Pas de `tabs`, `webNavigation`, `scripting`, `<all_urls>`, ni ressource exposée aux pages (`web_accessible_resources`). Firefox :
 `data_collection_permissions` déclare `websiteContent` (code postal et code INSEE envoyés à des API publiques).
@@ -86,6 +97,9 @@ Pas de `tabs`, `webNavigation`, `scripting`, `<all_urls>`, ni ressource exposée
 | `store.js` | historique : enregistrement d'une vue, purge, résumé (baisses, ancienneté, remontée), rapprochements, export / import validés |
 | `core/annonce.js` | modèle commun, fusion des sources champ par champ (JSON > JSON-LD > affichage > texte), dates (jour civil à Paris), commune, empreintes, liens vers le site |
 | `core/marche.js` | comparaison avec la commune (fonctions du site recopiées dans `lib/site.js`) |
+| `core/renta.js` | section « Investir » : loyer, plafond d'encadrement, rendements, cash-flow, lien `#/investir` (fonctions du site recopiées dans `lib/investir.js` et `lib/encadrement.js`) |
+| `bg-investir.js` | arrière-plan de la section « Investir » : API tabulaire, fichiers Loyer Conforme, caches (filtrats du territoire seulement), zone calculée localement |
+| `content/investir.js` | section « Investir » du panneau (`<details>`, hypothèses éditables, textContent uniquement) |
 | `content/adapters/lbc.js` | Leboncoin : `__NEXT_DATA__` (`props.pageProps.ad`), repli sur les critères `data-qa-id` |
 | `content/adapters/seloger.js` | SeLoger (ancienne et nouvelle URL) : texte du script `__UFRN_LIFECYCLE_SERVERREQUEST__` lu sans être exécuté (double `JSON.parse`) |
 | `content/adapters/generic.js` | JSON-LD schema.org (dernier repli structuré) |
@@ -94,7 +108,7 @@ Pas de `tabs`, `webNavigation`, `scripting`, `<all_urls>`, ni ressource exposée
 | `content/liste.js` | pages de résultats (pur) : données intégrées de la liste (Leboncoin `__NEXT_DATA__` → `searchData.ads` ; SeLoger `__UFRN_FETCHER__` → `classifiedsData`), repli sur l'affichage des cartes, rattachement carte ↔ annonce par l'id du lien, textes des badges |
 | `content/badges.js` | badges des pages de résultats : cartes (`MutationObserver`, au plus un parcours toutes les 500 ms, 300 cartes au plus), Shadow DOM fermé par carte, comparaison mutualisée par commune (12 communes au plus par page, 4 requêtes en parallèle au plus, via le message `marche`), historique par lot (message `histoListe`, lecture seule), option du menu (le service worker prévient les onglets des portails ; pas d'écoute du stockage dans les pages) |
 | `content/detect.js` | détection de l'annonce, navigation interne (message du service worker, `popstate`, `<title>`, contrôle de l'URL chaque seconde, anti-rebond), lectures répétées jusqu'à stabilisation |
-| `lib/parse.js`, `lib/site.js` | **copies générées** des modules purs du site (`js/parse.js`, extraits de `js/estimer.js`, `js/verdict.js`, `js/valeurverte.js`) : ne pas modifier, lancer `node scripts/extension/sync.js` après un changement de `js/` (un test échoue sinon) |
+| `lib/parse.js`, `lib/site.js`, `lib/investir.js`, `lib/encadrement.js` | **copies générées** des modules purs du site (`js/parse.js`, extraits de `js/estimer.js`, `js/verdict.js`, `js/valeurverte.js`, `js/investir.js`, `js/encadrement.js`) : ne pas modifier, lancer `node scripts/extension/sync.js` après un changement de `js/` (un test échoue sinon) |
 | `popup/` | menu de l'extension |
 
 Navigation interne de Leboncoin : `__NEXT_DATA__` n'est pas mis à jour ; s'il décrit une autre annonce que l'URL, il est ignoré et
