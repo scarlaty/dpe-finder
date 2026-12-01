@@ -360,7 +360,17 @@ async function cliquer(cdp, pageObj, backendNodeId) {
     const sommaire = pan && pan.boutons.find(x => /Investir : loyer et rendement/.test(x.texte));
     verifier(!!sommaire && !/Loyer d'annonce estimé/.test(pan.texte), "section Investir présente et repliée par défaut");
     if (sommaire) {
-      await cliquer(cdpInv, pInv, sommaire.id);
+      // Le panneau peut être redessiné entre sa lecture et le clic (données arrivées entre-temps) : relecture et nouvel essai.
+      for (let essai = 0, b = sommaire; ; essai++) {
+        try { await cliquer(cdpInv, pInv, b.id); break; }
+        catch (e) {
+          if (essai >= 2 || !/detached|No node|Could not compute box model/i.test(e.message)) throw e;
+          await pause(300);
+          const p = await panneau(cdpInv);
+          b = p && p.boutons.find(x => /Investir : loyer et rendement/.test(x.texte));
+          if (!b) throw e;
+        }
+      }
       pan = await attendrePanneau(cdpInv, p => /Plafond : .* hors charges/.test(p.texte) && /Cash-flow avant impôt/.test(p.texte), 120000);
       const t = pan ? pan.texte : "";
       const extrait = (t.match(/Investir : loyer et rendement[^]*?Ouvrir dans Investir/) || [t])[0];

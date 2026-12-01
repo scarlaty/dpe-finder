@@ -1,0 +1,3 @@
+# Fixtures des tests d'interface : octets exacts (intégrité SRI des scripts du CDN, corps rejoués tels quels) — aucune conversion
+# des fins de ligne, même avec core.autocrlf=true.
+tests/fixtures/ui/** -text
