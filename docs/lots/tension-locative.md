@@ -147,7 +147,6 @@ publication, test de fraîcheur) a donc été retiré.
 - Niveau de vie médian (Filosofi) et ancienneté d'emménagement (`L_STAY`, ménages installés depuis moins de 2 ans), comme indicateur
   indirect de rotation locative.
 - Rendre `TEN_RELOC` « lisible » depuis une source ouverte, s'il en apparaît une, au lieu d'une date maintenue à la main.
-- Mention du bloc dans le README et la feuille de route (non modifiés dans cette branche).
 
 ## Fichiers
 

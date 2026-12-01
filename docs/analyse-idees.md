@@ -215,6 +215,8 @@ Aucune nouvelle source : on réutilise les signaux déjà chargés par la fiche.
 
 ## 5. Commune : tension et profil (+ taux de rotation)
 
+> **Mise à jour du 01/12/2026 (lot 9)** : rotation et tension locative livrées (`js/tension.js`). Zone tendue lue en direct dans le zonage TLV du ministère (data.gouv, CORS) ; le précalcul de la liste DILA décrit ici est abandonné, ce fichier n'étant plus à jour depuis 2023 (voir `docs/lots/tension-locative.md`).
+
 ### Sources (vérifiées)
 - **INSEE Melodi** (`https://api.insee.fr/melodi/…`), **CORS : l'origine est renvoyée**, sans clé, `Cache-Control: max-age=600`. Licence Ouverte (INSEE).
   - **`DS_RP_LOGEMENT_PRINC`** : RP 2012, 2017 et **2023** (publié le 01/06/2026), « France hors Mayotte ».
@@ -261,6 +263,8 @@ Faibles (agrégats INSEE). Maintenance : le préfixe `2026-` du millésime géog
 ---
 
 ## 6. Encadrement des loyers, zone tendue, zonage A/B/C
+
+> **Mise à jour du 01/12/2026 (lot 9)** : la zone tendue est livrée en lecture directe du zonage TLV du ministère, sans précalcul DILA (voir `docs/lots/tension-locative.md`).
 
 > **Mise à jour du 01/12/2026 (lot 7)** : H2 tranchée, le Parlement a définitivement adopté le 19/11/2026 la prolongation de deux ans (jusqu'en novembre 2028), à périmètre constant ; promulgation non confirmée au 01/12/2026. L'encadrement (6b), le zonage A/B/C (6a, sans la zone tendue) et le financement (idée 3) ont été livrés au lot 7, avec les données Loyer Conforme (ODbL).
 
@@ -485,7 +489,7 @@ Faibles (agrégats INSEE). Maintenance : le préfixe `2026-` du millésime géog
 
 ## 13. Découpage en lots
 
-> Mise à jour du 01/12/2026 : le lot 7 livré est « Investir : encadrement des loyers, financement et fiscalité, zonage A/B/C » (retour utilisateur) ; le contenu prévu ci-dessous pour les lots 7 et 8 est décalé (voir ROADMAP.md, lots 9 à 12 ; le lot 8 livré est l’extension navigateur).
+> Mise à jour du 01/12/2026 : les lots 7 à 10 ci-dessous (numérotation d'origine) correspondent aux lots 10 à 13 de ROADMAP.md. Les lots livrés sont le 7 (Investir : encadrement, financement et fiscalité, zonage A/B/C), le 8 (extension navigateur) et le 9 (retour utilisateur investisseur : comparateur de communes, tension locative et rotation, extension 0.9.0).
 
 | Lot | Contenu | Durée | Résultat visible |
 |---|---|---|---|

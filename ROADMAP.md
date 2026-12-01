@@ -29,6 +29,9 @@ Légende — Public : 🏠 particuliers · 💼 professionnels. Effort : **S** (
 | API tabulaire data.gouv — Rendement locatif brut par commune | Rendement déjà calculé (DVF × loyers) | ✅ |
 | API tabulaire data.gouv — Zonage A/B/C (`13f7282b-…`, filtre `CODGEO__exact`), vérifiée le 01/12/2026 | Zone A bis à C de la commune (lot 7) | ✅ |
 | Loyer Conforme `loyerconforme.com/open-data/encadrement-des-loyers` (ODbL, producteur privé), vérifié le 01/12/2026 | Communes, arrêtés, loyers de référence, zonages de l'encadrement des loyers (lot 7) | ✅ |
+| API tabulaire data.gouv — Zonage TLV du ministère de la Transition écologique (jeu `657c88da…`, colonne `^Zonage TLV` lue dans le profil), vérifiée le 01/12/2026 | Zone tendue de la commune (lot 9) | ✅ |
+| INSEE Melodi — `DS_RP_SERIE_HISTORIQUE`, `DS_RP_LOGEMENT_PRINC` (RP 2023, sans clé), vérifiée le 01/12/2026 | Vacance, résidences secondaires, locataires, population, rotation (lot 9) | ✅ |
+| WFS Géoplateforme — contours IRIS (`STATISTICALUNITS.IRIS:contours_iris`), mesuré le 01/12/2026 | Niveau quartier (étude du lot 9, non implémenté) | ✅ |
 | Géorisques API v1 | Risques naturels et technologiques | ✅ |
 | BDNB (`api.bdnb.io`) | Caractéristiques du bâtiment | ✅ |
 | API Adresse / géocodage Géoplateforme | Saisie d'adresse, autocomplétion | ✅ |
@@ -181,7 +184,7 @@ Les fichiers DVF par commune ne sont pas lisibles depuis le navigateur (pas d'en
 
 ### P3.1 Onglet Marché — 🏠💼 — L 🔧
 
-> **Réalisé (lot 5)** sous le nom d'onglet « Commune » (`#/commune`). Le taux de rotation n'est pas encore affiché. **Correction (lot 6)** : le parc de logements existe bien en données ouvertes (INSEE Melodi, `DS_RP_LOGEMENT_PRINC`, compatible CORS) ; la rotation est calculable dans le navigateur sans modifier le précalcul (voir `docs/analyse-idees.md` § 5). Données : `scripts/communes/` (format dans `FORMAT.md`), Actions `.github/workflows/`.
+> **Réalisé (lot 5)** sous le nom d'onglet « Commune » (`#/commune`). Taux de rotation affiché depuis le lot 9 (bloc « Tension locative »). **Correction (lot 6)** : le parc de logements existe bien en données ouvertes (INSEE Melodi, `DS_RP_LOGEMENT_PRINC`, compatible CORS) ; la rotation est calculable dans le navigateur sans modifier le précalcul (voir `docs/analyse-idees.md` § 5). Données : `scripts/communes/` (format dans `FORMAT.md`), Actions `.github/workflows/`.
 - Carte du prix au m² par section cadastrale (contours depuis le bundler cadastre, compatible CORS).
 - Évolution trimestrielle sur 5 ans, volume de ventes, prix par nombre de pièces, classement des rues.
 - Taux de rotation (ventes rapportées au parc de logements).
@@ -242,17 +245,33 @@ Les fichiers DVF par commune ne sont pas lisibles depuis le navigateur (pas d'en
 | 6 ✅ | P0.4, P0.8 (pied de page) + revue produit | Estimation unique ajustée au DPE, verdict d'annonce, fiche technique, passoires honnêtes, export/import, formulaires |
 | 7 ✅ | Investir : encadrement des loyers, financement et fiscalité, zonage A/B/C | Rentabilité « automatique » d'un bien sélectionné avec le plafond de l'encadrement, cash-flow et impôt selon trois régimes |
 | 8 ✅ | Extension navigateur Chrome / Firefox (Leboncoin, SeLoger) | Sur l'annonce consultée : prix au m² face à la commune, baisses de prix, ancienneté, republications probables |
-| 9 | DPE neufs, profil et tension de la commune (rotation), zones tendues, urbanisme (GPU) | Couverture des logements récents, lecture du marché local |
-| 10 | Coûts de rénovation constatés (audits ADEME, précalcul), immeuble enrichi (BDNB, obligations de copropriété) | Arbitrage « rénover ou vendre » |
-| 11 | Liste de visite, cadre de vie, PWA | Usage en visite |
-| 12 (conditionnel) | Alertes e-mail (seul cas justifiant un service serveur optionnel), BPE géolocalisée | — |
+| 9 ✅ | Retour utilisateur investisseur : comparateur de communes, tension locative, extension 0.9.0 (badges dans les résultats, section « Investir », PAP, vente DVF probable) | Prix au m² par type et par commune avec évolutions, zone tendue et demande locative, renta et encadrement sur l'annonce, sort de l'annonce |
+| 10 | DPE neufs, profil de la commune (niveau de vie, part de passoires), urbanisme (GPU) | Couverture des logements récents, lecture du marché local |
+| 11 | Coûts de rénovation constatés (audits ADEME, précalcul), immeuble enrichi (BDNB, obligations de copropriété) | Arbitrage « rénover ou vendre » |
+| 12 | Liste de visite, cadre de vie, PWA | Usage en visite |
+| 13 (conditionnel) | Alertes e-mail (seul cas justifiant un service serveur optionnel), BPE géolocalisée | — |
 
-Suites de l'extension (à placer selon la demande) : autres portails (PAP, Bien'ici, Logic-Immo), écart entre le dernier prix affiché et le prix de vente DVF une fois la vente publiée (même empreinte, commune, surface), publication sur le Chrome Web Store et addons.mozilla.org (essai manuel sous Firefox, captures, fiche et politique de confidentialité).
+Suites ouvertes (à placer selon la demande ; détail dans `docs/lots/*.md`) :
 
-- Page de téléchargement `extension.html` ✅ (paquets générés par le workflow de publication, installation manuelle en mode développeur, guides Chrome / Edge / Firefox).
-- Suites : signature Mozilla en distribution non listée + `updates.json` (installation durable en un clic et mises à jour automatiques sous Firefox), Chrome Web Store, Microsoft Edge Add-ons.
+- **Niveau quartier (IRIS)** : plan chiffré à ≈ 3 à 4 jours (pipeline, `FORMAT_VERSION` 3, tests, interface, reconstruction complète manuelle), voir `docs/lots/comparateur-communes.md` § B. Carte dans le comparateur (facultative).
+- **Tension locative** : rotation par type et sur le parc privé, niveau de vie (Filosofi), ancienneté d'emménagement ; **avant le 01/01/2027, vérifier sur Légifrance** la réforme de la taxe sur les logements vacants (TVLH, décret n° 2026-831, annexe et renvois de l'article 17 de la loi de 1989) ; reporter chaque été le décret sur l'évolution des loyers à la relocation (`TEN_RELOC`, échéance 31/07/2027).
+- **Extension, vérifications réelles** : formats des portails relevés dans des parseurs open source et sur une seule page PAP (fixtures synthétiques) ; essai sur de vraies pages Leboncoin, SeLoger et PAP, notamment l'insertion des badges dans les cartes React (hydratation, mise en page) ; captures anonymisées pour remplacer les fixtures ; **essai manuel sous Firefox** (seul Chromium est essayé automatiquement).
+- **Extension, fonctionnalités** : badges sur les résultats PAP ; étiquette DPE lue sur les cartes de résultats ; cache persistant de geo.api.gouv.fr ; hypothèses de financement conservées, TMI et régime fiscal, option « plafond comme loyer » dans le panneau ; année de construction et charges lues sur Leboncoin. Bien'ici, Logic-Immo et Figaro Immobilier écartés (données hors de la page ou protection anti-robots), à revoir si leurs pages changent.
+- **Publication** : Chrome Web Store, Microsoft Edge Add-ons, signature Mozilla en distribution non listée + `updates.json` (installation durable et mises à jour automatiques sous Firefox) ; captures et fiche. **À trancher avant** : garder les nouveaux hôtes en `host_permissions` (la mise à jour 0.9.0 demande de les accepter, extension désactivée d'ici là sous Chrome) ou passer en `optional_host_permissions` demandées au premier usage.
 
-Les lots 9 à 12 s'appuient sur l'analyse de faisabilité `docs/analyse-idees.md` (sources interrogées et CORS testés le 30/11/2026, 17 hypothèses à vérifier, dont H2 et H5 tranchées au lot 7, section « Faut-il un serveur ? » : rester statique, petit service optionnel seulement pour des alertes e-mail et sur demande avérée).
+Les lots 10 à 13 s'appuient sur l'analyse de faisabilité `docs/analyse-idees.md` (sources interrogées et CORS testés le 30/11/2026, 17 hypothèses à vérifier, dont H2 et H5 tranchées au lot 7, section « Faut-il un serveur ? » : rester statique, petit service optionnel seulement pour des alertes e-mail et sur demande avérée).
+
+### Lot 9 — détail
+
+Retour d'un investisseur : relier les annonces aux données (baisses de prix, annonces vieillissantes, republications), prix au m² par type et par quartier ou ville avec les évolutions et les « affaires », renta automatique avec l'encadrement des loyers (Lille), demande locative. Cinq sous-lots menés en parallèle, chacun décrit dans `docs/lots/`.
+
+1. **Comparateur de communes** (`#/communes`, [`docs/lots/comparateur-communes.md`](docs/lots/comparateur-communes.md)) : communes une à une ou par EPCI (arrondissements PLM), médiane au m² par type sur 24 mois, évolutions 1 an et 3 ans calculées depuis les séries trimestrielles, écart à la médiane du groupe, fiabilité sous 30 ventes, détail par section et par rue, CSV, état dans l'URL. Sans changement du pipeline. IRIS étudié et chiffré, non implémenté.
+2. **Tension locative** (Investir et onglet Commune, [`docs/lots/tension-locative.md`](docs/lots/tension-locative.md)) : zonage TLV du ministère (décret du 22/12/2025) lu en direct (le précalcul de la liste DILA, périmée, a été retiré), recensement INSEE 2023 par Melodi (vacance, résidences secondaires, locataires dont HLM, population), rotation dans l'onglet Commune ; repères ville, département, France ; aucun indice synthétique.
+3. **Extension : badges dans les résultats** ([`docs/lots/ext-badges-listes.md`](docs/lots/ext-badges-listes.md)) : sur les pages de résultats Leboncoin et SeLoger affichées, position face au marché de la commune et rappel de l'historique sous chaque annonce ; option du menu.
+4. **Extension : section « Investir » du panneau** ([`docs/lots/ext-renta-panneau.md`](docs/lots/ext-renta-panneau.md)) : loyer d'annonce estimé, plafond de l'encadrement, rendements, cash-flow, « Ouvrir dans Investir » ; calculs recopiés du site par `sync.js`.
+5. **Extension : PAP et vente DVF probable** ([`docs/lots/ext-portails-dvf.md`](docs/lots/ext-portails-dvf.md)) : adaptateur PAP (JSON-LD) ; Bien'ici, Logic-Immo et Figaro Immobilier écartés ; recherche espacée de la vente des annonces suivies placées à la rue près (IGN cadastre + DVF Etalab, lots de 3, appariement prudent, aucune vente retenue si plusieurs sont compatibles).
+
+Version de l'extension 0.9.0 : nouveaux hôtes (`www.pap.fr`, `tabular-api.data.gouv.fr`, `loyerconforme.com`, `apicarto.ign.fr`, `app.dvf.etalab.gouv.fr`) à accepter à la mise à jour ; `PRIVACY.md` et `confidentialite.html` à jour. Suites : voir « Suites ouvertes » ci-dessus.
 
 ### Lot 8 — détail
 
@@ -267,7 +286,9 @@ Décision : une **extension navigateur** (Chrome et Firefox, MV3, dossier `exten
 5. **Confidentialité** : `extension/PRIVACY.md` et page publiée `confidentialite.html` (lien en pied de page) ; Firefox : `data_collection_permissions` = `websiteContent` (code postal et code INSEE envoyés à geo.api.gouv.fr et au site).
 6. **Tests** : `tests/extension.test.js` (fixtures réduites et anonymisées issues du projet MIT pepite), copies `extension/lib/` vérifiées (`scripts/extension/sync.js`), paquets `scripts/extension/pack.js` (`dist/`), essai réel dans Chromium avec portails interceptés (`scripts/extension/essai-navigateur.js`).
 
-Non fait : essai automatisé sous Firefox, publication sur les magasins, autres portails, rapprochement avec la vente DVF.
+Fait ensuite : page de téléchargement `extension.html` (paquets générés par le workflow de publication, installation manuelle en mode développeur, guides Chrome / Edge / Firefox, nouveautés de la version).
+
+Non fait : essai automatisé sous Firefox, publication sur les magasins. Autres portails (PAP) et rapprochement avec la vente DVF : faits au lot 9.
 
 ### Lot 7 — détail
 
@@ -279,7 +300,7 @@ Retour d'un investisseur de la métropole lilloise : « une renta automatique su
 4. **Financement et fiscalité** (bloc repliable d'Investir) : mensualité (taux nul compris), assurance emprunteur, cash-flow (vacance, gestion, PNO, charges non récupérables, taxe foncière), effort d'épargne, repères HCSF (35 %, 25 ans) ; impôt estimé et rendement net-net pour micro-foncier, réel (déficit foncier plafonné à 10 700 € hors intérêts) et micro-BIC meublé ; barèmes dans une table datée `INV_FISCAL` (revenus 2026) avec un test qui échoue 18 mois après le millésime. État complet dans l'URL.
 5. Test de noms globaux (`tests/globaux.test.js` : concaténation des scripts d'`index.html` compilée dans un `vm.Script`).
 
-Non fait : LMNP au réel (amortissements), plafond de déficit majoré pour rénovation énergétique, zones tendues (liste DILA sans CORS, précalcul à prévoir au lot 9), sources officielles de l'encadrement en direct (Paris open data) en remplacement de Loyer Conforme.
+Non fait : LMNP au réel (amortissements), plafond de déficit majoré pour rénovation énergétique, zones tendues (faites au lot 9, en direct depuis le zonage TLV du ministère), sources officielles de l'encadrement en direct (Paris open data) en remplacement de Loyer Conforme.
 
 ### Lot 6 — détail
 
