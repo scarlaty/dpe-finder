@@ -15,7 +15,9 @@ const { lbcIdDepuisUrl, lbcDepuisDom } = require("../extension/content/adapters/
 const { slIdDepuisUrl, slCentroide } = require("../extension/content/adapters/seloger.js");
 const { genDepuisJsonLd } = require("../extension/content/adapters/generic.js");
 const S = require("../extension/store.js");
-const { mkExtrait, mkVerdict } = require("../extension/core/marche.js");
+const M = require("../extension/core/marche.js");
+const { mkExtrait, mkVerdict } = M;
+const proche = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`);
 const sync = require("../scripts/extension/sync.js");
 
 // Instantané d'une page de fixture, comme le construit content/detect.js (scripts lus comme texte, critères, prix, titre et blocs
@@ -304,15 +306,71 @@ test("verdict commune : repli sur les ventes récentes, cas impossibles et prix 
   assert.equal(mkExtrait({ nimporte: "quoi" }), null);
 });
 
-test("agrégats au format v3 (quartiers IRIS, lot 9 bis) : même extrait et même verdict qu'en v2, champ iris non conservé", () => {
+test("agrégats au format v3 (quartiers IRIS, lot 9 bis) : même verdict commune qu'en v2, quartiers réduits conservés", () => {
   const v2 = commune();
-  const v3 = { ...v2, v: 3, iris: [{ c: "693830101", nom: "Part-Dieu 1", t: "H", A: { n: 120, med: 9999, p25: 9000, p75: 11000, medNow: 9999, nNow: 120, recent: { n: 40, med: 9999 } } }],
-    irisCouverture: { iris: 25, publies: 1, ventes: 6000, hors: 3 } };
+  const v3 = { ...v2, v: 3, iris: [{ c: "693830101", nom: "Part-Dieu 1", t: "H", A: { n: 120, med: 9999, p25: 9000, p75: 11000, medNow: 9999, nNow: 120, recent: { n: 40, med: 9999 } } },
+    { c: "<img>", nom: "hostile" }, null], irisCouverture: { iris: 25, publies: 1, ventes: 6000, hors: 3 } };
   const e2 = mkExtrait(v2), e3 = mkExtrait(v3);
-  assert.deepEqual(e3, e2);
-  assert.equal(e3.iris, undefined); assert.equal(e3.irisCouverture, undefined);
+  const { iris, ...reste } = e3;
+  assert.deepEqual(reste, e2);
+  assert.equal(e2.iris, undefined); // v2 : pas de quartiers
+  assert.deepEqual(iris, [{ c: "693830101", nom: "Part-Dieu 1", t: "H", A: { n: 120, med: 9999, p25: 9000, p75: 11000, medNow: 9999 } }]); // recent, nNow non gardés
+  assert.equal(e3.irisCouverture, undefined); assert.equal(e3.fx, M.MK_EXTRAIT_V);
   const a = { type: "appartement", surface: 50, dpe: "G", prix: 210000 };
   assert.deepEqual(mkVerdict(a, e3), mkVerdict(a, e2));
+  assert.deepEqual(mkExtrait({ ...v2, v: 3, iris: [] }).iris, []); // commune découpée sans quartier publié
+});
+
+test("quartier IRIS : verdict au quartier (médiane actualisée, fourchette ramenée), repli commune, libellés « vs médiane »", () => {
+  const z = (c, A, M) => ({ c, nom: "Quartier " + c.slice(-2), t: "H", ...(A ? { A } : {}), ...(M ? { M } : {}) });
+  const c = mkExtrait({ ...commune(), v: 3, iris: [
+    z("693830101", { n: 120, med: 5000, p25: 4500, p75: 5500, medNow: 5200, nNow: 120 }),
+    z("693830102", { n: 12, med: 3000, p25: 2800, p75: 3300, medNow: null, nNow: 0 }),
+    z("693830103", { n: 3, med: null, p25: null, p75: null, medNow: null, nNow: 3 }) ] });
+  const a = { type: "appartement", surface: 50, prix: 220000 }; // 4 400 €/m²
+  const base = mkVerdict(a, c);
+  assert.equal(base.verdict.position, "dans"); // commune : médiane 4 400
+  let q = M.mkVerdictIris(a, c, "693830101", "69383", base);
+  assert.equal(q.statut, "ok"); assert.equal(q.iris.nom, "Quartier 01");
+  assert.equal(q.ref.m2Med, 5200); proche(q.ref.m2Bas, 4500 * 5200 / 5000); proche(q.ref.m2Haut, 5500 * 5200 / 5000);
+  assert.equal(q.verdict.position, "sous"); proche(q.verdict.ecart, (4400 / 5200 - 1) * 100);
+  assert.equal(M.mkEcartTexte(q.verdict.ecart, "quartier"), "−15 % vs médiane quartier");
+  assert.equal(M.mkEcartTexte(base.verdict.ecart), "0 % vs médiane commune");
+  assert.equal(M.mkEcartTexte(8.4), "+8 % vs médiane commune");
+  // Sans médiane actualisée : prix de la période, signalés non actualisés ; moins de 30 ventes : référence fragile
+  q = M.mkVerdictIris(a, c, "693830102", "69383", base);
+  assert.equal(q.ref.m2Med, 3000); assert.equal(q.ref.actualise, false); assert.match(q.ref.libelle, /non actualisés/);
+  assert.equal(q.verdict.position, "dessus"); assert.match(q.mentions[0], /fragile : 12 ventes/);
+  // Ajustement DPE de la commune appliqué au quartier
+  const aG = { ...a, dpe: "G" }, baseG = mkVerdict(aG, c);
+  assert.equal(baseG.adj.statut, "ok");
+  q = M.mkVerdictIris(aG, c, "693830101", "69383", baseG);
+  proche(q.ajuste.m2Med, 5200 * baseG.adj.ratio);
+  // Repli sur la commune : quartier non publié, trop peu de ventes du type, autre commune, code invalide, v2, maison absente
+  for (const [code, insee, ann, com] of [["693830199", "69383", a, c], ["693830103", "69383", a, c], ["693810101", "69381", a, c],
+    ["<img>", "69383", a, c], ["693830101", "69383", a, mkExtrait(commune())], ["693830101", "69383", { ...a, type: "maison" }, c], ["693830101", null, a, c]]) {
+    const r = M.mkVerdictIris(ann, com, code, insee, base);
+    assert.equal(r.statut, "impossible", code + " " + insee); assert.ok(r.message.length > 10);
+  }
+});
+
+test("lecture : adaptateur dégradé signalé seulement sur une page chargée directement sans sa source structurée", () => {
+  // Leboncoin sans __NEXT_DATA__ : lu dans l'affichage, dégradé si la page a été chargée directement
+  const inst = { url: "https://www.leboncoin.fr/ad/ventes_immobilieres/3000000001", scripts: [], criteres: { criteria_item_square: "Surface habitable 58 m²",
+    criteria_item_real_estate_type: "Type de bien Appartement" }, prixTexte: "249 900 €", titre: "Appartement 58 m²", texteVisible: "" };
+  let r = extLire({ ...inst, initial: true });
+  assert.equal(r.annonce.prix, 249900); assert.deepEqual(r.degrade, { site: "lbc", attendu: "__NEXT_DATA__ (props.pageProps.ad)", present: false });
+  assert.equal(extLire({ ...inst, initial: false }).degrade, null); // navigation interne : attendu
+  // __NEXT_DATA__ présent mais sans annonce (format changé) : dégradé, source « inattendue »
+  r = extLire({ ...inst, initial: true, scripts: [{ id: "__NEXT_DATA__", type: "application/json", texte: '{"props":{"pageProps":{}}}' }] });
+  assert.equal(r.degrade.present, true);
+  // Page normale : pas de signal
+  assert.equal(extLire({ ...instantane("lbc-annonce.html", LBC_URL), initial: true }).degrade, null);
+  assert.equal(extLire({ ...instantane("sl-annonce-nouveau.html", SL_NOUVEAU), initial: true }).degrade, null);
+  // SeLoger sans état __UFRN_ sur une page chargée directement
+  r = extLire({ url: "https://www.seloger.com/annonces/achat/appartement/paris-15eme-75/270000009.htm", initial: true, scripts: [], criteres: {}, prixTexte: "",
+    titre: "Appartement 3 pièces 60 m² 450 000 €", texteVisible: "Prix 450 000 € 60 m² 75015 Paris" });
+  assert.equal(r.degrade.site, "seloger"); assert.equal(r.raison, "");
 });
 
 // ---------------------------------------------------------------------------
@@ -364,10 +422,14 @@ test("manifeste : permissions minimales, pas de code distant", () => {
   assert.deepEqual(manifest.permissions, ["storage"]);
   for (const p of ["tabs", "webNavigation", "scripting", "cookies", "webRequest", "history", "<all_urls>", "activeTab", "downloads"])
     assert.ok(!manifest.permissions.includes(p), p);
-  assert.deepEqual([...manifest.host_permissions].sort(), ["https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*", "https://geo.api.gouv.fr/*",
-    "https://loyerconforme.com/*", "https://scarlaty.github.io/*", "https://tabular-api.data.gouv.fr/*", "https://www.leboncoin.fr/*",
-    "https://www.pap.fr/*", "https://www.seloger.com/*"]);
+  // Obligatoires : les portails lus, l'API Géo et les données du seul site DPE Finder (chemin restreint)
+  assert.deepEqual([...manifest.host_permissions].sort(), ["https://geo.api.gouv.fr/*", "https://scarlaty.github.io/dpe-finder/*",
+    "https://www.leboncoin.fr/*", "https://www.pap.fr/*", "https://www.seloger.com/*"]);
+  // Facultatives, demandées à l'usage (menu de l'extension) : Investir, quartier IRIS, recherche de la vente
+  assert.deepEqual([...manifest.optional_host_permissions].sort(), ["https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*",
+    "https://data.geopf.fr/wfs/*", "https://loyerconforme.com/*", "https://tabular-api.data.gouv.fr/*"]);
   assert.equal(manifest.optional_permissions, undefined);
+  assert.ok(!JSON.stringify(manifest).includes('"https://scarlaty.github.io/*"'));
   assert.equal(manifest.web_accessible_resources, undefined); // rien d'exposé aux pages
   for (const c of manifest.content_scripts) for (const m of c.matches) assert.ok(manifest.host_permissions.includes(m), m);
   const csp = manifest.content_security_policy.extension_pages;

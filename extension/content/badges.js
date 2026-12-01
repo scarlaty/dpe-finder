@@ -139,7 +139,7 @@
     if (!memeAnnonce(carte, e)) { retirerCarte(carte); planifier(); return; }
     const enfants = [];
     const COURT = "ventes DVF de toute la commune, pas une expertise ; détail dans l'infobulle";
-    if (e.marche) enfants.push(badge(e.marche.cls, e.marche.texte, e.marche.aide, COURT));
+    if (e.marche) enfants.push(badge(e.marche.cls, e.marche.texte, e.marche.aide, e.marche.court || COURT));
     else enfants.push(badge("nd", "comparaison…", "DPE Finder : chargement des ventes DVF de la commune."));
     if (e.histo) enfants.push(badge("h", e.histo.texte, e.histo.aide));
     e.hote.ligne.replaceChildren(...enfants);

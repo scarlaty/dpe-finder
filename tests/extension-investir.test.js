@@ -464,18 +464,21 @@ test("arrière-plan : quota de stockage dépassé → résultat rendu sans cache
 
 test("manifeste : hôtes ajoutés réellement appelés, CSP connect-src à jour, scripts chargés, menu et déclaration Firefox cohérents", () => {
   const portails = ["https://www.leboncoin.fr/*", "https://www.seloger.com/*", "https://www.pap.fr/*"];
-  const api = manifest.host_permissions.filter(h => !portails.includes(h));
+  const api = [...manifest.host_permissions, ...manifest.optional_host_permissions].filter(h => !portails.includes(h));
   const csp = manifest.content_security_policy.extension_pages;
   const connect = /connect-src ([^;]+)/.exec(csp)[1].trim().split(/\s+/);
-  assert.deepEqual(connect.sort(), api.map(h => h.replace("/*", "")).sort()); // CSP = API appelées, ni plus ni moins
+  assert.deepEqual(connect.sort(), api.map(h => h.replace(/\*$/, "")).sort()); // CSP = API appelées (chemins compris), ni plus ni moins
   // Chaque hôte d'API est réellement appelé par l'arrière-plan
   const code = ["bg.js", "bg-investir.js", "lib/investir.js", "lib/encadrement.js"].map(f => fs.readFileSync(path.join(EXT, f), "utf8")).join("\n");
-  for (const h of api) assert.ok(code.includes(h.replace("/*", "")), h);
-  // Menu : demande d'accès (Firefox) pour tous les hôtes ; vérification d'autorisation de la section
+  for (const h of api) assert.ok(code.includes(h.replace(/\/\*$/, "")), h);
+  // Menu : demande d'accès (Firefox) pour les hôtes obligatoires, demande à l'usage pour chaque hôte facultatif
   const pop = fs.readFileSync(path.join(EXT, "popup", "popup.js"), "utf8");
-  for (const h of manifest.host_permissions) assert.ok(pop.includes(`"${h}"`), h);
+  for (const h of [...manifest.host_permissions, ...manifest.optional_host_permissions]) assert.ok(pop.includes(`"${h}"`), h);
   const { BGI_ORIGINES } = require("../extension/bg-investir.js");
-  for (const o of BGI_ORIGINES) assert.ok(manifest.host_permissions.includes(o), o);
+  for (const o of BGI_ORIGINES) assert.ok(manifest.optional_host_permissions.includes(o), o);
+  // Service worker : la même liste d'hôtes facultatifs que le manifeste
+  const bgSrc = fs.readFileSync(path.join(EXT, "bg.js"), "utf8");
+  for (const o of manifest.optional_host_permissions) assert.ok(bgSrc.includes(`"${o}"`), o);
   // Scripts : bibliothèques avant leurs utilisateurs (contenu et arrière-plan)
   const js = manifest.content_scripts[0].js;
   assert.ok(js.indexOf("lib/investir.js") < js.indexOf("core/renta.js") && js.indexOf("lib/encadrement.js") < js.indexOf("core/renta.js"));

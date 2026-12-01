@@ -2,9 +2,11 @@
 // Service worker (Chrome) / script d'arrière-plan (Firefox) de l'extension DPE Finder.
 //  - Seul à écrire l'historique (storage.local) : écritures sérialisées, pas de perte entre deux onglets.
 //  - Seul à appeler le réseau : geo.api.gouv.fr (code postal → code INSEE) et les agrégats par commune publiés avec le site
-//    (scarlaty.github.io). Les scripts de contenu de Chrome subissent le CORS de la page : ils passent par ici. Aucune requête vers
-//    les portails. Section « Investir » (bg-investir.js) : tabular-api.data.gouv.fr (Carte des loyers) et loyerconforme.com
-//    (encadrement des loyers).
+//    (scarlaty.github.io/dpe-finder/). Les scripts de contenu de Chrome subissent le CORS de la page : ils passent par ici. Aucune
+//    requête vers les portails. Hôtes FACULTATIFS (optional_host_permissions, accordés dans le menu, vérifiés avant chaque requête) :
+//    section « Investir » (bg-investir.js) : tabular-api.data.gouv.fr (Carte des loyers) et loyerconforme.com (encadrement des
+//    loyers) ; quartier IRIS : data.geopf.fr (WFS de l'IGN, position arrondie) ; recherche de la vente : apicarto.ign.fr et
+//    app.dvf.etalab.gouv.fr (avec, en plus, la case du menu, décochée par défaut).
 //  - Navigation interne des portails (SPA) : tabs.onUpdated (changeInfo.url) prévient le script de contenu de l'onglet.
 // ---------------------------------------------------------------------------
 //  - Écart annonce / vente DVF (core/dvf.js) : apicarto.ign.fr (sections cadastrales autour de la position arrondie d'une annonce
@@ -39,8 +41,28 @@ async function bgSauver(etat) {
   catch (e) { bgEtat = null; throw e; } // quota dépassé… : l'état en mémoire n'est plus fiable
 }
 
+// ---- Autorisations facultatives (optional_host_permissions) ----
+// Accordées dans le menu de l'extension (geste de l'utilisateur), retirables à tout moment (menu ou navigateur). Vérifiées avant
+// chaque requête vers ces hôtes : sans elles, aucune requête ne part.
+const BG_OPT = {
+  investir: ["https://tabular-api.data.gouv.fr/*", "https://loyerconforme.com/*"], // section « Investir »
+  iris: ["https://data.geopf.fr/wfs/*"],                                             // quartier IRIS de l'annonce
+  dvf: ["https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*"],            // recherche de la vente (avec la case du menu)
+};
+const BG_OPTIONNELLES = Object.values(BG_OPT).flat();
+// URL vers un hôte facultatif : autorisation accordée ? (URL vers un autre hôte : true)
+async function bgAccesOptionnel(url) {
+  const o = BG_OPTIONNELLES.find(p => String(url).startsWith(p.slice(0, -1)));
+  if (!o) return true;
+  try { return await api.permissions.contains({ origins: [o] }); } catch { return false; }
+}
+async function bgAutoriseOpt(quoi) {
+  try { return await api.permissions.contains({ origins: BG_OPT[quoi] }); } catch { return false; }
+}
+
 // ---- Réseau ----
 async function bgFetchJson(url) {
+  if (!(await bgAccesOptionnel(url))) throw new Error("autorisation non accordée");
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), BG_TIMEOUT);
   try {
     const r = await fetch(url, { signal: ctl.signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "default" });
@@ -73,7 +95,7 @@ bgCache().catch(() => {}); // à chaque démarrage du service worker
 async function bgAgregats(insee) {
   const cache = await bgCache();
   const h = cache[insee];
-  if (h) return h.d;
+  if (h && (h.d === null || (h.d && h.d.fx === MK_EXTRAIT_V))) return h.d; // extrait d'une version précédente (sans quartiers) : relu
   const dep = insee.startsWith("97") ? insee.slice(0, 3) : insee.slice(0, 2);
   const data = mkExtrait(await bgFetchJson(`${BG_DATA}${dep}/${insee}.json`));
   // Écriture sérialisée, cache relu juste avant : des requêtes parallèles (badges des pages de résultats) ne s'écrasent pas.
@@ -101,16 +123,75 @@ async function bgGeoListe(cp) {
   return p;
 }
 
-// Autorisations d'accès (Firefox : l'utilisateur peut retirer les autorisations d'hôte).
-const BG_ORIGINES = ["https://geo.api.gouv.fr/*", "https://scarlaty.github.io/*"];
+// Autorisations d'accès obligatoires (Firefox : l'utilisateur peut retirer les autorisations d'hôte).
+const BG_ORIGINES = ["https://geo.api.gouv.fr/*", "https://scarlaty.github.io/dpe-finder/*"];
 async function bgAutorise() {
   try { return await api.permissions.contains({ origins: BG_ORIGINES }); } catch { return true; }
+}
+
+// ---- Quartier IRIS de l'annonce (Géoplateforme de l'IGN, service WFS public, Licence Ouverte 2.0) ----
+// Une requête par annonce affichée placée à la rue près (et seulement si la commune a des prix par quartier) : position arrondie à
+// 3 décimales (≈ 100 m) → code et nom de l'IRIS qui la contient (aucune géométrie demandée). Réponses gardées en mémoire tant que le
+// service worker vit (une heure au plus, 200 positions au plus). Autorisation facultative « iris ».
+const BG_IRIS = "https://data.geopf.fr/wfs/ows";
+const BG_IRIS_COUCHE = "STATISTICALUNITS.IRIS:contours_iris";
+const bgIrisCache = new Map();
+function bgIrisUrl(lat, lng) {
+  const q = new URLSearchParams({ SERVICE: "WFS", VERSION: "2.0.0", REQUEST: "GetFeature", TYPENAMES: BG_IRIS_COUCHE, outputFormat: "application/json",
+    propertyName: "code_insee,code_iris,nom_iris,type_iris", count: "2", CQL_FILTER: `INTERSECTS(geometrie,POINT(${lat} ${lng}))` }); // EPSG:4326 : latitude puis longitude
+  return `${BG_IRIS}?${q}`;
+}
+// Réponse du WFS → { code, nom, insee, t } ou { erreur: "aucun", message } (point hors IRIS, réponse inattendue).
+function bgIrisLire(j) {
+  const f = j && Array.isArray(j.features) ? j.features.map(x => x && x.properties).filter(p => p && typeof p === "object") : [];
+  const codes = [...new Set(f.map(p => String(p.code_iris || "")))];
+  if (codes.length !== 1) return { erreur: "aucun", message: codes.length ? "Quartier IRIS ambigu à cette position : comparaison avec la commune." : "Aucun quartier IRIS à cette position : comparaison avec la commune." };
+  const p = f[0], code = codes[0], insee = String(p.code_insee || "");
+  if (!/^[0-9][0-9AB][0-9]{7}$/.test(code) || !/^[0-9][0-9AB][0-9]{3}$/.test(insee) || !code.startsWith(insee))
+    return { erreur: "aucun", message: "Réponse inattendue du service des quartiers IRIS : comparaison avec la commune." };
+  return { code, insee, nom: String(p.nom_iris || "").slice(0, 120), t: String(p.type_iris || "").slice(0, 1) };
+}
+async function bgIris(pos) {
+  const ok = v => typeof v === "number" && Number.isFinite(v);
+  if (!pos || !ok(pos.lat) || !ok(pos.lng) || Math.abs(pos.lat) > 90 || Math.abs(pos.lng) > 180) return { erreur: "position", message: "Position de l'annonce invalide." };
+  if (!(await bgAutoriseOpt("iris"))) return { erreur: "autorisation" };
+  const lat = Math.round(pos.lat * 1000) / 1000, lng = Math.round(pos.lng * 1000) / 1000, k = `${lat},${lng}`;
+  const h = bgIrisCache.get(k);
+  if (h && Date.now() - h.t < 36e5) return h.p;
+  const p = bgFetchJson(bgIrisUrl(lat, lng)).then(bgIrisLire);
+  bgIrisCache.set(k, { t: Date.now(), p });
+  p.catch(() => { if (bgIrisCache.get(k) && bgIrisCache.get(k).p === p) bgIrisCache.delete(k); });
+  while (bgIrisCache.size > 200) bgIrisCache.delete(bgIrisCache.keys().next().value);
+  try { return await p; } catch { return { erreur: "reseau", message: "Quartier IRIS : service de l'IGN indisponible, comparaison avec la commune." }; }
+}
+
+// ---- Lectures partielles (adaptateur dégradé) : compteur local par portail, jamais envoyé ----
+const BG_LECTURES = "lecturesPartielles"; // { <site>: { n, der: "AAAA-MM-JJ", cles: [20 dernières clés] } }
+async function bgCompterLecture(site, cle) {
+  if (!EXT_SITES[site] || typeof cle !== "string") return;
+  return bgSerieCache(async () => {
+    const r = await api.storage.local.get(BG_LECTURES);
+    const o = r[BG_LECTURES] && typeof r[BG_LECTURES] === "object" ? r[BG_LECTURES] : {};
+    const s = o[site] && typeof o[site] === "object" ? o[site] : { n: 0, cles: [] };
+    const cles = Array.isArray(s.cles) ? s.cles : [];
+    if (cles.includes(cle)) return; // même annonce relue : comptée une fois
+    o[site] = { n: (Number(s.n) || 0) + 1, der: extJourParis(Date.now()), cles: [...cles, cle].slice(-20) };
+    await api.storage.local.set({ [BG_LECTURES]: o });
+  });
 }
 
 // ---- Écart annonce / vente DVF (core/dvf.js) ----
 const BG_CADASTRE = "https://apicarto.ign.fr/api/cadastre/feuille";
 const BG_DVF = "https://app.dvf.etalab.gouv.fr/api/mutations3/";
-const BG_DVF_ORIGINES = ["https://geo.api.gouv.fr/*", "https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*"];
+const BG_DVF_ORIGINES = ["https://geo.api.gouv.fr/*", ...BG_OPT.dvf];
+async function bgDvfAutorise() {
+  try { return await api.permissions.contains({ origins: BG_DVF_ORIGINES }); } catch { return false; }
+}
+// Recherche de la vente active : case du menu cochée ET autorisations accordées.
+async function bgDvfActif() {
+  const r = await api.storage.local.get("prefs");
+  return !!(r.prefs && r.prefs.dvf === true) && await bgDvfAutorise();
+}
 const BG_DVF_LOT = "dvfLot";              // { t : début du dernier lot de vérifications }
 const BG_DVF_PAUSE = 1500;                // ms entre deux requêtes DVF (jamais en rafale)
 const bgPause = ms => new Promise(r => setTimeout(r, ms));
@@ -159,10 +240,8 @@ function bgDvfLot() {
   if (bgDvfEnCours) return bgDvfEnCours;
   bgDvfEnCours = (async () => {
     const r = await api.storage.local.get(["prefs", BG_DVF_LOT]);
-    if (r.prefs && r.prefs.dvf === false) return { fait: 0, raison: "desactive" };
-    let ok = true;
-    try { ok = await api.permissions.contains({ origins: BG_DVF_ORIGINES }); } catch { /* API absente */ }
-    if (!ok) return { fait: 0, raison: "autorisation" };
+    if (!(r.prefs && r.prefs.dvf === true)) return { fait: 0, raison: "desactive" }; // activation volontaire (case du menu), jamais par défaut
+    if (!(await bgDvfAutorise())) return { fait: 0, raison: "autorisation" };
     if (!dvfLotPermis(r[BG_DVF_LOT] && r[BG_DVF_LOT].t)) return { fait: 0, raison: "attente" };
     const etat = await bgSerie(bgCharger);
     const choix = dvfPlanifier(Object.values(etat.annonces)).map(e => JSON.parse(JSON.stringify(e)));
@@ -179,7 +258,7 @@ function bgDvfLot() {
     let fait = 0;
     for (const e of choix) {
       const p = await api.storage.local.get("prefs");
-      if (p.prefs && p.prefs.dvf === false) break; // option décochée pendant le lot
+      if (!(p.prefs && p.prefs.dvf === true) || !(await bgDvfAutorise())) break; // option décochée ou autorisation retirée pendant le lot
       let x;
       try { x = await bgDvfRecherche(e); } catch { x = { insee: null, res: { s: "erreur", n: 0 } }; } // nouvel essai la semaine suivante
       await bgSerie(async () => {
@@ -213,8 +292,8 @@ api.runtime.onMessage.addListener(bgReponse(async (msg, sender) => {
     case "vu": {
       if (!bgContenu(sender)) return { erreur: "contexte" };
       const a = msg.annonce || {};
-      const pr = await api.storage.local.get("prefs");
-      const dvfActif = !(pr.prefs && pr.prefs.dvf === false); // recherche de la vente DVF activée (textes du panneau)
+      const dvfActif = await bgDvfActif(); // recherche de la vente DVF activée (textes du panneau)
+      if (msg.degrade === true) await bgCompterLecture(a.site, `${a.site}:${a.id}`).catch(() => {});
       return bgSerie(async () => {
         const etat = await bgCharger();
         const { entree } = stEnregistrer(etat, a);
@@ -235,6 +314,15 @@ api.runtime.onMessage.addListener(bgReponse(async (msg, sender) => {
     case "histoListe": { // badges d'une page de résultats : annonces déjà vues (lecture seule, rien n'est enregistré)
       if (!bgContenu(sender)) return { erreur: "contexte" };
       return bgSerie(async () => ({ annonces: stListe(await bgCharger(), Array.isArray(msg.items) ? msg.items : []) }));
+    }
+    case "iris": { // quartier IRIS de la position arrondie de l'annonce affichée (autorisation facultative « iris »)
+      if (!bgContenu(sender)) return { erreur: "contexte" };
+      return bgIris(msg.pos);
+    }
+    case "autoriser": { // le panneau ne peut pas demander d'autorisation : réglages de l'extension ouverts dans un nouvel onglet
+      if (!bgContenu(sender) || !Object.prototype.hasOwnProperty.call(BG_OPT, msg.quoi)) return { erreur: "contexte" };
+      await api.tabs.create({ url: api.runtime.getURL(`popup/popup.html?onglet=1&demande=${msg.quoi}`), ...(sender.tab ? { index: sender.tab.index + 1 } : {}) });
+      return { ok: true };
     }
     case "ouvrir": {
       if (!extLienAutorise(msg.url)) return { erreur: "lien refusé" };
@@ -269,8 +357,14 @@ api.runtime.onMessage.addListener(bgReponse(async (msg, sender) => {
         const r = await api.storage.local.get("prefs");
         const p = r.prefs && typeof r.prefs === "object" ? r.prefs : {};
         if (typeof msg.actif === "boolean") { p.dvf = msg.actif; await api.storage.local.set({ prefs: p }); }
-        return { actif: p.dvf !== false };
+        return { actif: p.dvf === true, autorise: await bgDvfAutorise() }; // désactivée par défaut
       });
+    }
+    case "lectures": { // compteur local des lectures partielles (menu)
+      if (!bgPopup(sender)) return { erreur: "contexte" };
+      const r = await api.storage.local.get(BG_LECTURES);
+      const o = r[BG_LECTURES] && typeof r[BG_LECTURES] === "object" ? r[BG_LECTURES] : {};
+      return { lectures: Object.fromEntries(Object.keys(EXT_SITES).filter(s => o[s] && o[s].n > 0).map(s => [s, { n: Number(o[s].n) || 0, der: String(o[s].der || "") }])) };
     }
     case "liste": case "suppr": case "effacer": case "exporter": case "importer": {
       if (!bgPopup(sender)) return { erreur: "contexte" };
@@ -281,7 +375,7 @@ api.runtime.onMessage.addListener(bgReponse(async (msg, sender) => {
             .map(e => ({ ...e, resume: stResume(e), libelle: extLibelle(e) })), max: ST_MAX };
         }
         if (msg.t === "suppr") { delete etat.annonces[String(msg.cle)]; await bgSauver(etat); return { ok: true }; }
-        if (msg.t === "effacer") { await bgSauver(stEtatVide()); await api.storage.local.remove(BG_CACHE_CLE); await bgiEffacer(); return { ok: true }; }
+        if (msg.t === "effacer") { await bgSauver(stEtatVide()); await api.storage.local.remove([BG_CACHE_CLE, BG_LECTURES]); await bgiEffacer(); bgIrisCache.clear(); return { ok: true }; }
         if (msg.t === "exporter") return { donnees: stExporter(etat) };
         const r = stImporter(etat, msg.donnees);
         await bgSauver(r.etat);
@@ -299,6 +393,37 @@ function bgPrevenirBadges(badges) {
     for (const o of onglets || []) Promise.resolve(api.tabs.sendMessage(o.id, { t: "prefs", badges })).catch(() => {});
   }).catch(() => {});
 }
+
+// Autorisation facultative accordée ou retirée (menu de l'extension, ou réglages du navigateur) : les onglets des portails reprennent
+// ce qui en dépend (quartier IRIS, section « Investir ») sans rechargement. Retrait des hôtes de la recherche de la vente : la case du
+// menu est décochée (une nouvelle autorisation ne la réactive pas en silence).
+function bgPrevenirAutorisations() {
+  Promise.resolve(api.tabs.query({ url: ["https://www.leboncoin.fr/*", "https://www.seloger.com/*", "https://www.pap.fr/*"] })).then(onglets => {
+    for (const o of onglets || []) Promise.resolve(api.tabs.sendMessage(o.id, { t: "autorisations" })).catch(() => {});
+  }).catch(() => {});
+}
+if (api.permissions && api.permissions.onAdded) api.permissions.onAdded.addListener(() => bgPrevenirAutorisations());
+// Mise à jour depuis une version où ces hôtes étaient obligatoires (< 0.10.0) : le navigateur garde les autorisations déjà accordées ;
+// elles sont retirées (aucun geste requis pour retirer), pour que chaque fonction facultative ne s'active que cochée dans le menu.
+function bgVersionAvant(v, ref) {
+  const a = String(v || "0").split(".").map(Number), b = ref.split(".").map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) { const x = a[i] || 0, y = b[i] || 0; if (x !== y) return x < y; }
+  return false;
+}
+async function bgMiseAJour(details) {
+  if (!details || details.reason !== "update" || !bgVersionAvant(details.previousVersion, "0.10.0")) return;
+  try { await api.permissions.remove({ origins: BG_OPTIONNELLES }); } catch { /* déjà retirées */ }
+}
+if (api.runtime.onInstalled) api.runtime.onInstalled.addListener(d => { bgMiseAJour(d).catch(() => {}); });
+if (api.permissions && api.permissions.onRemoved) api.permissions.onRemoved.addListener(p => {
+  const retirees = (p && Array.isArray(p.origins)) ? p.origins : [];
+  if (retirees.some(o => BG_OPT.dvf.includes(o))) bgSerieCache(async () => {
+    const r = await api.storage.local.get("prefs");
+    const pr = r.prefs && typeof r.prefs === "object" ? r.prefs : {};
+    if (pr.dvf === true) { pr.dvf = false; await api.storage.local.set({ prefs: pr }); }
+  }).catch(() => {});
+  bgPrevenirAutorisations();
+});
 
 // Navigation interne d'un portail : l'URL change sans rechargement ; on prévient le script de contenu de l'onglet.
 // (Sans autorisation « tabs » : changeInfo.url n'est fourni que pour les onglets des sites autorisés, filtrés ici aussi.)

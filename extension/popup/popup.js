@@ -7,9 +7,16 @@
   const enOnglet = new URLSearchParams(location.search).has("onglet");
   if (enOnglet) document.body.classList.add("onglet");
   const firefox = api.runtime.getURL("").startsWith("moz-extension:");
+  // Accès indispensables (host_permissions : accordés à l'installation sous Chrome, à confirmer sous Firefox).
   const ORIGINES = ["https://www.leboncoin.fr/*", "https://www.seloger.com/*", "https://www.pap.fr/*", "https://geo.api.gouv.fr/*",
-    "https://scarlaty.github.io/*", "https://tabular-api.data.gouv.fr/*", "https://loyerconforme.com/*", // section « Investir » du panneau
-    "https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*"]; // recherche de la vente DVF
+    "https://scarlaty.github.io/dpe-finder/*"];
+  // Accès facultatifs (optional_host_permissions), demandés seulement quand l'utilisateur coche la fonction correspondante.
+  const OPT = {
+    iris: ["https://data.geopf.fr/wfs/*"],                                               // quartier IRIS de l'annonce
+    investir: ["https://tabular-api.data.gouv.fr/*", "https://loyerconforme.com/*"],    // section « Investir » du panneau
+    dvf: ["https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*"],              // recherche de la vente DVF
+  };
+  const contient = async origins => { try { return await api.permissions.contains({ origins }); } catch { return false; } };
   const msg = t => { $("#msg").textContent = t; };
   const el = (tag, attrs, ...enfants) => {
     const e = document.createElement(tag);
@@ -76,8 +83,15 @@
     clearTimeout(confirmation); confirmation = null; b.textContent = "Tout effacer";
     await envoyer({ t: "effacer" });
     msg("Historique effacé.");
-    afficher();
+    afficher(); lectures();
   });
+  // Lectures partielles (adaptateur dégradé) : compteur local par portail, jamais envoyé
+  async function lectures() {
+    const r = await envoyer({ t: "lectures" });
+    const l = r && r.lectures ? Object.entries(r.lectures) : [];
+    $("#lectures").hidden = !l.length;
+    $("#lectures-texte").textContent = l.length ? `Lectures partielles (le portail a peut-être changé de format) : ${l.map(([s, x]) => `${EXT_SITES[s] || s} ${x.n}${x.der ? ` (dernière le ${extDateFr(x.der)})` : ""}`).join(" · ")}. Compteur local, rien n'est envoyé.` : "";
+  }
   $("#exporter").addEventListener("click", async () => {
     const r = await envoyer({ t: "exporter" });
     if (!r || !r.donnees) { msg("Export impossible."); return; }
@@ -104,19 +118,57 @@
     msg(`Import : ${r.ajoutees} ajoutée(s), ${r.fusionnees} fusionnée(s)${r.rejetees ? `, ${r.rejetees} ignorée(s) (invalides)` : ""}.`);
     afficher();
   });
-  // Recherche des ventes DVF : préférence, puis lot de vérifications dues (le service worker limite à une fois par semaine et par
-  // annonce, trois annonces par lot, un lot toutes les six heures) ; la liste est rafraîchie s'il a vérifié quelque chose.
-  (async () => {
-    const p = await envoyer({ t: "dvfPref" });
-    const c = $("#dvfActif");
-    c.checked = !!(p && p.actif);
-    c.addEventListener("change", async () => {
-      await envoyer({ t: "dvfPref", actif: c.checked });
-      msg(c.checked ? "Recherche des ventes DVF activée." : "Recherche des ventes DVF désactivée.");
+  // ---- Fonctions facultatives : autorisation demandée au clic (geste de l'utilisateur), retirée en décochant ----
+  // permissions.request doit être appelé immédiatement dans le gestionnaire du clic (aucun await avant). Sous Firefox, le menu peut se
+  // fermer pendant la demande : l'état affiché est relu à chaque ouverture (autorisation réellement accordée, préférence DVF).
+  const NOMS = { iris: "Comparaison au quartier", investir: "Section « Investir »", dvf: "Recherche des ventes DVF" };
+  let dvfPref = false;
+  const etatDe = async quoi => (await contient(OPT[quoi])) && (quoi !== "dvf" || dvfPref);
+  function bascule(quoi, sel) {
+    const c = $(sel);
+    c.addEventListener("click", () => {
+      const voulu = c.checked;
+      let p;
+      try { p = voulu ? api.permissions.request({ origins: OPT[quoi] }) : api.permissions.remove({ origins: OPT[quoi] }); }
+      catch (e) { p = Promise.reject(e); }
+      // DVF : désactivation immédiate ; activation enregistrée seulement une fois l'accès accordé (si le menu se ferme pendant la
+      // demande, la case reste décochée et un nouveau clic, l'accès étant alors déjà accordé, l'active aussitôt).
+      if (quoi === "dvf" && !voulu) { dvfPref = false; envoyer({ t: "dvfPref", actif: false }); }
+      Promise.resolve(p).catch(() => false).then(async ok => {
+        if (quoi === "dvf" && voulu && ok) { dvfPref = true; await envoyer({ t: "dvfPref", actif: true }); }
+        c.checked = await etatDe(quoi);
+        msg(voulu ? (c.checked ? `${NOMS[quoi]} activée.` : `${NOMS[quoi]} : accès refusé, fonction non activée.`)
+          : (c.checked ? `${NOMS[quoi]} : accès non retiré.` : `${NOMS[quoi]} désactivée (accès retiré).`));
+        if (quoi === "dvf" && c.checked) lotDvf();
+      });
     });
-    if (!c.checked) return;
+  }
+  bascule("iris", "#optIris"); bascule("investir", "#optInvestir"); bascule("dvf", "#dvfActif");
+  // Lot de vérifications DVF dues (le service worker limite à une fois par semaine et par annonce, trois annonces par lot, un lot
+  // toutes les six heures) ; la liste est rafraîchie s'il a vérifié quelque chose.
+  async function lotDvf() {
     const r = await envoyer({ t: "dvf" });
     if (r && r.fait > 0) afficher();
+  }
+  (async () => {
+    const p = await envoyer({ t: "dvfPref" });
+    dvfPref = !!(p && p.actif);
+    // Case cochée mais accès refusé ou jamais accordé (menu fermé pendant la demande) : préférence remise à « désactivée », pour
+    // qu'un accès accordé plus tard ailleurs ne l'active pas en silence.
+    if (dvfPref && !(p && p.autorise)) { dvfPref = false; await envoyer({ t: "dvfPref", actif: false }); }
+    for (const [quoi, sel] of [["iris", "#optIris"], ["investir", "#optInvestir"], ["dvf", "#dvfActif"]]) $(sel).checked = await etatDe(quoi);
+    // Ouvert depuis le panneau (« Autoriser… ») : la fonction demandée est mise en évidence
+    const demande = new URLSearchParams(location.search).get("demande");
+    if (demande && OPT[demande]) {
+      const bloc = $(`#fac-${demande}`);
+      bloc.classList.add("demande");
+      bloc.scrollIntoView({ block: "center" });
+      bloc.querySelector("input").focus();
+      msg(`Cochez « ${NOMS[demande]} » pour l'activer, puis revenez sur l'annonce.`);
+    }
+    if ($("#dvfActif").checked) lotDvf();
   })();
+  // Lectures partielles (adaptateur dégradé) : compteur local, jamais envoyé
+  lectures();
   afficher();
 })();

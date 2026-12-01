@@ -11,14 +11,42 @@
   <h1>Annonces suivies</h1>
   <p class="h" id="compte" role="status"></p>
 </header>
+<p class="h">Aide à l'analyse de l'annonce immobilière que vous consultez sur Leboncoin, SeLoger ou PAP. L'extension lit la page que vous
+  consultez ; aucune donnée n'est envoyée au portail ni à un tiers autre que les API publiques listées ci-dessous.</p>
 <section id="autorisation" hidden>
-  <p class="note orange">L'extension n'a pas accès à tous les sites dont elle a besoin (portails, geo.api.gouv.fr, données du site DPE Finder ; tabular-api.data.gouv.fr et loyerconforme.com pour la section « Investir » ; cadastre de l'IGN et DVF pour la recherche de la vente).
-    Sans cet accès, le panneau ou la comparaison avec la commune ne fonctionnent pas.</p>
+  <p class="note orange">L'extension n'a pas accès aux sites indispensables (portails Leboncoin, SeLoger et PAP, geo.api.gouv.fr, données du site DPE Finder).
+    Sans cet accès, le panneau et la comparaison avec la commune ne fonctionnent pas.</p>
   <button type="button" id="autoriser" class="prim">Accorder l'accès</button>
 </section>
 <section id="options">
   <label class="opt"><input type="checkbox" id="badges" checked aria-describedby="badges-aide"> Badges dans les résultats de recherche</label>
-  <p class="h" id="badges-aide">Sur les pages de résultats Leboncoin et SeLoger affichées : prix au m² comparé aux ventes DVF de la commune, annonces déjà vues.</p>
+  <p class="h" id="badges-aide">Sur les pages de résultats Leboncoin et SeLoger affichées : écart du prix au m² à la médiane DVF de la commune, annonces déjà vues.</p>
+</section>
+<section id="facultatif" aria-labelledby="facultatif-titre">
+  <h2 id="facultatif-titre">Fonctions facultatives</h2>
+  <p class="h">Désactivées tant que vous ne les cochez pas. Chacune demande l'accès à un service public, que le navigateur vous fait confirmer ;
+    décocher retire cet accès.</p>
+  <div class="fac" id="fac-iris">
+    <label class="opt"><input type="checkbox" id="optIris" aria-describedby="iris-aide"> Comparer au quartier (IRIS)</label>
+    <p class="h" id="iris-aide">Annonce placée à la rue près, dans une commune découpée en quartiers : sa position arrondie (≈ 100 m) est envoyée à la
+      Géoplateforme de l'IGN (<code>data.geopf.fr</code>) pour trouver son quartier IRIS, une fois par annonce ouverte.</p>
+  </div>
+  <div class="fac" id="fac-investir">
+    <label class="opt"><input type="checkbox" id="optInvestir" aria-describedby="investir-aide"> Section « Investir » (loyer, encadrement)</label>
+    <p class="h" id="investir-aide">À l'ouverture de la section : code INSEE de la commune envoyé à l'API de data.gouv.fr
+      (<code>tabular-api.data.gouv.fr</code>, Carte des loyers) ; fichiers publics de l'encadrement téléchargés depuis <code>loyerconforme.com</code>
+      (aucune donnée de l'annonce envoyée).</p>
+  </div>
+  <div class="fac" id="fac-dvf">
+    <label class="opt"><input type="checkbox" id="dvfActif" aria-describedby="dvf-aide"> Rechercher la vente des annonces suivies dans DVF</label>
+    <p class="h" id="dvf-aide">Annonces suivies localisées à la rue près : un rectangle d'environ 500 m autour de leur position arrondie est envoyé au
+      cadastre de l'IGN (<code>apicarto.ign.fr</code>), puis la commune et la section cadastrale à l'API DVF d'Etalab (<code>app.dvf.etalab.gouv.fr</code>) ;
+      une fois par semaine au plus et par annonce, à l'ouverture de ce menu ou du navigateur. Les ventes sont publiées dans DVF environ
+      6 mois après la signature, par mises à jour semestrielles : une correspondance n'est qu'une probabilité.</p>
+  </div>
+</section>
+<section id="lectures" hidden>
+  <p class="h" id="lectures-texte" role="status"></p>
 </section>
 <main>
   <ul id="liste" aria-label="Annonces vues, la plus récente d'abord"></ul>
@@ -32,10 +60,6 @@
     <button type="button" id="effacer" class="danger">Tout effacer</button>
   </div>
   <p class="h" id="msg" role="status" aria-live="polite"></p>
-  <p class="h"><label><input type="checkbox" id="dvfActif"> Rechercher la vente des annonces suivies dans DVF</label>
-    (annonces localisées à la rue près : position arrondie envoyée au cadastre de l'IGN, commune et section à DVF ; une fois par
-    semaine au plus et par annonce, à l'ouverture de ce menu ou du navigateur). Les ventes sont publiées dans DVF environ 6 mois après
-    la signature, par mises à jour semestrielles : une correspondance n'est qu'une probabilité.</p>
   <p class="h">Historique conservé uniquement dans ce navigateur (2 000 annonces au plus, les plus anciennes sont effacées).
     <a href="https://scarlaty.github.io/dpe-finder/confidentialite.html" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a></p>
 </footer>
