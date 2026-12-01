@@ -249,21 +249,37 @@ function ccmTrier(rows, key = "med", sens = "desc") {
     return txt(a.r.nom || "", b.r.nom || "") || String(a.r.type || "").localeCompare(String(b.r.type || "")) || a.i - b.i;
   }).map(x => x.r);
 }
-// Tri générique d'une petite liste (sections, rues) par clé numérique ou texte ; absentes en fin.
+// Tri générique d'une petite liste (quartiers, sections, rues) par clé numérique ou texte ; absentes en fin ; pour les prix (med,
+// medNow), éléments de moins de 30 ventes (n connu) après les autres, comme dans le tableau principal.
 function ccmTrierListe(list, key, sens = "desc") {
   const sgn = sens === "asc" ? 1 : -1;
+  const peu = r => (key === "med" || key === "medNow") && Number.isFinite(r.n) && r.n < CCM_N_MOYEN;
   return (list || []).map((r, i) => ({ r, i })).sort((a, b) => {
     const va = a.r[key], vb = b.r[key];
     const na = va == null || va === "", nb = vb == null || vb === "";
     if (na !== nb) return na ? 1 : -1;
     if (na) return a.i - b.i;
+    const pa = peu(a.r), pb = peu(b.r);
+    if (pa !== pb) return pa ? 1 : -1;
     const c = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb), "fr", { numeric: true });
     return c ? c * sgn : a.i - b.i;
   }).map(x => x.r);
 }
 
-// Détail infra-communal d'une commune pour un type : sections cadastrales et rues → { sections:[{s, n, med}], rues:[{voie, n, med}] }.
+// Détail infra-communal d'une commune pour un type : quartiers IRIS (format v3), sections cadastrales et rues
+// → { iris:[{c, nom, n, med, medNow}], irisEtat:"ok"|"non-decoupee"|"a-regenerer", sections:[{s, n, med}], rues:[{voie, n, med}] }.
+// irisEtat : "a-regenerer" pour un fichier v2 (publié avant le lot 9 bis), "non-decoupee" pour une commune v3 sans IRIS.
 function ccmInfra(data, type) {
+  const ty0 = type === "M" ? "M" : "A";
+  const nb = v => v == null || !Number.isFinite(Number(v)) ? null : Number(v);
+  const iris = (data && Array.isArray(data.iris) ? data.iris : []).filter(z => z && z[ty0] && Number(z[ty0].n) > 0).map(z => {
+    const s = z[ty0], n = Number(s.n);
+    return { c: String(z.c || ""), nom: String(z.nom || z.c || ""), n, med: n >= CCM_MIN_N ? nb(s.med) : null, medNow: n >= CCM_MIN_N ? nb(s.medNow) : null };
+  });
+  const irisEtat = data && Array.isArray(data.iris) ? "ok" : data && Number(data.v) >= 3 ? "non-decoupee" : "a-regenerer";
+  return { iris, irisEtat, ...ccmInfraCadastre(data, type) };
+}
+function ccmInfraCadastre(data, type) {
   const ty = type === "M" ? "M" : "A";
   const sections = ((data && data.sections) || []).map(x => {
     const st = (x && x[ty]) || {};
@@ -367,8 +383,10 @@ function ccmTableHtml(rows, tri, sens) {
 function ccmPetitTableHtml(id, list, cols, tri, sens, caption) {
   const aria = k => tri === k ? (sens === "asc" ? "ascending" : "descending") : "none";
   const th = c => c.sort === false ? `<th scope="col">${c.lab}</th>` : `<th scope="col" aria-sort="${aria(c.k)}"><button type="button" class="ccmsort" data-sort="${c.k}">${c.lab}<span aria-hidden="true">${tri === c.k ? (sens === "asc" ? " ▲" : " ▼") : ""}</span></button></th>`;
-  const body = ccmTrierListe(list, tri, sens).map(r => `<tr${r.med == null ? ` class="ccmfaible"` : ""}>${cols.map((c, i) => {
-    const v = c.k === "med" ? (r.med != null ? ccmEsc(ccmEurM2(r.med)) : `<span class="hint">moins de ${CCM_MIN_N} ventes</span>`) : c.k === "n" ? ccmEsc(ccmNf(r.n)) : ccmEsc(r[c.k]);
+  // lignes grisées : médiane non publiée, ou moins de 30 ventes (fiabilité faible, comme le tableau principal)
+  const body = ccmTrierListe(list, tri, sens).map(r => `<tr${r.med == null || r.n < CCM_N_MOYEN ? ` class="ccmfaible"` : ""}>${cols.map((c, i) => {
+    const v = c.k === "med" ? (r.med != null ? ccmEsc(ccmEurM2(r.med)) : `<span class="hint">moins de ${CCM_MIN_N} ventes</span>`) : c.k === "n" ? ccmEsc(ccmNf(r.n))
+      : c.k === "medNow" ? ccmEsc(ccmEurM2(r.medNow)) : ccmEsc(r[c.k]);
     return i === 0 ? `<th scope="row" data-label="${ccmEsc(c.lab)}">${v}</th>` : `<td data-label="${ccmEsc(c.lab)}"${c.k !== cols[0].k ? ` class="ccmnum"` : ""}>${v}</td>`;
   }).join("")}</tr>`).join("");
   return `<table class="comtbl ccmtbl" id="${id}"><caption class="sr">${ccmEsc(caption)}</caption><thead><tr>${cols.map(th).join("")}</tr></thead><tbody>${body}</tbody></table>`;
@@ -533,7 +551,7 @@ if (typeof document !== "undefined") {
     const manuelles = ccmEclaterPlm(S.insee); // insee=75056 (lien saisi à la main) : les 20 arrondissements
     const epcis = S.epci.map(code => ({ code, nom: "", membres: null, erreur: "" }));
     const entrees = new Map();     // insee → { code, nom, statut, data, erreur }
-    let detailTri = { sections: { k: "med", s: "desc" }, rues: { k: "med", s: "desc" } }, detailType = S.type === "M" ? "M" : "A";
+    let detailTri = { iris: { k: "med", s: "desc" }, sections: { k: "med", s: "desc" }, rues: { k: "med", s: "desc" } }, detailType = S.type === "M" ? "M" : "A";
 
     host.innerHTML = `
       <h2 id="ccmTitle" tabindex="-1">Comparer des communes</h2>
@@ -566,7 +584,7 @@ if (typeof document !== "undefined") {
         <li>Évolution : moyenne des médianes trimestrielles (pondérée par le nombre de ventes) des 4 derniers trimestres, comparée à celle des 4 mêmes trimestres 1 an ou 3 ans plus tôt. Trimestres de moins de ${CCM_MIN_N} ventes ignorés ; astérisque : moins de ${CCM_N_MOYEN} ventes ou de 3 trimestres publiés dans une des deux périodes (indicatif). Un effet de composition (plus de petites surfaces vendues, par exemple) peut peser autant que l'évolution des prix.</li>
         <li>Écart à la médiane : écart de la commune à la médiane des médianes des communes comparées (même type de bien ; communes d'au moins ${CCM_N_MOYEN} ventes si possible). Une commune nettement sous la médiane n'est pas forcément une « bonne affaire » : état, typologie et environnement diffèrent.</li>
         <li>Fiabilité : bonne à partir de ${CCM_N_BON} ventes sur 24 mois, moyenne de ${CCM_N_MOYEN} à ${CCM_N_BON - 1}, faible en dessous (ligne grisée).</li>
-        <li>Niveau infra-communal : sections cadastrales et rues (toute la période) ; Paris, Lyon et Marseille sont comparés par arrondissement. Le découpage IRIS (quartiers INSEE) n'est pas encore disponible.</li>
+        <li>Niveau infra-communal (toute la période) : quartiers IRIS de l'INSEE (contours IGN, ventes rattachées par la position de la parcelle ; quartiers d'au moins ${CCM_MIN_N} ventes, communes découpées en IRIS seulement), sections cadastrales et rues ; Paris, Lyon et Marseille sont comparés par arrondissement.</li>
         <li>Statistiques indicatives, pas une expertise.</li></ul></details>`;
     const $c = id => host.querySelector("#" + id);
     const out = $c("ccmOut"), errBox = $c("ccmErr"), msg = $c("ccmMsg"), sel = $c("ccmSel"), prog = $c("ccmProg"), annonce = $c("ccmAnnonce"), det = $c("ccmDetail");
@@ -819,9 +837,13 @@ if (typeof document !== "undefined") {
       if (cur) {
         const inf = ccmInfra(cur.data, detailType);
         const per = cur.data.periode ? ` (ventes ${String(cur.data.periode.debut).slice(0, 4)} à ${String(cur.data.periode.fin).slice(0, 4)})` : "";
-        h += `<p class="hint">Sections cadastrales et rues de ${ccmEsc(nomDe(cur))}${ccmEsc(per)}. <a href="#/commune?insee=${encodeURIComponent(cur.code)}&amp;type=${detailType}">Voir la carte des sections</a></p>`;
-        h += `<h4>Sections cadastrales</h4>` + (inf.sections.length ? `<div class="ccmscroll ccmdet">${ccmPetitTableHtml("ccmSecTbl", inf.sections, [{ k: "s", lab: "Section" }, { k: "n", lab: "Ventes" }, { k: "med", lab: "Prix médian au m²" }], detailTri.sections.k, detailTri.sections.s, "Prix médian au m² par section cadastrale")}</div>` : `<p class="hint">Aucune vente de ce type.</p>`);
-        h += `<h4>Rues</h4>` + (inf.rues.length ? `<div class="ccmscroll ccmdet">${ccmPetitTableHtml("ccmRueTbl", inf.rues, [{ k: "voie", lab: "Rue" }, { k: "n", lab: "Ventes" }, { k: "med", lab: "Prix médian au m²" }], detailTri.rues.k, detailTri.rues.s, "Prix médian au m² par rue")}</div>` : `<p class="hint">Aucune rue d'au moins ${CCM_MIN_N} ventes.</p>`);
+        h += `<p class="hint">Quartiers IRIS, sections cadastrales et rues de ${ccmEsc(nomDe(cur))}${ccmEsc(per)}. <a href="#/commune?insee=${encodeURIComponent(cur.code)}&amp;type=${detailType}">Voir la carte des sections</a></p>`;
+        h += `<h4>Quartiers (IRIS)</h4>` + (inf.irisEtat === "a-regenerer" ? `<p class="hint">Prix par quartier pas encore disponibles (données publiées avant leur ajout, régénérées à la prochaine mise à jour).</p>`
+          : inf.irisEtat === "non-decoupee" ? `<p class="hint">Commune non découpée en quartiers IRIS (en général moins de 5 000 habitants).</p>`
+          : inf.iris.length ? `<div class="ccmscroll ccmdet">${ccmPetitTableHtml("ccmIrisTbl", inf.iris, [{ k: "nom", lab: "Quartier (IRIS)" }, { k: "n", lab: "Ventes" }, { k: "med", lab: "Prix médian au m²" }, { k: "medNow", lab: "Prix actualisé" }], detailTri.iris.k, detailTri.iris.s, "Prix médian au m² par quartier IRIS, toute la période")}</div><p class="hint">Toute la période ; quartiers d'au moins ${CCM_MIN_N} ventes ; lignes grisées sous ${CCM_N_MOYEN} ventes.</p>`
+          : `<p class="hint">Aucun quartier n'a de vente de ce type publiée.</p>`);
+        h += `<h4>Sections cadastrales</h4>` + (inf.sections.length ? `<div class="ccmscroll ccmdet">${ccmPetitTableHtml("ccmSecTbl", inf.sections, [{ k: "s", lab: "Section" }, { k: "n", lab: "Ventes" }, { k: "med", lab: "Prix médian au m²" }], detailTri.sections.k, detailTri.sections.s, "Prix médian au m² par section cadastrale")}</div><p class="hint">Lignes grisées : moins de ${CCM_N_MOYEN} ventes (classées après les autres dans les tris par prix).</p>` : `<p class="hint">Aucune vente de ce type.</p>`);
+        h += `<h4>Rues</h4>` + (inf.rues.length ? `<div class="ccmscroll ccmdet">${ccmPetitTableHtml("ccmRueTbl", inf.rues, [{ k: "voie", lab: "Rue" }, { k: "n", lab: "Ventes" }, { k: "med", lab: "Prix médian au m²" }], detailTri.rues.k, detailTri.rues.s, "Prix médian au m² par rue")}</div><p class="hint">Lignes grisées : moins de ${CCM_N_MOYEN} ventes (classées après les autres dans les tris par prix).</p>` : `<p class="hint">Aucune rue d'au moins ${CCM_MIN_N} ventes.</p>`);
       }
       det.innerHTML = h;
       if (focusId) {
@@ -838,8 +860,8 @@ if (typeof document !== "undefined") {
     det.addEventListener("click", e => {
       const b = e.target.closest("button[data-sort]");
       if (!b) return;
-      const t = b.closest("table").id === "ccmSecTbl" ? "sections" : "rues", k = b.dataset.sort, cur = detailTri[t];
-      detailTri[t] = { k, s: cur.k === k ? (cur.s === "asc" ? "desc" : "asc") : (k === "s" || k === "voie" ? "asc" : "desc") };
+      const id = b.closest("table").id, t = id === "ccmSecTbl" ? "sections" : id === "ccmIrisTbl" ? "iris" : "rues", k = b.dataset.sort, cur = detailTri[t];
+      detailTri[t] = { k, s: cur.k === k ? (cur.s === "asc" ? "desc" : "asc") : (k === "s" || k === "voie" || k === "nom" ? "asc" : "desc") };
       dessinerDetail();
     });
 

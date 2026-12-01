@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Pipeline « Données par commune » (lot 5) : DVF géolocalisé + DPE ADEME + indice INSEE-Notaires → data/communes/<dep>/<insee>.json
-// Usage : node scripts/communes/build.js [--deps 69,01] [--out data/communes] [--no-dpe] [--tolerer-dpe] [--years 2021,2022]
+// Usage : node scripts/communes/build.js [--deps 69,01] [--out data/communes] [--no-dpe] [--tolerer-dpe] [--no-iris] [--years 2021,2022]
 // Node 20+, aucune dépendance. Format de sortie : scripts/communes/FORMAT.md.
-// Une source dégradée (ADEME, INSEE, geo.api, fichier DVF absent ou tronqué) met le département en échec (code de sortie 1) :
+// Une source dégradée (ADEME, INSEE, geo.api, contours IRIS de l'IGN, fichier DVF absent ou tronqué) met le département en échec (code de sortie 1) :
 // on ne publie jamais en silence des données incomplètes.
 "use strict";
 const fs = require("node:fs");
@@ -22,6 +22,13 @@ const GEO_URL = "https://geo.api.gouv.fr/departements/";
 const ESSAIS = 3;
 const ATTENTE_MS = [5000, 20000, 60000, 120000];
 const ESSAIS_INSEE = 5; // l'API BDM de l'INSEE a des coupures de quelques minutes : 5 essais ≈ 3 min 25 s d'attente cumulée
+// Contours IRIS de l'IGN (Licence Ouverte 2.0), WFS de la Géoplateforme, GeoJSON en longitude / latitude (WGS 84), paginé et trié.
+const IGN_WFS = "https://data.geopf.fr/wfs/ows";
+const IGN_COUCHE = "STATISTICALUNITS.IRIS:contours_iris";
+const IGN_PAGE = 5000;
+const ESSAIS_IGN = 5;   // comme l'INSEE : une coupure de quelques minutes ne doit pas faire échouer le département
+const IGN_REPRISES = 3; // reprises d'une page entière (requête + lecture du corps + validation)
+const IRIS_MAX_REJETES = 0.01; // part maximale de contours hors type Z inexploitables (code, géométrie, doublon)
 
 // Départements : 01…95 (2A, 2B), 971–974. Alsace-Moselle (57, 67, 68) et Mayotte (976) n'ont pas de fichiers DVF.
 const SANS_DVF = new Set(["57", "67", "68", "976"]);
@@ -49,13 +56,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---- Arguments -----------------------------------------------------------------------------------------------------------
 function parseArgs(argv) {
-  const o = { deps: null, out: "data/communes", dpe: true, tolererDpe: false, years: null };
+  const o = { deps: null, out: "data/communes", dpe: true, tolererDpe: false, years: null, iris: true };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--deps") o.deps = String(argv[++i] || "").split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
     else if (a === "--out") { o.out = argv[++i]; if (!o.out) throw new Error("--out sans valeur"); }
     else if (a === "--no-dpe") o.dpe = false;
     else if (a === "--tolerer-dpe") o.tolererDpe = true;
+    else if (a === "--no-iris") o.iris = false; // développement local : meta.json marqué sansIris, publication refusée par garde.js
     else if (a === "--years") o.years = String(argv[++i] || "").split(",").map(Number).filter(Boolean);
     else if (a === "-h" || a === "--help") o.aide = true;
     else throw new Error("Argument inconnu : " + a);
@@ -68,6 +76,7 @@ function parseArgs(argv) {
 const reseau = {
   delaiAdeme: 500, // pause entre deux pages ADEME
   attentesMs: ATTENTE_MS, // pauses entre deux essais de fetchRetry (les tests les mettent à 0)
+  ignEnPanne: null,       // message du premier échec du WFS IGN dans l'exécution (les départements suivants échouent aussitôt)
 
   // fetch avec reprises (3 essais par défaut, attente croissante). 404 → null. Les autres erreurs sont relancées après les essais.
   async fetchRetry(url, { timeout = 120000, label = url, method = "GET", essais = ESSAIS } = {}) {
@@ -154,6 +163,56 @@ const reseau = {
     throw new Error(`DVF ${annee}/${dep} : ${derniere && derniere.message}`);
   },
 
+  // Contours IRIS du département (WFS IGN, pages de IGN_PAGE triées par code_iris). → [features GeoJSON].
+  // Réponse invalide, vide, ou nombre de contours lus différent de numberMatched (lecture tronquée, données modifiées
+  // pendant la pagination) → erreur : le département échoue plutôt que de publier des fichiers sans quartiers.
+  async contoursIris(dep) {
+    // Une page : requête (fetchRetry, ESSAIS_IGN essais) ET lecture du corps (coupure pendant la lecture, exception XML servie
+    // en 200…) reprises ensemble jusqu'à IGN_REPRISES fois : un incident passager ne doit pas faire échouer le département.
+    // IGN déjà en échec plus tôt dans cette exécution : échec immédiat (sinon ≈ 3 × 5 essais par département et un groupe
+    // de la matrice dépasserait la limite de durée du job, journal perdu ; rien ne serait publié de toute façon).
+    if (reseau.ignEnPanne) throw new Error(`IGN IRIS ${dep} : non interrogé, WFS en échec plus tôt dans cette exécution (${reseau.ignEnPanne})`);
+    const page = async start => {
+      const q = new URLSearchParams({ SERVICE: "WFS", VERSION: "2.0.0", REQUEST: "GetFeature", TYPENAMES: IGN_COUCHE,
+        outputFormat: "application/json", propertyName: "code_insee,code_iris,nom_iris,type_iris,geometrie", sortBy: "code_iris",
+        count: String(IGN_PAGE), startIndex: String(start), CQL_FILTER: `code_insee LIKE '${dep}%'` });
+      let derniere;
+      for (let k = 0; k < IGN_REPRISES; k++) {
+        try {
+          // délai de 90 s par requête : une page fait au plus ≈ 3 Mo et arrive d'ordinaire en moins d'une seconde
+          const res = await reseau.fetchRetry(`${IGN_WFS}?${q}`, { timeout: 90000, label: `IGN IRIS ${dep} (${start})`, essais: ESSAIS_IGN });
+          if (!res) throw new Error(`IGN IRIS ${dep} : réponse 404`);
+          let j;
+          try { j = await res.json(); } catch { throw new Error(`IGN IRIS ${dep} : réponse illisible`); }
+          if (!j || !Array.isArray(j.features)) throw new Error(`IGN IRIS ${dep} : réponse sans contours`);
+          const nm = Number(j.numberMatched);
+          if (j.numberMatched == null || j.numberMatched === "" || !Number.isInteger(nm) || nm < 0) throw new Error(`IGN IRIS ${dep} : nombre total de contours absent (numberMatched)`);
+          return { features: j.features, total: nm };
+        } catch (e) {
+          derniere = e;
+          if (k < IGN_REPRISES - 1) { warn(`${e.message}, nouvel essai dans ${reseau.attentesMs[k] / 1000} s`); await sleep(reseau.attentesMs[k]); }
+        }
+      }
+      reseau.ignEnPanne = derniere && derniere.message || "erreur";
+      throw derniere;
+    };
+    // Pagination sur le total annoncé (numberMatched obligatoire) en avançant du nombre de contours reçus : un plafond de page
+    // du serveur inférieur à IGN_PAGE ne tronque pas la lecture.
+    const feats = [];
+    let total = null;
+    for (;;) {
+      const r = await page(feats.length);
+      if (total == null) total = r.total;
+      else if (r.total !== total) throw new Error(`IGN IRIS ${dep} : nombre de contours modifié pendant la lecture (${total} → ${r.total})`);
+      for (const f of r.features) feats.push(f);
+      if (feats.length >= total) break;
+      if (!r.features.length) throw new Error(`IGN IRIS ${dep} : lecture tronquée (${feats.length} contours sur ${total})`);
+    }
+    if (!feats.length) throw new Error(`IGN IRIS ${dep} : aucun contour`);
+    if (feats.length !== total) throw new Error(`IGN IRIS ${dep} : lecture incohérente (${feats.length} contours pour ${total} annoncés)`);
+    return feats;
+  },
+
   // DPE du département, filtrés et regroupés par commune (seulement celles de `communes`). → Map insee → [dpe compact].
   // Lecture tronquée (moins de lignes que `total`) → erreur.
   async lireDpe(dep, communes, dateMax) {
@@ -237,6 +296,22 @@ async function traiterDepartement(dep, o, annees, genere) {
     }
   }
 
+  // 3 bis. contours IRIS (échec : le département échoue, avant les téléchargements ADEME ; --no-iris : développement local seulement)
+  let indexIris = new Map(), irisMs = 0;
+  if (o.iris !== false && retenues.size) {
+    const ti = Date.now();
+    const feats = await reseau.contoursIris(dep);
+    const st = {};
+    indexIris = A.indexIris(feats, st);
+    irisMs = Date.now() - ti;
+    // Contours anormaux (format modifié, géométries absentes, aucun IRIS découpé) : échec plutôt que des fichiers v3 « sans quartiers »
+    // que le contrôle mensuel ne régénérerait plus (même version). Tout département compte au moins une commune découpée (préfecture).
+    if (!st.nonZ || !indexIris.size) throw new Error(`IGN IRIS ${dep} : aucun IRIS découpé exploitable (${st.contours} contours, ${st.nonZ} hors type Z, ${st.rejetes} rejetés)`);
+    if (st.rejetes > Math.max(2, st.nonZ * IRIS_MAX_REJETES)) throw new Error(`IGN IRIS ${dep} : ${st.rejetes} contours inexploitables sur ${st.nonZ} (code, géométrie ou doublon)`);
+    log(`  IRIS ${dep} : ${feats.length} contours, ${indexIris.size} communes découpées (${hms(irisMs)})`);
+    sampleMem();
+  }
+
   // 4. DPE ADEME du département (une seule fois), aux dates utiles : DPE établis au plus tard 1 mois après la dernière vente
   let dpes = new Map();
   if (o.dpe && retenues.size) {
@@ -249,29 +324,48 @@ async function traiterDepartement(dep, o, annees, genere) {
     sampleMem();
   }
 
-  // 5. agrégation et écriture
-  const dir = path.join(o.out, dep);
-  fs.mkdirSync(dir, { recursive: true });
-  let nbFichiers = 0, octets = 0, nbVV = 0;
+  // 5. agrégation (en mémoire), contrôle de l'affectation aux IRIS, puis écriture : rien n'est écrit si le contrôle échoue
+  const ta = Date.now();
+  const aggs = [];
+  let nbVV = 0, nbIris = 0, irisPublies = 0, irisVentes = 0, irisHors = 0, octetsIris = 0;
   for (const [insee, e] of [...parCommune].sort()) {
     if (!retenues.has(insee)) continue;
     const z = zonesCommune.get(insee);
     const agg = A.aggregateCommune({ insee, nom: e.nom, dep, sales: e.sales, dpes: dpes.get(insee) || null,
-      indices: { A: indices.get(z.A.idbank), M: indices.get(z.M.idbank) }, zones: z, periode, genere });
+      indices: { A: indices.get(z.A.idbank), M: indices.get(z.M.idbank) }, zones: z, periode, genere, iris: indexIris.get(insee) || null });
     if (!agg) continue;
+    if (agg.valeurVerte) nbVV++;
+    if (agg.irisCouverture) {
+      const cv = agg.irisCouverture;
+      nbIris++; irisPublies += cv.publies; irisVentes += cv.ventes; irisHors += cv.hors;
+      // commune mal couverte (code de commune DVF ≠ millésime IGN, commune nouvelle…) : signalée, le contrôle global reste départemental
+      if (cv.ventes >= 50 && cv.hors / cv.ventes > 1 - A.IRIS_MIN_AFFECTATION) warn(`IRIS ${insee} : ${cv.hors} ventes hors contours sur ${cv.ventes}`);
+      octetsIris += Buffer.byteLength(JSON.stringify(agg.iris));
+    }
+    aggs.push([insee, agg]);
+  }
+  const affectation = irisVentes ? 1 - irisHors / irisVentes : 1;
+  if (irisVentes >= 100 && affectation < A.IRIS_MIN_AFFECTATION)
+    throw new Error(`IRIS ${dep} : ${(affectation * 100).toFixed(1)} % seulement des ventes des communes découpées affectées à un IRIS (minimum ${A.IRIS_MIN_AFFECTATION * 100} %) : contours incohérents`);
+  const dir = path.join(o.out, dep);
+  fs.mkdirSync(dir, { recursive: true });
+  let nbFichiers = 0, octets = 0;
+  for (const [insee, agg] of aggs) {
     const json = JSON.stringify(agg);
     fs.writeFileSync(path.join(dir, insee + ".json"), json);
     nbFichiers++; octets += Buffer.byteLength(json);
-    if (agg.valeurVerte) nbVV++;
   }
-  log(`  ${dep} : ${nbFichiers} fichiers (${mo(octets)}), ${nbVV} avec valeur verte, ${hms(Date.now() - t)}`);
-  return { dep, ok: true, communes: nbFichiers, ventes: sales.length, octets, periode };
+  if (o.iris !== false) log(`  IRIS ${dep} : ${nbIris} communes, ${irisPublies} IRIS publiés, ${(affectation * 100).toFixed(1)} % des ventes affectées (${irisHors} hors contours), ${mo(octetsIris)} de champ iris`);
+  log(`  ${dep} : ${nbFichiers} fichiers (${mo(octets)}), ${nbVV} avec valeur verte, agrégation ${hms(Date.now() - ta)}, total ${hms(Date.now() - t)}`);
+  return { dep, ok: true, communes: nbFichiers, ventes: sales.length, octets, periode,
+    iris: { communes: nbIris, publies: irisPublies, ventes: irisVentes, hors: irisHors, octets: octetsIris, ms: irisMs } };
 }
 
 // ---- meta.json -----------------------------------------------------------------------------------------------------------
 // Recalculé en scannant le dossier de sortie. source : signature DVF ; null → on garde celle du meta existant ;
 // garderSource : on garde celle du meta existant même si `source` est fourni (exécution partielle locale).
-function ecrireMeta(out, genere, periodes, source = null, { garderSource = false } = {}) {
+// sansIris : données produites avec --no-iris (développement) ; marqué dans meta.json, garde.js en refuse la publication.
+function ecrireMeta(out, genere, periodes, source = null, { garderSource = false, sansIris = false } = {}) {
   const deps = fs.existsSync(out) ? fs.readdirSync(out, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort() : [];
   let communes = 0;
   const reels = [];
@@ -288,6 +382,7 @@ function ecrireMeta(out, genere, periodes, source = null, { garderSource = false
   fs.mkdirSync(out, { recursive: true });
   const meta = { v: A.FORMAT_VERSION, genere, periode, communes, departements: reels };
   if (src) meta.source = src;
+  if (sansIris || (prev.sansIris && garderSource)) meta.sansIris = true; // un partiel local fusionné avec un dossier sans IRIS le reste
   fs.writeFileSync(fichierMeta, JSON.stringify(meta));
   return { communes, departements: reels.length };
 }
@@ -296,7 +391,7 @@ function ecrireMeta(out, genere, periodes, source = null, { garderSource = false
 async function main(argv = process.argv.slice(2)) {
   const o = parseArgs(argv);
   o.cacheInsee = new Map();
-  if (o.aide) { console.log("node scripts/communes/build.js [--deps 69,01] [--out data/communes] [--no-dpe] [--tolerer-dpe] [--years 2021,2022]"); return 0; }
+  if (o.aide) { console.log("node scripts/communes/build.js [--deps 69,01] [--out data/communes] [--no-dpe] [--tolerer-dpe] [--no-iris] [--years 2021,2022]"); return 0; }
   const deps = o.deps && o.deps.length ? o.deps : tousDepartements();
   const genere = new Date().toISOString().slice(0, 10);
   log(`Départements : ${deps.length} (${deps.join(",")}) ; sortie : ${o.out} ; DPE : ${o.dpe ? (o.tolererDpe ? "oui (tolérés absents)" : "oui") : "non"}`);
@@ -315,7 +410,7 @@ async function main(argv = process.argv.slice(2)) {
   const vides = resultats.filter(r => r.vide);
   const total = resultats.reduce((s, r) => s + r.communes, 0);
   const octets = resultats.reduce((s, r) => s + r.octets, 0);
-  const meta = ecrireMeta(o.out, genere, resultats.filter(r => r.periode).map(r => r.periode), source, { garderSource: !!o.deps });
+  const meta = ecrireMeta(o.out, genere, resultats.filter(r => r.periode).map(r => r.periode), source, { garderSource: !!o.deps, sansIris: o.iris === false });
   sampleMem();
   log("== Récapitulatif ==");
   log(`${resultats.length - echecs.length - vides.length} départements traités, ${vides.length} sans données DVF, ${echecs.length} en échec`);

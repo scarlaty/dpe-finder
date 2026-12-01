@@ -304,6 +304,17 @@ test("verdict commune : repli sur les ventes récentes, cas impossibles et prix 
   assert.equal(mkExtrait({ nimporte: "quoi" }), null);
 });
 
+test("agrégats au format v3 (quartiers IRIS, lot 9 bis) : même extrait et même verdict qu'en v2, champ iris non conservé", () => {
+  const v2 = commune();
+  const v3 = { ...v2, v: 3, iris: [{ c: "693830101", nom: "Part-Dieu 1", t: "H", A: { n: 120, med: 9999, p25: 9000, p75: 11000, medNow: 9999, nNow: 120, recent: { n: 40, med: 9999 } } }],
+    irisCouverture: { iris: 25, publies: 1, ventes: 6000, hors: 3 } };
+  const e2 = mkExtrait(v2), e3 = mkExtrait(v3);
+  assert.deepEqual(e3, e2);
+  assert.equal(e3.iris, undefined); assert.equal(e3.irisCouverture, undefined);
+  const a = { type: "appartement", surface: 50, dpe: "G", prix: 210000 };
+  assert.deepEqual(mkVerdict(a, e3), mkVerdict(a, e2));
+});
+
 // ---------------------------------------------------------------------------
 test("liens vers le site : #/estimer relu par estParseQuery, #/dpe avec les champs du formulaire", () => {
   const { estParseQuery } = require("../js/estimer.js");

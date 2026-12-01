@@ -214,7 +214,40 @@ test("ccmTrierListe et ccmInfra : sections et rues d'une commune", () => {
   const t = C.ccmTrierListe([{ s: "B", med: 2 }, { s: "A", med: null }, { s: "C", med: 3 }], "med", "desc");
   assert.deepEqual(t.map(x => x.s), ["C", "B", "A"]);
   assert.deepEqual(C.ccmTrierListe([{ s: "000AB" }, { s: "000A" }, { s: "000AA" }], "s", "asc").map(x => x.s), ["000A", "000AA", "000AB"]);
-  assert.deepEqual(C.ccmInfra(null, "M"), { sections: [], rues: [] });
+  assert.deepEqual(C.ccmInfra(null, "M"), { iris: [], irisEtat: "a-regenerer", sections: [], rues: [] });
+});
+
+test("ccmInfra : quartiers IRIS (v3), commune non découpée (v3 sans iris), fichier v2 à régénérer", () => {
+  assert.ok(D.v < 3 && !D.iris); // fixture au format d'avant le lot 9 bis
+  const v2 = C.ccmInfra(D, "A");
+  assert.equal(v2.irisEtat, "a-regenerer"); assert.deepEqual(v2.iris, []);
+  const v3 = { ...D, v: 3, iris: [
+    { c: "693830101", nom: "Part-Dieu 1", t: "H", A: { n: 40, med: 4800, p25: 4200, p75: 5300, medNow: 4700, nNow: 40, recent: { n: 12, med: 4600 } }, M: { n: 2, med: null, p25: null, p75: null, medNow: null, nNow: 2, recent: { n: 0, med: null } } },
+    { c: "693830102", nom: "Part-Dieu 2", t: "A", M: { n: 6, med: 5100, p25: 5000, p75: 5300, medNow: 5000, nNow: 6, recent: { n: 1, med: null } } },
+    { c: "693830103", nom: "Bizarre", A: { n: 3, med: 999 } },               // incohérent (n < 5 avec médiane) : médiane masquée
+  ], irisCouverture: { iris: 30, publies: 3, ventes: 100, hors: 1 } };
+  const a = C.ccmInfra(v3, "A");
+  assert.equal(a.irisEtat, "ok");
+  assert.deepEqual(a.iris.map(z => z.c), ["693830101", "693830103"]);
+  assert.deepEqual(a.iris[0], { c: "693830101", nom: "Part-Dieu 1", n: 40, med: 4800, medNow: 4700 });
+  assert.equal(a.iris[1].med, null);
+  assert.deepEqual(C.ccmInfra(v3, "M").iris.map(z => z.n), [2, 6]);
+  assert.equal(C.ccmInfra({ ...D, v: 3 }, "A").irisEtat, "non-decoupee");
+  // les sections et les rues ne changent pas entre v2 et v3
+  assert.deepEqual(a.sections, v2.sections); assert.deepEqual(a.rues, v2.rues);
+  // le tableau principal lit v3 comme v2 (champs additionnels ignorés)
+  assert.deepEqual(C.ccmLignes([{ code: "69383", statut: "ok", data: v3 }], "AM").map(r => [r.med, r.n, r.evo1 && r.evo1.pct]),
+    C.ccmLignes([{ code: "69383", statut: "ok", data: D }], "AM").map(r => [r.med, r.n, r.evo1 && r.evo1.pct]));
+  // tableau du détail : prix actualisé formaté, lignes sous 30 ventes grisées
+  const h = C.ccmPetitTableHtml("ccmIrisTbl", a.iris, [{ k: "nom", lab: "Quartier (IRIS)" }, { k: "n", lab: "Ventes" }, { k: "med", lab: "Prix" }, { k: "medNow", lab: "Actualisé" }], "med", "desc", "x");
+  assert.match(h, /4\s700 €\/m²/);
+  assert.match(h, /<tr class="ccmfaible"><th scope="row" data-label="Quartier \(IRIS\)">Bizarre/);
+  assert.match(h, /<tr><th scope="row" data-label="Quartier \(IRIS\)">Part-Dieu 1/);
+  // tri par prix : moins de 30 ventes après les autres ; par ventes : ordre brut
+  const l = [{ nom: "petit", n: 11, med: 9000 }, { nom: "gros", n: 300, med: 4000 }, { nom: "moyen", n: 40, med: 5000 }];
+  assert.deepEqual(C.ccmTrierListe(l, "med", "desc").map(x => x.nom), ["moyen", "gros", "petit"]);
+  assert.deepEqual(C.ccmTrierListe(l, "med", "asc").map(x => x.nom), ["gros", "moyen", "petit"]);
+  assert.deepEqual(C.ccmTrierListe(l, "n", "asc").map(x => x.nom), ["petit", "moyen", "gros"]);
 });
 
 test("ccmCsv : en-têtes, virgule décimale, statuts, injection de formule neutralisée", () => {
