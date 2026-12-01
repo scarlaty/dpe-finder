@@ -287,7 +287,11 @@ async function verdictReperes({ insee, ll, type, el, actif = () => true, replier
   poser(verdictReperesHtml({ data, type, chargement: true, replier }));
   let iris = null, irisErr = false;
   try { iris = await verdictIrisDuPoint(ll, insee); } catch (e) { irisErr = true; console.warn("IRIS du bien", e); }
-  if (actif()) poser(verdictReperesHtml({ data, type, iris, irisErr, replier }));
+  if (!actif()) return;
+  // Bloc « Détails » ouvert ou focalisé pendant la recherche de l'IRIS : état et focus conservés au remplacement.
+  const garder = typeof mdetGarder === "function" ? mdetGarder(el) : null;
+  poser(verdictReperesHtml({ data, type, iris, irisErr, replier }));
+  if (garder) garder();
 }
 
 // Ajustement DPE pour un bien. mode : "r" = valeur verte du rayon calculée (requête ADEME si besoin) ; "c" = commune seulement ;
