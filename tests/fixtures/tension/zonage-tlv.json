@@ -1,0 +1,100 @@
+{
+ "source": "API data.gouv.fr, réponses réelles du 01/12/2026 (réduites)",
+ "jeu": {
+  "resources": [
+   {
+    "id": "5eec69e0-d8d4-43cf-8563-315b463e9e7f",
+    "format": "pdf",
+    "title": "Décret n°2025-1267 du 22 décembre 2025 modifiant le décret n°2013-392 du 10 mai 2013",
+    "last_modified": "2025-12-30T09:27:00.071000+00:00"
+   },
+   {
+    "id": "efe71da1-15f8-4526-bcb8-5b9a9419c58c",
+    "format": "csv",
+    "title": "Zonage TLV",
+    "last_modified": "2025-12-30T09:48:00.475000+00:00"
+   }
+  ]
+ },
+ "header": [
+  "CODGEO25",
+  "DEP",
+  "LIBGEO",
+  "Code EPCI",
+  "Libellé EPCI",
+  "Zonage TLV 2013",
+  "Zonage TLV 2023",
+  "Zonage TLV post décret 22/12/2025"
+ ],
+ "lignes": {
+  "26274": {
+   "__id": 9185,
+   "CODGEO25": "26274",
+   "DEP": "26",
+   "LIBGEO": "Rochefourchat",
+   "Code EPCI": "CC du Diois",
+   "Libellé EPCI": "242600534",
+   "Zonage TLV 2013": "Non TLV",
+   "Zonage TLV 2023": "3. Non tendue",
+   "Zonage TLV post décret 22/12/2025": "3. Non tendue"
+  },
+  "59350": {
+   "__id": 22087,
+   "CODGEO25": "59350",
+   "DEP": "59",
+   "LIBGEO": "Lille",
+   "Code EPCI": "Métropole Européenne de Lille",
+   "Libellé EPCI": "200093201",
+   "Zonage TLV 2013": "TLV",
+   "Zonage TLV 2023": "1. Zone tendue",
+   "Zonage TLV post décret 22/12/2025": "1. Zone tendue"
+  },
+  "74037": {
+   "__id": 28947,
+   "CODGEO25": "74037",
+   "DEP": "74",
+   "LIBGEO": "Boëge",
+   "Code EPCI": "CC de la Vallée Verte",
+   "Libellé EPCI": "247400047",
+   "Zonage TLV 2013": "TLV",
+   "Zonage TLV 2023": "1. Zone tendue",
+   "Zonage TLV post décret 22/12/2025": "3. Non tendue"
+  },
+  "75056": {
+   "__id": 29195,
+   "CODGEO25": "75056",
+   "DEP": "75",
+   "LIBGEO": "Paris",
+   "Code EPCI": "Métropole du Grand Paris",
+   "Libellé EPCI": "200054781",
+   "Zonage TLV 2013": "TLV",
+   "Zonage TLV 2023": "1. Zone tendue",
+   "Zonage TLV post décret 22/12/2025": "1. Zone tendue"
+  },
+  "01045": {
+   "__id": 41,
+   "CODGEO25": "01045",
+   "DEP": "01",
+   "LIBGEO": "Birieux",
+   "Code EPCI": "CC de la Dombes",
+   "Libellé EPCI": "200069193",
+   "Zonage TLV 2013": "Non TLV",
+   "Zonage TLV 2023": "2. Zone touristique et tendue",
+   "Zonage TLV post décret 22/12/2025": "2. Zone touristique et tendue"
+  }
+ },
+ "absent": {
+  "data": [],
+  "links": {
+   "profile": "https://tabular-api.data.gouv.fr/api/resources/efe71da1-15f8-4526-bcb8-5b9a9419c58c/profile/",
+   "swagger": "https://tabular-api.data.gouv.fr/api/resources/efe71da1-15f8-4526-bcb8-5b9a9419c58c/swagger/",
+   "next": null,
+   "prev": null
+  },
+  "meta": {
+   "page": 1,
+   "page_size": 1,
+   "total": 0
+  }
+ }
+}
