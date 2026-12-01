@@ -54,47 +54,47 @@ Une annonce immobilière affiche une consommation, des émissions de GES, une su
 
 | | |
 |---|---|
-| ![Ventes DVF autour du bien : prix au m² constaté et actualisé, estimation ajustée selon l'étiquette DPE, verdict d'annonce](docs/captures/03-marche.png) | Ventes réelles **DVF** dans un rayon de 150 à 500 m, **surface Carrez** quand elle existe, prix d'un parking ou d'une cave du secteur.<br><br>Prix **constaté** (à la date de chaque vente) et prix **actualisé** avec l'indice INSEE-Notaires, **estimation** avec fourchette (le même moteur que l'onglet Estimer, bouton « Estimer ce bien »), **verdict d'annonce** (prix demandé sous, dans ou au-dessus de la fourchette), détection de la **vente probable du bien** lui-même. |
-| ![Rendement locatif et effet de l'étiquette DPE sur les prix](docs/captures/04-valeur-verte.png) | **Rendement locatif** (Carte des loyers), autres marchés (VEFA, enchères, terrains, locaux commerciaux).<br><br>**Effet de l'étiquette sur les prix** : chaque vente du rayon est rapprochée de son DPE, puis comparée par groupe A–C / D–E / F–G, avec des seuils d'échantillon explicites. |
+| ![Ventes DVF autour du bien : prix au m² constaté et actualisé, estimation ajustée selon l'étiquette DPE, verdict d'annonce](docs/captures/03-marche.png) | Ventes réelles **DVF** dans un rayon de 150 à 500 m, **surface Carrez** quand elle existe, prix d'un parking ou d'une cave du secteur.<br><br>Prix **constaté** (à la date de chaque vente) et prix **actualisé** avec l'indice INSEE-Notaires, **estimation** avec fourchette (le même moteur que l'onglet Estimer, bouton « Estimer ce bien »), **verdict d'annonce** (prix demandé sous, dans ou au-dessus de la fourchette), détection de la **vente probable du bien** lui-même. Les ventes au prix au m² **atypique** sont signalées et écartées du calcul ; les **prix du quartier IRIS du bien** (Géoplateforme de l'IGN) sont affichés à côté de ceux de la commune. |
+| ![Rendement locatif et effet de l'étiquette DPE sur les prix](docs/captures/04-valeur-verte.png) | **Rendement locatif** (Carte des loyers), autres marchés (VEFA, enchères, terrains, locaux commerciaux).<br><br>**Effet de l'étiquette sur les prix** : chaque vente du rayon est rapprochée de son DPE, puis comparée par groupe A–C / D–E / F–G, avec des seuils d'échantillon explicites ; l'écart retenu est mesuré **à surface comparable** (les groupes n'ont pas la même composition). |
 
 ### 4. Estimer un bien sans DPE
 
 ![Onglet Estimer : estimation pondérée, ajustement selon l'étiquette DPE, verdict d'annonce, carte et comparables à cocher](docs/captures/05-estimer.png)
 
-Adresse, type, surface, pièces, étiquette DPE et prix éventuel : les ventes voisines sont **pondérées** (distance, surface, ancienneté, pièces), actualisées, et chaque comparable peut être **coché ou décoché** avec recalcul immédiat. Un **ajustement selon l'étiquette DPE**, fondé sur l'écart de prix réellement constaté entre étiquettes (autour du bien ou dans la commune), est affiché à part et désactivable ; il n'est appliqué que si les échantillons suffisent et si l'écart est statistiquement significatif. L'**avis de valeur** s'imprime en PDF avec l'en-tête de l'agence.
+Adresse, type, surface, pièces, étiquette DPE et prix éventuel : les ventes voisines sont **pondérées** (distance, surface, ancienneté, pièces), actualisées, et chaque comparable peut être **coché ou décoché** avec recalcul immédiat. Les ventes **atypiques** (hors des barrières de Tukey sur le prix au m²) sont décochées par défaut et peuvent être recochées, et aucune vente ne pèse plus de 20 % de l'estimation (dès 10 comparables). Un **ajustement selon l'étiquette DPE**, fondé sur l'écart de prix constaté entre étiquettes **à surface et quartier IRIS comparables** (autour du bien ou dans la commune), est affiché à part et désactivable ; il n'est appliqué que si les échantillons suffisent (ventes et immeubles distincts) et si l'écart est statistiquement significatif, avec la réserve « corrélation observée, pas un effet causal ». L'**avis de valeur** s'imprime en PDF avec l'en-tête de l'agence.
 
 ### 5. Investir
 
 ![Onglet Investir : loyer estimé, rendements brut et net, repère communal, alerte DPE](docs/captures/06-investir.png)
 
-Loyer estimé selon le type et le nombre de pièces, **rendement brut et net** (frais de notaire, travaux, charges, taxe foncière), repère communal, rappel des **interdictions de louer** selon l'étiquette.
+Loyer estimé selon le type et le nombre de pièces, ramené **hors charges** (charges saisies, ou part récupérable de 70 % par défaut, hypothèse modifiable ; sinon libellé « charges comprises (approximation) »), **rendement brut et net** (frais de notaire, travaux, charges, taxe foncière), **repère communal** tiré des ventes DVF du site (médiane des 24 derniers mois et prix actualisé, les mêmes chiffres que l'onglet Commune), rappel des **interdictions de louer** selon l'étiquette.
 
-- **Encadrement des loyers** (Paris, Lyon-Villeurbanne, Lille-Hellemmes-Lomme, Bordeaux, Montpellier, Grenoble, Est Ensemble, Plaine Commune, Pays basque) : arrêté en vigueur à la date du jour, zone trouvée à partir de l'adresse (ou choisie, ou fourchette de toutes les zones), loyer de référence, majoré et minoré en €/m² **hors charges**, **plafond mensuel** = majoré × surface, mention du complément de loyer. Option « utiliser le plafond comme loyer » pour le rendement et le cash-flow. Statut juridique daté (prolongation de deux ans adoptée le 19/11/2026) ; seul l'arrêté préfectoral fait foi. Le même bloc figure sur la fiche du bien (onglet Marché), avec l'époque déduite du DPE et un lien vers Investir prérempli.
+- **Encadrement des loyers** (Paris, Lyon-Villeurbanne, Lille-Hellemmes-Lomme, Bordeaux, Montpellier, Grenoble, Est Ensemble, Plaine Commune, Pays basque) : arrêté en vigueur à la date du jour, zone trouvée à partir de l'adresse (ou choisie, ou fourchette de toutes les zones), loyer de référence, majoré et minoré en €/m² **hors charges**, **plafond mensuel** = majoré × surface, mention du complément de loyer. **Le loyer retenu est plafonné par défaut** (bas de la fourchette si la zone ou l'époque est inconnue), avec le badge « Au-dessus du plafond : +X € » ; case « Ignorer l'encadrement » pour garder le loyer estimé. Statut juridique daté et replié (expérimentation prolongée jusqu'en novembre 2028 par la loi du 21/11/2026) ; seul l'arrêté préfectoral fait foi. Le même bloc figure sur la fiche du bien (onglet Marché), avec l'époque déduite du DPE et un lien vers Investir prérempli.
 - **Zonage A/B/C** de la commune (repère de tension du marché).
 - **Tension locative** (bloc repliable) : zone tendue selon le zonage dit « TLV » du ministère (décret du 22/12/2025) et ses conséquences (préavis, taxe sur les logements vacants, encadrement de l'évolution des loyers à la relocation), part de logements vacants, de résidences secondaires, de résidences principales louées (dont HLM) et évolution de la population (recensement INSEE 2023), comparées à la ville (pour un arrondissement), au département et à la France. Aucun indice synthétique : ces chiffres ne mesurent ni les loyers ni le délai de relocation.
-- **Financement et fiscalité** (bloc repliable) : mensualité, assurance emprunteur, vacance, gestion, PNO, charges non récupérables, **cash-flow** et effort d'épargne, repères HCSF (35 %, 25 ans), impôt estimé et **rendement net-net** en micro-foncier, régime réel et micro-BIC meublé (barèmes des revenus 2026, datés et sourcés). Simulation simplifiée, hors situation personnelle : pas un conseil fiscal.
+- **Financement et fiscalité** (bloc repliable) : mensualité, assurance emprunteur, vacance, gestion, PNO, charges non récupérables, **cash-flow** et effort d'épargne, repères HCSF (35 %, 25 ans), impôt estimé et **rendement net-net** en micro-foncier, régime réel (déficit foncier imputable plafonné à 10 700 € ; plafond majoré de 21 400 € rappelé, non simulé), micro-BIC et **LMNP au réel** (amortissement du bâti hors terrain et du mobilier) ; barèmes des revenus 2026 datés et vérifiés sur les sources officielles. Simulation simplifiée, hors situation personnelle : pas un conseil fiscal.
 
 ### 6. Le marché d'une commune
 
 | | |
 |---|---|
 | ![Onglet Commune : prix médians et évolution trimestrielle](docs/captures/07-commune.png) | Prix médian récent et sur 5 ans, **évolution trimestrielle**, prix par nombre de pièces, **classement des rues**. |
-| ![Carte du prix au m² par section cadastrale et valeur verte de la commune](docs/captures/08-commune-carte.png) | **Carte du prix au m² par section cadastrale** et **valeur verte de la commune** : écart de prix selon l'étiquette DPE, calculé sur l'ensemble des ventes. |
+| ![Carte du prix au m² par section cadastrale et valeur verte de la commune](docs/captures/08-commune-carte.png) | **Carte du prix au m² par section cadastrale** et **valeur verte de la commune** : écart de prix selon l'étiquette DPE, calculé sur l'ensemble des ventes à surface et quartier IRIS comparables (format v4, après reconstruction des données). |
 
-**Prix par quartier (IRIS)** : dans les communes découpées par l'INSEE (en général 5 000 habitants et plus, arrondissements à Paris, Lyon, Marseille), un tableau triable donne pour chaque quartier IRIS le nombre de ventes, la médiane au m², la fourchette, le prix actualisé et la fiabilité (quartiers d'au moins 5 ventes ; lignes grisées sous 30). Les ventes sont rattachées au quartier par la position de leur parcelle (contours IGN, Licence Ouverte). Tant que les données en ligne n'ont pas été régénérées au format v3, le bloc l'indique.
+**Prix par quartier (IRIS)** : dans les communes découpées par l'INSEE (en général 5 000 habitants et plus, arrondissements à Paris, Lyon, Marseille), un tableau triable donne pour chaque quartier IRIS le nombre de ventes, la médiane au m², la fourchette, le prix actualisé et la fiabilité (quartiers d'au moins 5 ventes ; lignes grisées sous 30). Les ventes sont rattachées au quartier par la position de leur parcelle (contours IGN, Licence Ouverte). Boutons « ? » et [glossaire](https://scarlaty.github.io/dpe-finder/glossaire.html) pour les indicateurs (médiane actualisée, nombre effectif, valeur verte, R² ajusté…).
 
 **Tension locative** de la commune (le même bloc que dans Investir), avec en plus le **taux de rotation** : ventes par année complète rapportées au parc de logements.
 
-**Comparateur de communes** (`#/communes`, lien « Comparer plusieurs communes » de l'onglet) : communes choisies une à une ou toutes celles d'une intercommunalité (ex. Métropole Européenne de Lille), Paris, Lyon et Marseille étant détaillées par arrondissement ; une ligne par commune et par type (appartement, maison) avec la médiane au m² sur 24 mois, la fourchette, le nombre de ventes, l'**évolution sur 1 et 3 ans** et l'**écart à la médiane du groupe** pour repérer les secteurs sous le niveau des voisins (un prix bas n'est pas forcément une affaire). Tri sur toutes les colonnes, lignes de moins de 30 ventes signalées ou masquables, détail par quartier IRIS, par section cadastrale et par rue, export CSV, état dans l'URL.
+**Comparateur de communes** (`#/communes`, onglet « Comparer les communes » du menu) : communes choisies une à une ou toutes celles d'une intercommunalité (ex. Métropole Européenne de Lille), Paris, Lyon et Marseille étant détaillées par arrondissement ; une ligne par commune et par type (appartement, maison) avec la médiane au m² sur 24 mois, la fourchette, le nombre de ventes, l'**évolution sur 1 et 3 ans** et l'**écart à la médiane du groupe** pour repérer les secteurs sous le niveau des voisins (un prix bas n'est pas forcément une affaire). Tri sur toutes les colonnes, lignes de moins de 30 ventes signalées ou masquables, détail par quartier IRIS, par section cadastrale et par rue, export CSV, état dans l'URL.
 
 ### 7. Prospection et gisement de passoires
 
 | | |
 |---|---|
 | ![Onglet Prospection : DPE récents d'un secteur sur carte et en tableau](docs/captures/09-prospection.png) | **DPE récents** d'un secteur (7 à 90 jours), filtrés par type et étiquette, sur carte, en tableau et en CSV ; prospections enregistrées avec compteur de nouveautés. |
-| ![Gisement de passoires : valeur estimée avec décote, écart de valeur brut et écart net après travaux](docs/captures/10-passoires.png) | **Gisement de passoires** d'une commune : valeur estimée avec la décote constatée localement, **écart de valeur brut** (hors travaux) et, si vous saisissez un coût de travaux au m², **écart net** ; statut de location. |
+| ![Gisement de passoires : valeur estimée avec décote, écart de valeur brut et écart net après travaux](docs/captures/10-passoires.png) | **Gisement de passoires** d'une commune : valeur estimée avec la décote constatée localement (rapport brut des médianes F–G / D–E de la commune, pas encore à surface comparable), **écart de valeur brut** (hors travaux) et, si vous saisissez un coût de travaux au m², **écart net** ; statut de location. |
 
-> Rappel RGPD affiché dans l'outil : la distribution de courriers en boîtes aux lettres est permise ; le démarchage nominatif à partir de ces données est interdit. Les DPE ne contiennent aucun nom.
+> Mention RGPD affichée dans l'outil : un courrier adressé à partir de ces données doit informer le destinataire (identité, objet, origine des données) et lui permettre de s'opposer simplement ; tenir une liste d'opposition ; pas de rapprochement avec DVF ou des annonces (renvoi à la fiche CNIL sur la prospection par courrier postal). Les DPE n'ont pas de champ nominatif, mais leurs compléments d'adresse en contiennent parfois : ils sont filtrés à l'affichage.
 
 ### 8. Sur mobile
 
@@ -104,17 +104,18 @@ Loyer estimé selon le type et le nombre de pièces, **rendement brut et net** (
   <img src="docs/captures/12-mobile-fiche.png" alt="Fiche d'un bien sur mobile" width="260">
 </p>
 
-Interface pensée pour le téléphone : tableaux en cartes, cibles tactiles de 44 px, bandeau compact. Navigation au clavier et lecteurs d'écran pris en compte (onglets ARIA, libellés, tableaux équivalents aux graphiques).
+Interface pensée pour le téléphone : tableaux en cartes, cibles tactiles de 44 px, bandeau compact ; une fiche ouverte par lien direct s'affiche en premier (formulaire replié), onglets défilables signalés. Navigation au clavier et lecteurs d'écran pris en compte (lien d'évitement, onglets ARIA, libellés, tableaux équivalents aux graphiques, contrastes renforcés).
 
 *Captures réalisées à Lyon 3e ; les adresses sont volontairement floutées.*
 
 ### 9. Extension navigateur (Leboncoin, SeLoger, PAP)
 
-Sur une annonce de vente que vous consultez, un panneau affiche le **prix au m² face aux ventes DVF de la commune** (médiane et moitié centrale des ventes, ajustement selon l'étiquette DPE comme sur le site), l'**historique des prix vus** sur votre ordinateur (baisses en € et en %), l'**ancienneté** de l'annonce (« en ligne depuis N jours », annonce remontée) et les **republications probables** (même empreinte DPE sous une autre annonce déjà vue), avec un bouton vers l'analyse complète dans DPE Finder.
+Sur une annonce de vente que vous consultez, un panneau affiche l'**écart du prix au m² à la médiane DVF de la commune** (« −12 % vs médiane commune », moitié centrale des ventes, ajustement selon l'étiquette DPE comme sur le site) et, en option, au **quartier IRIS** de l'annonce, l'**historique des prix vus** sur votre ordinateur (baisses en € et en %), l'**ancienneté** de l'annonce (« en ligne depuis N jours », annonce remontée) et les **republications probables** (même empreinte DPE sous une autre annonce déjà vue), avec un bouton vers l'analyse complète dans DPE Finder.
 
-- **Badges dans les résultats de recherche** (Leboncoin, SeLoger) : sous chaque annonce de la page affichée, position face au marché de la commune (« sous le marché −12 % », « dans la fourchette »…) et rappel de l'historique (annonce suivie, baisse depuis la première visite). Désactivables dans le menu.
-- **Section « Investir »** du panneau (repliée par défaut) : loyer d'annonce estimé, plafond de l'**encadrement des loyers** dans les communes encadrées (zone trouvée par la position de l'annonce si elle est précise), rendements brut et net, cash-flow avant impôt avec hypothèses modifiables, et bouton « Ouvrir dans Investir » prérempli.
-- **Vente DVF probable** : pour une annonce suivie placée à la rue près (Leboncoin avec adresse, PAP), recherche espacée dans les ventes DVF publiées, à partir de 4 mois après la publication ; une seule vente compatible donne « vendue probablement le … à … € (écart avec le dernier prix affiché) », avec un niveau de confiance. Désactivable dans le menu.
+- **Badges dans les résultats de recherche** (Leboncoin, SeLoger) : sous chaque annonce de la page affichée, écart à la médiane de la commune (« −12 % vs médiane commune »), position dans la fourchette et rappel de l'historique (annonce suivie, baisse depuis la première visite). Désactivables dans le menu.
+- **Section « Investir »** du panneau (repliée par défaut) : loyer d'annonce estimé, plafond de l'**encadrement des loyers** dans les communes encadrées (zone trouvée par la position de l'annonce si elle est précise ; loyer plafonné par défaut, comme sur le site), rendements brut et net, cash-flow avant impôt avec hypothèses modifiables, et bouton « Ouvrir dans Investir » prérempli.
+- **Vente DVF probable** : pour une annonce suivie placée à la rue près (Leboncoin avec adresse, PAP), recherche espacée dans les ventes DVF publiées, à partir de 4 mois après la publication ; une seule vente compatible donne « vendue probablement le … à … € (écart avec le dernier prix affiché) », avec un niveau de confiance. **Désactivée par défaut**, à activer dans le menu.
+- **Version 0.10.0** : quartier IRIS, section « Investir » et vente DVF sont des **fonctions facultatives** (autorisations demandées seulement quand vous les activez dans le menu) ; « Lecture partielle » signalée dans le panneau quand la page d'un portail semble avoir changé de format (compteur local dans le menu).
 
 L'extension lit seulement la page affichée, n'interroge jamais les portails et garde tout dans le navigateur. **Téléchargement (Chrome, Edge, Firefox) et guides d'installation : [page Extension navigateur](https://scarlaty.github.io/dpe-finder/extension.html)** (installation manuelle en mode développeur tant que l'extension n'est pas sur les magasins). Autorisations et limites : [extension/README.md](extension/README.md) · [confidentialité](https://scarlaty.github.io/dpe-finder/confidentialite.html).
 
@@ -149,16 +150,25 @@ flowchart LR
 | [Carte des loyers](https://www.data.gouv.fr/fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2024/) et rendement locatif (data.gouv) | Loyers, rendement (site et extension) | Licence Ouverte 2.0 |
 | [Registre national des copropriétés](https://www.data.gouv.fr/fr/datasets/registre-national-dimmatriculation-des-coproprietes/) | Syndic, lots | Licence Ouverte 2.0 |
 | [Géorisques](https://www.georisques.gouv.fr/) | Risques naturels et technologiques | Licence Ouverte 2.0 |
-| [IGN Géoplateforme](https://geoservices.ign.fr/), [API Carto cadastre](https://apicarto.ign.fr/api/doc/cadastre), [cadastre Etalab](https://cadastre.data.gouv.fr/) | Orthophotos, géocodage, parcelles, sections ; API Carto aussi dans l'extension (vente probable) | Licence Ouverte 2.0 |
+| [IGN Géoplateforme](https://geoservices.ign.fr/), [API Carto cadastre](https://apicarto.ign.fr/api/doc/cadastre), [cadastre Etalab](https://cadastre.data.gouv.fr/) | Orthophotos, géocodage, parcelles, sections, contours IRIS (quartier du bien, agrégats) ; API Carto aussi dans l'extension (vente probable) | Licence Ouverte 2.0 |
 | [geo.api.gouv.fr](https://geo.api.gouv.fr/) | Communes, départements | Licence Ouverte 2.0 |
-| [Panoramax](https://panoramax.fr/) | Photos de rue | Licence Ouverte 2.0 |
+| [Panoramax](https://panoramax.fr/) | Photos de rue | Licence propre à chaque photo (souvent Licence Ouverte 2.0 ou CC BY-SA 4.0) : auteur et licence affichés avec chaque photo |
 | [Zonage A/B/C](https://www.data.gouv.fr/fr/datasets/656715871172d08f8f680063/) (ministère du Logement, data.gouv) | Tension du marché de la commune | Licence Ouverte 2.0 |
 | [Zonage TLV](https://www.data.gouv.fr/datasets/liste-des-communes-selon-le-zonage-tlv-1) (ministère de la Transition écologique, data.gouv) | Zone tendue de la commune | Licence Ouverte 2.0 |
 | [Loyer Conforme – encadrement des loyers](https://loyerconforme.com/open-data/encadrement-des-loyers) (producteur privé, agrégation des arrêtés préfectoraux) | Loyers de référence, zones, arrêtés (site et extension) | **ODbL** — attribution « Loyer Conforme, ODbL » affichée dans l'application et l'extension |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Fond de plan | ODbL |
-| Esri World Imagery | Fond satellite | Conditions Esri |
+| Esri World Imagery | Fond satellite | Conditions d'utilisation d'Esri ; crédit « Powered by Esri &#124; Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community » |
 
 **Bon usage** : les fiches portent une balise `noindex` (conditions de réutilisation de DVF) ; aucune donnée personnelle n'est collectée ni transmise.
+
+---
+
+## Licence et mentions
+
+Code source © 2026 scarlaty, tous droits réservés ([LICENSE](LICENSE)) : consultable sur GitHub, aucune licence de réutilisation accordée. Les données
+affichées restent sous leurs licences propres (Licence Ouverte 2.0, ODbL, licences Panoramax, conditions Esri…), listées dans
+[mentions.html](https://scarlaty.github.io/dpe-finder/mentions.html) avec l'hébergeur, l'éditeur et la confidentialité du site (aucun cookie, stockage local, services
+appelés par le navigateur). Glossaire des indicateurs : [glossaire.html](https://scarlaty.github.io/dpe-finder/glossaire.html).
 
 ---
 
@@ -175,7 +185,7 @@ python -m http.server 8000    # puis http://localhost:8000
 
 ## Données par commune
 
-Les fichiers DVF par commune ne sont pas lisibles depuis un navigateur (pas d'en-tête CORS). Une GitHub Action précalcule donc des agrégats JSON par commune (prix au m² par trimestre, pièces, rues, sections cadastrales, quartiers IRIS, valeur verte DVF × DPE), publiés avec le site sous `data/communes/<dep>/<insee>.json`. Format : [`scripts/communes/FORMAT.md`](scripts/communes/FORMAT.md). Ces fichiers ne sont **jamais commités** dans la branche principale.
+Les fichiers DVF par commune ne sont pas lisibles depuis un navigateur (pas d'en-tête CORS). Une GitHub Action précalcule donc des agrégats JSON par commune (prix au m² par trimestre, pièces, rues, sections cadastrales, quartiers IRIS, valeur verte DVF × DPE avec son modèle à surface et quartier comparables ; format v4), publiés avec le site sous `data/communes/<dep>/<insee>.json`. Format : [`scripts/communes/FORMAT.md`](scripts/communes/FORMAT.md). Ces fichiers ne sont **jamais commités** dans la branche principale.
 
 **Fonctionnement**
 
@@ -197,19 +207,23 @@ python -m http.server 8000    # puis http://localhost:8000/#/commune?insee=69383
 
 `data/communes/` est ignoré par git. Options : `--deps 69,01` (défaut : tous, sauf 57, 67, 68, 976 qui n'ont pas de fichiers DVF), `--out`, `--no-dpe` (pas de valeur verte), `--tolerer-dpe` (essai local : produit sans valeur verte si l'ADEME échoue ; jamais utilisé par l'Action), `--no-iris` (essai local sans les contours IRIS : `meta.json` est marqué `sansIris` et `garde.js` en refuse la publication), `--years 2024,2025`. Le code de sortie est non nul si un département échoue (les autres sont traités, un récapitulatif est affiché).
 
-**Après un changement de version du format** (`FORMAT_VERSION`, ex. v3 du lot 9 bis : quartiers IRIS) : une fois la branche fusionnée dans `main`, **relancer le workflow « Données DVF par commune » à la main, champ « Départements » vide** (reconstruction complète ; une exécution partielle est refusée tant que l'archive publiée est dans l'ancien format). À défaut, le contrôle mensuel du 1er détecte la nouvelle version et reconstruit tout de lui-même. D'ici là, le site affiche les données de l'ancien format (sans quartiers).
+**Après un changement de version du format** (`FORMAT_VERSION`, ex. v3 du lot 9 bis : quartiers IRIS ; v4 : modèle de valeur verte) : une fois la branche fusionnée dans `main`, **relancer le workflow « Données DVF par commune » à la main, champ « Départements » vide** (reconstruction complète ; une exécution partielle est refusée tant que l'archive publiée est dans l'ancien format). À défaut, le contrôle mensuel du 1er détecte la nouvelle version et reconstruit tout de lui-même. D'ici là, le site affiche les données de l'ancien format (sans quartiers avant v3 ; sans ajustement selon l'étiquette depuis la commune avant v4).
 
 ---
 
 ## Développement
 
-Aucune étape de build : `index.html` charge des scripts classiques (`js/core.js`, `formulaires.js`, `cache.js`, `ademe.js`, `parse.js`, `rules.js`, `historique.js`, `travaux.js`, `energie.js`, `technique.js`, `risques.js`, `immeuble.js`, `indices.js`, `export.js`, `favoris.js`, `sauvegarde.js`, `router.js`, `search.js`, `parcelle.js`, `detail.js`, `market.js`, `natures.js`, `valeurverte.js`, `estimer.js`, `verdict.js`, `encadrement.js`, `tension.js`, `investir.js`, `prospection.js`, `passoires.js`, `commune.js`, `comparateur-communes.js`, dans l'ordre d'`index.html`) et les feuilles de style de `css/`.
+Aucune étape de build : `index.html` charge des scripts classiques (`js/core.js`, `attribution.js`, `glossaire.js`, `formulaires.js`, `cache.js`, `ademe.js`, `parse.js`, `rules.js`, `historique.js`, `travaux.js`, `energie.js`, `technique.js`, `risques.js`, `immeuble.js`, `indices.js`, `export.js`, `favoris.js`, `sauvegarde.js`, `router.js`, `search.js`, `parcelle.js`, `detail.js`, `market.js`, `natures.js`, `valeurverte.js`, `estimer.js`, `verdict.js`, `encadrement.js`, `tension.js`, `investir.js`, `prospection.js`, `passoires.js`, `commune.js`, `comparateur-communes.js`, dans l'ordre d'`index.html`) et les feuilles de style de `css/`.
 
 Les fonctions métier (lecture d'annonce, règles DPE et recalcul 2026, score, rapprochement vente ↔ DPE, pondération des comparables, rendements, agrégats par commune…) sont testées :
 
 ```bash
 node --test tests/*.test.js
 ```
+
+Ils sont lancés sur chaque pull request (`.github/workflows/tests.yml`) et avant chaque publication : un échec bloque le déploiement. Les tests de péremption (barèmes fiscaux, statut juridique de l'encadrement) échouent sur les PR une fois la date de revérification dépassée, et ne font qu'avertir à la publication (`PEREMPTION=avertir`, `tests/_peremption.js`), pour ne pas bloquer la publication mensuelle des données.
+
+Sécurité : `index.html` a une empreinte SRI sur les fichiers cdnjs et une CSP en `<meta>` ; tout nouveau service appelé par le navigateur doit être ajouté à la CSP (contrôlée automatiquement par `tests/site-ux-legal.test.js`) et au tableau de `mentions.html` (contrôlé seulement pour les services déjà recensés dans ce test : liste à compléter).
 
 Extension navigateur (`extension/`, sans bundler) : copies des modules purs du site dans `extension/lib/` à régénérer après un changement de `js/` (`node scripts/extension/sync.js`, vérifié par les tests), paquets Chrome et Firefox par `node scripts/extension/pack.js` (dossier `dist/`, ignoré par git), publiés avec le site par le workflow (`scripts/extension/publier.js` → `telechargements/`, page `extension.html`). Détails : [extension/README.md](extension/README.md).
 
@@ -222,8 +236,8 @@ Feuille de route : [ROADMAP.md](ROADMAP.md).
 - DPE établis depuis juillet 2021 pour la recherche (les plus anciens apparaissent dans l'historique).
 - Ventes DVF sur les 5 dernières années, avec environ 6 mois de décalage ; pas de DVF en Alsace-Moselle (livre foncier) ni à Mayotte.
 - Prix au m² calculé sur les ventes d'un seul logement ; le prix DVF inclut les dépendances vendues avec (option pour les déduire).
-- Loyers d'annonce, charges comprises, et non loyers signés. Encadrement des loyers : valeurs hors charges issues d'un agrégateur privé (Loyer Conforme), indicatives ; un territoire dont l'arrêté est échu affiche les dernières valeurs connues avec un avertissement.
+- Loyers d'annonce, charges comprises (ramenés hors charges dans Investir par les charges saisies ou une part récupérable supposée), et non loyers signés. Encadrement des loyers : valeurs hors charges issues d'un agrégateur privé (Loyer Conforme), indicatives ; un territoire dont l'arrêté est échu affiche les dernières valeurs connues avec un avertissement.
 - Tension locative : recensement au 1er janvier 2023, zonage TLV en géographie 2025 (seule la liste annexée au décret fait foi) ; rotation sous-estimée (ventes d'un seul logement, parc HLM compris). Comparateur : évolutions approchées à partir des médianes trimestrielles.
-- Extension : structure des pages de portails relevée sur peu d'exemples (PAP sur une seule page) ; la vente DVF retrouvée n'est qu'une correspondance probable, publiée environ 6 mois après la signature.
-- Fiscalité simplifiée : taux marginal saisi, première année, sans LMNP au réel ni plafond de déficit majoré pour rénovation énergétique.
+- Extension : structure des pages de portails relevée sur peu d'exemples (PAP sur une seule page), pas encore essayée sur de vraies pages ni sous Firefox ; la vente DVF retrouvée n'est qu'une correspondance probable, publiée environ 6 mois après la signature.
+- Fiscalité simplifiée : taux marginal saisi, première année ; hypothèses d'usage modifiables (part récupérable des charges, amortissement LMNP sur 30 et 7 ans) ; même loyer pour la location nue et meublée ; plafond majoré du déficit foncier (rénovation énergétique) non simulé.
 - Le champ « étage » de l'ADEME est souvent mal renseigné ; la couverture Panoramax est inégale hors des villes.

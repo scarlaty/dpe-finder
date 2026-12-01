@@ -12,9 +12,10 @@ Sur une annonce de vente **Leboncoin**, **SeLoger** ou **PAP** que vous consulte
   format » si la source structurée attendue manque sur une page chargée directement (adaptateur dégradé, compteur local dans le menu) ;
 - l'**écart du prix au m² à la médiane des ventes DVF**, toujours nommé : « −12 % vs médiane commune » (toute la commune), avec la
   moitié centrale des ventes (25 % – 75 %) et la position par rapport à elle, à partir des agrégats publiés avec le site
-  (`data/communes/…`, formats v2 et v3 ; ventes rattachées à un DPE, prix actualisés ; à défaut ventes des 24 derniers mois), ajustée
-  selon l'étiquette DPE avec les règles du site (écart significatif seulement) ; et, si l'annonce est placée à la rue près, que le
-  fichier de la commune (v3) a des prix par quartier et que la fonction facultative « Comparer au quartier » est activée,
+  (`data/communes/…`, formats v2 à v4 ; ventes rattachées à un DPE, prix actualisés ; à défaut ventes des 24 derniers mois), ajustée
+  selon l'étiquette DPE avec les règles du site (écart à surface et quartier comparables du format v4, significatif seulement ;
+  corrélation, pas un effet causal ; pas d'ajustement avec un fichier antérieur à v4) ; et, si l'annonce est placée à la rue près, que le
+  fichier de la commune (v3 ou plus) a des prix par quartier et que la fonction facultative « Comparer au quartier » est activée,
   « −8 % vs médiane quartier » (quartier IRIS de l'INSEE trouvé par la Géoplateforme de l'IGN à partir de la position arrondie) ;
   avec ses limites (honoraires, état du bien : **pas une expertise**) ;
 - **l'historique vu sur votre ordinateur** : prix à chaque visite, baisse cumulée (€ et %), « en ligne depuis N jours » (date de
