@@ -180,3 +180,56 @@ test("complément : étage seulement s'il est > 0 et absent du texte", () => {
   const a = row({ numero_etage_appartement: 0, numero_dpe: "a" }), b = row({ numero_etage_appartement: 1, numero_dpe: "b" });
   assert.equal(P.pasDedup([a, b]).rows.length, 2);
 });
+
+// ---- Décote sur le modèle v4 (valeurVerte.<type>.modele), comme la fiche (m3, suivi du 01/12/2026) ----
+// Modèle publié pour Lille, appartements (agrégats v4 reconstruits le 01/12/2026) : la fiche applique −7,0 % à un bien F.
+const MODELE_LILLE = { n: 2627, nAC: 590, nDE: 1844, nFG: 152, nAdrAC: 329, nAdrDE: 1057, nAdrFG: 121, bAC: 0.100443, bFG: -0.0530461,
+  vAC: 0.000118583, vFG: 0.000340348, cAF: 0.0000200135, pAC: 0.2269, pFG: 0.0579, bS: -0.134144, nZones: 89, nAdresses: 1432, nExclus: 43, zone: "iris" };
+const dataV4 = (modele = MODELE_LILLE) => ({
+  types: { A: { recent: { n: 4705, med: 3739, medNow: 3744, nNow: 4705 } } },
+  valeurVerte: { A: { actualise: true, modele, groupes: { AC: { n: 607, medNow: 3523 }, DE: { n: 1909, medNow: 3509 }, FG: { n: 160, medNow: 3370 }, tous: { n: 2676, medNow: 3508 } } } } });
+
+test("modèle v4 : même décote que la fiche (Lille ≈ −7 % pour F), écart avec le niveau D–E du modèle", () => {
+  const E = require("../js/estimer.js");
+  const d = dataV4(), c = P.pasContext(d, "A");
+  const fiche = E.estAjustementDpe("F", E.estGroupesCommune(d, "A"), "", "c");
+  assert.equal(fiche.statut, "ok");
+  assert.equal(c.methode, "modele");
+  assert.ok(Math.abs(c.decote.ratio - fiche.ratio) < 1e-12);
+  assert.equal(c.decote.pct, 7); // et non plus ≈ 4 % (rapport brut des médianes 3 370 / 3 509)
+  assert.equal(c.decote.pctDE, 5.2);
+  assert.equal(c.decote.zone, "iris");
+  assert.deepEqual([c.decote.nFG, c.decote.nDE], [152, 1844]);
+  // Niveau D–E : ratio × exp(−γ_FG) = exp(contraste D–E) (≈ −2 % de l'ensemble, comme la fiche d'un bien D).
+  assert.ok(Math.abs(c.decote.ratioDE - Math.exp(E.estContraste(E.estModeleDe(MODELE_LILLE), "DE").l)) < 1e-12);
+  assert.ok(Math.abs(c.gainM2 - 3744 * (c.decote.ratioDE - c.decote.ratio)) < 1e-9);
+  const r = P.pasEnrich(row({ surface_habitable_logement: 50 }), c);
+  assert.equal(r._valeur, 187200);
+  assert.equal(r._valeurDecote, Math.round(50 * 3744 * fiche.ratio));
+  assert.equal(r._gain, Math.round(50 * 3744 * c.decote.ratioDE) - r._valeurDecote);
+  assert.ok(r._gain > 0 && r._gain < r._valeur - r._valeurDecote); // niveau D–E sous la médiane de l'ensemble à Lille
+});
+
+test("modèle v4 : garde-fous de la fiche (adresses, significativité, signe, actualisation) ; pas de repli sur les médianes", () => {
+  const peuAdr = P.pasContext(dataV4({ ...MODELE_LILLE, nAdrFG: 5 }), "A");
+  assert.deepEqual([peuAdr.decote, peuAdr.gainM2, peuAdr.pasDeDecote, peuAdr.methode], [null, null, false, "modele"]);
+  assert.match(peuAdr.motif, /immeubles/);
+  const nonSig = P.pasContext(dataV4({ ...MODELE_LILLE, vFG: 0.01 }), "A");
+  assert.deepEqual([nonSig.decote, nonSig.pasDeDecote], [null, false]);
+  assert.match(nonSig.motif, /non significatif/);
+  const prime = P.pasContext(dataV4({ ...MODELE_LILLE, bFG: 0.03 }), "A");
+  assert.deepEqual([prime.decote, prime.gainM2, prime.pasDeDecote], [null, null, true]);
+  const peu = P.pasContext(dataV4({ ...MODELE_LILLE, nFG: 12 }), "A");
+  assert.deepEqual([peu.decote, peu.pasDeDecote], [null, false]);
+  const d = dataV4(); d.valeurVerte.A.actualise = false;
+  assert.equal(P.pasContext(d, "A").decote, null);
+  const s = dataV4(); delete s.types;
+  assert.deepEqual([P.pasContext(s, "A").decote, P.pasContext(s, "A").gainM2], [null, null]);
+});
+
+test("repli explicite sans modèle (données < v4) : rapport brut des médianes, signalé comme tel", () => {
+  const c = P.pasContext(data(), "A");
+  assert.deepEqual([c.methode, c.decote.methode, c.decote.ratioDE], ["medianes", "medianes", 1]);
+  const sans = P.pasContext({ types: data().types }, "A");
+  assert.deepEqual([sans.methode, sans.decote], [null, null]);
+});
