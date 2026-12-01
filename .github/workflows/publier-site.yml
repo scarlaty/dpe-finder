@@ -30,6 +30,14 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Aucun déploiement si un test échoue (copies extension/lib/, noms globaux, version de la page extension…).
+      - name: Tests
+        run: |
+          node scripts/extension/sync.js --check
+          node --test tests/*.test.js
       - name: Assembler le site
         run: |
           mkdir _site
@@ -39,9 +47,6 @@ jobs:
             --exclude '*.md' --exclude '.gitignore' \
             ./ _site/
           touch _site/.nojekyll
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       # Paquets de l'extension publiés dans _site/telechargements/ (le zip Chrome sert aussi à Edge) ; un échec arrête la publication.
       - name: Paquets de l'extension (téléchargements)
         run: |
