@@ -144,10 +144,61 @@ test("cash-flow : mensualité du site (capital = coût total − apport), vacanc
   const S = I.invParseQuery(lien.split("#/investir?")[1]);
   const calc = I.invCalcul(S, I.invNormLoyer(ROW), null, null);
   const fin = I.invFinancement({ cout: calc.rend.cout, apport: S.apport, taux: S.taux, duree: S.duree, assur: S.assur });
-  const lhc = I.invLoyerHC(calc.loyer.mensuel, S.charges, S.chnr);
-  const site = I.invCashFlow({ loyer: lhc.mensuel, vacance: S.vac, gestion: S.gest, pno: S.pno, chargesNR: lhc.chargesNR, taxe: S.taxe, credit: fin.total });
+  const L = calc.loyer; // loyer retenu hors charges (charges récupérables estimées) : celui de renderFin
+  const site = I.invCashFlow({ loyer: L.mensuel, vacance: S.vac, gestion: S.gest, pno: S.pno, chargesNR: L.chargesNR, taxe: S.taxe, credit: fin.total, recup: L.recupAn });
   const ext = R.rtCalcul(ANNONCE, ROW, { apport: "20000", charges: "1200", taxe: "900", taux: "3,9", duree: "25" });
   proche(ext.cf.avantImpot, site.avantImpot, 1e-9); proche(ext.rend.brut, calc.rend.brut); proche(ext.rend.net, calc.rend.net);
+});
+
+test("I1 parité réelle : le site relisant « Ouvrir dans Investir » calcule le même plafond (encCalculLarge) que le panneau", async () => {
+  // Position imprécise (zone inconnue), pièces lues, époque inconnue : fourchette des zones et des époques des deux côtés
+  const a = { ...ANNONCE, geoPrecis: false, annee: undefined };
+  const ctx = await ctxLille({});
+  const enc = R.rtEncadrement(ctx, a, {});
+  assert.equal(enc.statut, "ok"); assert.equal(enc.epoqueSource, "fourchette"); assert.ok(enc.plafondBas < enc.plafondHaut);
+  const S = I.invParseQuery(R.rtLienInvestir(a, { charges: "1200" }, enc).split("#/investir?")[1]);
+  assert.equal(S.epoque, ""); assert.equal(S.pieces, 2);
+  const site = E.encCalculLarge(ctx, { surf: S.surf, type: S.type, pieces: S.pieces, epoque: S.epoque, meuble: S.meuble, zone: S.zone });
+  assert.equal(site.epoqueFourchette, true);
+  proche(site.plafondBas, enc.plafondBas, 1e-6); proche(site.plafondHaut, enc.plafondHaut, 1e-6);
+  const cs = I.invCalcul(S, I.invNormLoyer(ROW), null, site), ce = R.rtCalcul(a, ROW, { charges: "1200" }, { enc });
+  proche(cs.loyer.mensuel, ce.loyer.mensuel, 1e-6); proche(cs.rend.brut, ce.rend.brut, 1e-9); proche(cs.rend.net, ce.rend.net, 1e-9);
+  // Pièces non lues : le site les estime d'après la surface, comme le panneau
+  const sansP = { ...a, pieces: undefined };
+  const encP = R.rtEncadrement(ctx, sansP, {});
+  const SP = I.invParseQuery(R.rtLienInvestir(sansP, {}, encP).split("#/investir?")[1]);
+  const siteP = E.encCalculLarge(ctx, { surf: SP.surf, type: SP.type, pieces: SP.pieces, epoque: SP.epoque, meuble: false, zone: "" });
+  assert.equal(siteP.piecesEstimees, true); proche(siteP.plafondBas, encP.plafondBas, 1e-6);
+  // Époque choisie : plafond de cette seule époque (identique à encCalcul)
+  const un = E.encCalculLarge(ctx, { surf: 45, type: "A", pieces: 2, epoque: "avant 1946", meuble: false, zone: "1" });
+  assert.equal(un.epoqueFourchette, false);
+  assert.equal(un.plafond, E.encCalcul(ctx, { surf: 45, type: "A", pieces: 2, epoque: "avant 1946", meuble: false, zone: "1" }).plafond);
+  assert.deepEqual(E.encCalculLarge(ctx, { surf: null, pieces: null }), { manque: ["pieces"] });
+});
+
+test("I1 extension : loyer retenu plafonné (bas de la fourchette), « ignorer l'encadrement », parité avec le site", () => {
+  // ANNONCE : 45 m², 16,2 €/m² charges comprises → 729 € CC ; charges de 1 200 €/an saisies → loyer hors charges estimé
+  const enc = { statut: "ok", plafond: null, plafondBas: 600, plafondHaut: 800, epoqueSource: "fourchette", zoneChoisie: "", meuble: false };
+  const c = R.rtCalcul(ANNONCE, ROW, { charges: "1200" }, { enc });
+  // 729 − 1 200 × 70 % / 12 = 659 € HC > 600 (bas de la fourchette, retenu par prudence)
+  proche(c.loyer.estimeHC, 45 * 16.2 - 70); assert.equal(c.loyer.mensuel, 600); assert.equal(c.loyer.source, "plafond");
+  proche(c.enc.depassement, 45 * 16.2 - 70 - 600); assert.equal(c.enc.fourchette, true);
+  proche(c.rend.brut, 600 * 12 / (210000 * 1.075) * 100);
+  // Même calcul que le site relisant le lien (plafond fourni par son propre bloc d'encadrement)
+  const S = I.invParseQuery(R.rtLienInvestir(ANNONCE, { charges: "1200" }, enc).split("#/investir?")[1]);
+  const site = I.invCalcul(S, I.invNormLoyer(ROW), null, { plafond: null, plafondBas: 600, plafondHaut: 800 });
+  proche(site.loyer.mensuel, c.loyer.mensuel); proche(site.rend.brut, c.rend.brut); proche(site.rend.net ?? 0, c.rend.net ?? 0);
+  // Ignorer l'encadrement : loyer estimé gardé, dépassement signalé, lien ignenc=1
+  const ig = R.rtCalcul(ANNONCE, ROW, { charges: "1200" }, { enc, ignorer: true });
+  proche(ig.loyer.mensuel, 45 * 16.2 - 70); assert.equal(ig.enc.ignore, true);
+  const lien = R.rtLienInvestir(ANNONCE, {}, enc, true);
+  assert.match(lien, /ignenc=1/); assert.equal(I.invParseQuery(lien.split("?")[1]).ignenc, true);
+  // Hors territoire ou encadrement non calculé : loyer non plafonné
+  assert.equal(R.rtCalcul(ANNONCE, ROW, {}, { enc: { statut: "hors" } }).loyer.mensuel, 45 * 16.2);
+  assert.equal(R.rtCalcul(ANNONCE, ROW, {}, { enc: { statut: "manque" } }).enc, null);
+  // Vacance : les charges récupérables du mois vacant restent au propriétaire (cash-flow identique à loyer CC − charges totales)
+  const v = R.rtCalcul(ANNONCE, ROW, { charges: "1200" });
+  proche(v.cf.avantImpot + v.fin.total, 45 * 16.2 * 11 / 12 - 1200 / 12, 1e-6);
 });
 
 test("lien « Ouvrir dans Investir » : hash relu par invParseQuery, coordonnées seulement si précises, lien autorisé", () => {
@@ -157,7 +208,7 @@ test("lien « Ouvrir dans Investir » : hash relu par invParseQuery, coordonnée
   const S = I.invParseQuery(lien.split("#/investir?")[1]);
   assert.equal(S.insee, "59350"); assert.equal(S.type, "A"); assert.equal(S.surf, 45); assert.equal(S.pieces, 2); assert.equal(S.prix, 210000);
   assert.equal(S.etiq, "D"); assert.equal(S.lat, LILLE.lat); assert.equal(S.lon, LILLE.lng); assert.equal(S.epoque, "avant 1946");
-  assert.equal(S.apport, 15000); assert.equal(S.taux, 4); assert.equal(S.duree, 25); assert.equal(S.frais, I.INV_FRAIS_DEFAUT); assert.equal(S.encl, false);
+  assert.equal(S.apport, 15000); assert.equal(S.taux, 4); assert.equal(S.duree, 25); assert.equal(S.frais, I.INV_FRAIS_DEFAUT); assert.equal(S.ignenc, false);
   assert.doesNotMatch(lien, /frais=|assur=|vac=/); // défauts omis comme sur le site
   // Position imprécise (centre de commune, centroïde SeLoger) : pas de coordonnées ; époque en fourchette : pas d'époque
   const S2 = I.invParseQuery(R.rtLienInvestir({ ...ANNONCE, geoPrecis: undefined }, {}, { ...enc, epoqueSource: "fourchette" }).split("?")[1]);

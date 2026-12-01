@@ -167,10 +167,29 @@ test("zonage A/B/C : libellé, colonne datée, arrondissements", () => {
 
 test("ENC_STATUT : statut juridique daté, sourcé, prolongation mentionnée", () => {
   assert.match(E.ENC_STATUT.verifie_le, /^\d{4}-\d{2}-\d{2}$/);
-  assert.match(E.ENC_STATUT.texte, /19 novembre 2026/);
+  assert.match(E.ENC_STATUT.texte, /loi n° 2026-1072 du 21 novembre 2026/);
   assert.match(E.ENC_STATUT.texte, /2028/);
+  assert.match(E.ENC_STATUT.resume, /2028/);
   assert.match(E.ENC_STATUT.source, /^https:\/\//);
   assert.equal(E.ENC_ATTRIBUTION, "Loyer Conforme, ODbL");
+});
+
+test("ENC_STATUT : péremption — revérifier le statut juridique de l'encadrement tous les 30 jours", () => {
+  const age = E.encStatutAge(new Date());
+  assert.ok(age >= 0, `ENC_STATUT.verifie_le (${E.ENC_STATUT.verifie_le}) est dans le futur.`);
+  assert.ok(age <= E.ENC_STATUT_MAX_JOURS, `ENC_STATUT vérifié il y a ${age} jours (plus de ${E.ENC_STATUT_MAX_JOURS}) : revérifier le statut juridique de l'encadrement des loyers (Légifrance, Journal officiel), puis mettre à jour ENC_STATUT (texte, résumé, source, verifie_le) dans js/encadrement.js et relancer node scripts/extension/sync.js.`);
+});
+
+test("encStatutAge : bornes du test de péremption ; encStatutHtml replié", () => {
+  const S = { ...E.ENC_STATUT, verifie_le: "2026-12-01" };
+  assert.equal(E.encStatutAge("2026-12-01", S), 0);
+  assert.equal(E.encStatutAge("2026-12-31", S), 30); // encore valide (≤ 30 jours)
+  assert.equal(E.encStatutAge("2027-01-01", S), 31); // périmé
+  assert.equal(E.encStatutAge("2027-03-31", { verifie_le: "2027-03-01" }), 30); // changement d'heure sans effet
+  const h = E.encStatutHtml(S);
+  assert.match(h, /^<details class="enc-statut-det"><summary>Statut juridique : /);
+  assert.match(h, /<\/details>$/);
+  assert.match(h, /href="https:\/\//);
 });
 
 test("revue : URL de source limitée à http(s), communes encadrées en partie", () => {

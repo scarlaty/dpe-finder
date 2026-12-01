@@ -12,6 +12,12 @@ const INV_RES = {
 const INV_FRAIS_DEFAUT = 7.5;      // frais de notaire dans l'ancien, en % du prix
 const INV_PEU_ANNONCES = 30;       // en dessous : prédiction peu fiable
 const INV_FIN_DEFAUT = { taux: 3.5, duree: 20, assur: 0.30, vac: 1, gest: 0, tmi: 30, tauxSource: "taux moyen Crédit Logement/CSA d'octobre 2026 (20 ans)" };
+const INV_PART_RECUP = {
+  defaut: 70,
+  source: "https://www.service-public.gouv.fr/particuliers/vosdroits/F947", // charges récupérables, décret n° 87-713 (fiche vérifiée le 15/04/2025)
+  // Aucune source institutionnelle ne publie une part globale (recherche du 01/12/2026) ; repère partiel : étude OLAP/DRIHL 2011,
+  // 75 % des salaires de gardien et 73 % des contrats d'ascenseur récupérables.
+};
 function invNum(v) {
   if (v == null || v === "") return null;
   const n = typeof v === "number" ? v : parseFloat(String(v).replace(/[\s  ]/g, "").replace(",", "."));
@@ -43,7 +49,9 @@ function invBuildQuery(s) {
   put("epoque", s.epoque);
   if (s.meuble) put("meuble", 1);
   put("zone", s.zone);
-  if (s.encl) put("encl", 1);
+  if (s.ignenc) put("ignenc", 1);
+  if (s.precup != null && s.precup !== INV_PART_RECUP.defaut) put("precup", s.precup);
+  put("terrain", s.terrain); put("mobilier", s.mobilier);
   const horsDefaut = (k, v) => { if (v != null && v !== INV_FIN_DEFAUT[k]) put(k, v); };
   put("apport", s.apport);
   horsDefaut("taux", s.taux); horsDefaut("duree", s.duree); horsDefaut("assur", s.assur); horsDefaut("vac", s.vac); horsDefaut("gest", s.gest);
@@ -115,24 +123,74 @@ function invFinancement({ cout, apport, taux, duree, assur }) {
   return { capital, mensualite, assurance, total: mensualite + assurance, interets1: invInteretsAn1(capital, taux, duree),
     assurance1: assurance * Math.min(12, n), coutInterets: capital > 0 ? mensualite * n - capital : 0 };
 }
-function invLoyerHC(loyerCC, chargesTotalesAn, chargesNRAn) {
+function invLoyerHC(loyerCC, chargesTotalesAn, chargesNRAn, partRecupPct = INV_PART_RECUP.defaut) {
   const l = invNum(loyerCC), ct = invNum(chargesTotalesAn), nr = invNum(chargesNRAn);
   if (l == null) return null;
-  if (ct == null) return { mensuel: l, approx: true, chargesNR: nr };
-  if (nr == null) return { mensuel: l, approx: true, chargesNR: ct };
-  if (ct < nr) return { mensuel: l, approx: true, chargesNR: nr };
-  return { mensuel: Math.max(0, l - (ct - nr) / 12), approx: false, chargesNR: nr };
+  if (ct == null || (nr != null && ct < nr)) return { mensuel: l, approx: true, chargesNR: nr, recupAn: null, base: "cc" };
+  if (nr == null) {
+    const p = Math.min(100, Math.max(0, invNum(partRecupPct) ?? INV_PART_RECUP.defaut)) / 100, recup = ct * p;
+    return { mensuel: Math.max(0, l - recup / 12), approx: true, chargesNR: ct - recup, recupAn: recup, base: "part" };
+  }
+  return { mensuel: Math.max(0, l - (ct - nr) / 12), approx: false, chargesNR: nr, recupAn: ct - nr, base: "saisies" };
 }
-function invCashFlow({ loyer, vacance, gestion, pno, chargesNR, taxe, credit, impot }) {
+function invCashFlow({ loyer, vacance, gestion, pno, chargesNR, taxe, credit, impot, recup }) {
   const l = invNum(loyer);
   if (l == null) return null;
   const vac = Math.min(12, Math.max(0, invNum(vacance) ?? INV_FIN_DEFAUT.vac));
   const encaisse = l * (12 - vac) / 12;
   const gest = encaisse * (invNum(gestion) || 0) / 100;
-  const chargesAn = (invNum(pno) || 0) + (invNum(chargesNR) || 0) + (invNum(taxe) || 0);
+  const chargesAn = (invNum(pno) || 0) + (invNum(chargesNR) || 0) + (invNum(taxe) || 0) + Math.max(0, invNum(recup) || 0) * vac / 12;
   const avantImpot = encaisse - gest - chargesAn / 12 - (invNum(credit) || 0);
   const cashflow = avantImpot - (invNum(impot) || 0) / 12;
   return { encaisse, encaisseAn: encaisse * 12, gestion: gest, gestionAn: gest * 12, chargesAn, avantImpot, cashflow, effort: cashflow < 0 ? -cashflow : 0 };
 }
+function invPrixRepere(surf, repere, type) {
+  const s = invNum(surf);
+  if (s == null || s <= 0 || !repere) return null;
+  let m2 = invNum(repere.m2);
+  if (m2 == null && repere.prix_m2_appartement != null) m2 = String(type).toUpperCase() === "M" ? null : invNum(repere.prix_m2_appartement);
+  return m2 != null && m2 > 0 ? s * m2 : null;
+}
+function invPlafondRef(enc) {
+  if (enc == null) return null;
+  const p = typeof enc === "number" ? enc : invNum(enc.plafond);
+  if (p != null && p > 0) return p;
+  const b = typeof enc === "object" ? invNum(enc.plafondBas) : null;
+  return b != null && b > 0 ? b : null;
+}
+function invCalcul(state, loyerRow, repere, enc) {
+  const s = invNum(state.surf);
+  const l = loyerRow && loyerRow.m2 != null ? loyerRow : invNormLoyer(loyerRow);
+  const cc = invLoyer(state.surf, l);
+  const conv = m => invLoyerHC(m, state.charges, state.chnr, state.precup);
+  const pRef = invPlafondRef(enc), ignore = !!state.ignenc && pRef != null;
+  const plafonner = m => pRef != null && !ignore ? Math.min(m, pRef) : m;
+  let loyer = null;
+  if (cc) {
+    const hc = conv(cc.mensuel), plafonne = pRef != null && !ignore && hc.mensuel > pRef, mensuel = plafonner(hc.mensuel);
+    loyer = { mensuel, m2: mensuel / s, bas: cc.bas != null ? plafonner(conv(cc.bas).mensuel) : null, haut: cc.haut != null ? plafonner(conv(cc.haut).mensuel) : null,
+      source: plafonne ? "plafond" : "estime", base: hc.base, approx: !plafonne && hc.approx, estimeHC: hc.mensuel, chargesNR: hc.chargesNR, recupAn: hc.recupAn };
+  } else if (pRef != null && !ignore && s != null && s > 0) {
+    // Pas de loyer d'annonce pour la commune : le plafond (loyer maximal légal) est le seul loyer disponible, signalé comme tel.
+    const nr = conv(0);
+    loyer = { mensuel: pRef, m2: pRef / s, bas: null, haut: null, source: "plafond-seul", base: nr.base, approx: false, estimeHC: null, chargesNR: nr.chargesNR, recupAn: nr.recupAn };
+  }
+  if (loyer) loyer.hc = loyer.source !== "estime" || loyer.base !== "cc"; // false : loyer charges comprises faute de charges connues
+  const E = enc != null && typeof enc === "object" ? enc : {};
+  const encOut = pRef == null ? null : {
+    plafondRef: pRef, plafondBas: invNum(E.plafondBas), plafondHaut: invNum(E.plafondHaut),
+    fourchette: typeof enc === "object" && invNum(E.plafond) == null && invNum(E.plafondBas) != null && invNum(E.plafondHaut) !== invNum(E.plafondBas),
+    depassement: loyer && loyer.estimeHC != null ? Math.max(0, loyer.estimeHC - pRef) : 0, ignore,
+  };
+  let prix = state.prix, source = prix != null ? "saisi" : null;
+  if (prix == null) { prix = invPrixRepere(state.surf, repere, state.type); if (prix != null) source = "repere"; }
+  const out = { loyerCC: cc, loyer, enc: encOut, prix, source, rend: null, rendBas: null, rendHaut: null };
+  if (!loyer || prix == null) return out;
+  const base = { prix, frais: state.frais, travaux: state.travaux, charges: loyer.chargesNR, taxe: state.taxe };
+  out.rend = invRendements({ ...base, loyer: loyer.mensuel });
+  if (loyer.bas != null) out.rendBas = invRendements({ ...base, loyer: loyer.bas });
+  if (loyer.haut != null) out.rendHaut = invRendements({ ...base, loyer: loyer.haut });
+  return out;
+}
 
-if (typeof module !== "undefined") module.exports = { INV_TABULAR, INV_RES, INV_FRAIS_DEFAUT, INV_PEU_ANNONCES, INV_FIN_DEFAUT, invNum, invPos, invResource, invBuildQuery, invHash, invUrlLignes, invNormLoyer, invLoyer, invFiabilite, invRendements, invMensualite, invInteretsAn1, invFinancement, invLoyerHC, invCashFlow };
+if (typeof module !== "undefined") module.exports = { INV_TABULAR, INV_RES, INV_FRAIS_DEFAUT, INV_PEU_ANNONCES, INV_FIN_DEFAUT, INV_PART_RECUP, invNum, invPos, invResource, invBuildQuery, invHash, invUrlLignes, invNormLoyer, invLoyer, invFiabilite, invRendements, invMensualite, invInteretsAn1, invFinancement, invLoyerHC, invCashFlow, invPrixRepere, invPlafondRef, invCalcul };
