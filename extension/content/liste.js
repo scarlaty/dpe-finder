@@ -258,7 +258,8 @@ function lsBadgeMarche(m) {
   const aide = `DPE Finder : ${ecart} vs médiane commune. ${lsEur(v.m2)}/m² contre une médiane DVF de ${lsEur(ref.m2Med)}/m² pour toute la commune de ${nom}, `
     + `${LS_POSITIONS[v.position]} (25 % à 75 % : ${fourchette} ; ${lsNb(r.ref.n)} ventes ; ${dpe}). ${LS_BASE}`
     + (r.ref.n < 20 ? " Référence fragile (moins de 20 ventes)." : "");
-  const court = `${ecart} par rapport à la médiane de toute la commune, ${LS_POSITIONS[v.position]} (${fourchette}) ; pas une expertise, détail dans l'infobulle`;
+  // Lu après le texte visible (qui donne déjà l'écart) : la position et la fourchette seulement
+  const court = `${LS_POSITIONS[v.position]} (${fourchette}) ; pas une expertise, détail dans l'infobulle`;
   return { cls: v.position, texte, aide, court };
 }
 

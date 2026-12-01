@@ -325,9 +325,10 @@ function swSimule({ reponses, maintenant, accordees = null, dvf = true }) {
   const facultatives = new Set(accordees || manifest.optional_host_permissions);
   if (dvf) stock.prefs = { dvf: true }; // recherche de la vente activée (désactivée par défaut)
   const chrome = {
-    runtime: { id: "ext", getURL: p => "chrome-extension://ext/" + p, onMessage: ev("message"), onStartup: ev("startup") },
+    runtime: { id: "ext", getURL: p => "chrome-extension://ext/" + p, onMessage: ev("message"), onStartup: ev("startup"), onInstalled: ev("installe") },
     tabs: { onUpdated: ev("tabs"), create: async o => { onglets.push(o); }, sendMessage: async (id, m) => { messagesOnglets.push([id, m]); }, query: async () => [{ id: 7 }] },
     permissions: { contains: async ({ origins }) => origins.every(o => manifest.host_permissions.includes(o) || facultatives.has(o)),
+      remove: async ({ origins }) => { for (const o of origins) facultatives.delete(o); return true; },
       onAdded: ev("permAjout"), onRemoved: ev("permRetrait") },
     storage: { local: {
       get: async k => { const out = {}; for (const c of [].concat(k)) if (c in stock) out[c] = JSON.parse(JSON.stringify(stock[c])); return out; },
@@ -468,6 +469,17 @@ test("service worker : recherche DVF désactivée par défaut, autorisations fac
   for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
   assert.equal(sw.stock.prefs.dvf, false);
   assert.ok(sw.messagesOnglets.some(([, m]) => m.t === "autorisations"));
+});
+
+test("service worker : mise à jour depuis 0.9.0 (hôtes alors obligatoires) → autorisations facultatives retirées, pas ensuite", async () => {
+  const attendre = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); };
+  for (const [details, retirees] of [[{ reason: "update", previousVersion: "0.9.0" }, true], [{ reason: "update", previousVersion: "0.9.12" }, true],
+    [{ reason: "update", previousVersion: "0.10.0" }, false], [{ reason: "update", previousVersion: "0.11.2" }, false], [{ reason: "install" }, false]]) {
+    const sw = swSimule({ reponses: () => null, maintenant: J("2026-11-01") });
+    sw.ecouteurs.installe(details);
+    await attendre();
+    assert.equal(sw.facultatives.size, retirees ? 0 : manifest.optional_host_permissions.length, JSON.stringify(details));
+  }
 });
 
 test("service worker : quartier IRIS (WFS de l'IGN) par position arrondie, sans géométrie, mis en cache ; ouverture des réglages", async () => {

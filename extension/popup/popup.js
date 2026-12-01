@@ -131,9 +131,11 @@
       let p;
       try { p = voulu ? api.permissions.request({ origins: OPT[quoi] }) : api.permissions.remove({ origins: OPT[quoi] }); }
       catch (e) { p = Promise.reject(e); }
-      if (quoi === "dvf") { dvfPref = voulu; envoyer({ t: "dvfPref", actif: voulu }); } // décochée si l'accès est refusé (plus bas)
+      // DVF : désactivation immédiate ; activation enregistrée seulement une fois l'accès accordé (si le menu se ferme pendant la
+      // demande, la case reste décochée et un nouveau clic, l'accès étant alors déjà accordé, l'active aussitôt).
+      if (quoi === "dvf" && !voulu) { dvfPref = false; envoyer({ t: "dvfPref", actif: false }); }
       Promise.resolve(p).catch(() => false).then(async ok => {
-        if (quoi === "dvf" && voulu && !ok) { dvfPref = false; await envoyer({ t: "dvfPref", actif: false }); }
+        if (quoi === "dvf" && voulu && ok) { dvfPref = true; await envoyer({ t: "dvfPref", actif: true }); }
         c.checked = await etatDe(quoi);
         msg(voulu ? (c.checked ? `${NOMS[quoi]} activée.` : `${NOMS[quoi]} : accès refusé, fonction non activée.`)
           : (c.checked ? `${NOMS[quoi]} : accès non retiré.` : `${NOMS[quoi]} désactivée (accès retiré).`));

@@ -45,6 +45,9 @@ Branche `fix/extension-magasins`. Recommandations du 01/12/2026 (`docs/recommand
 - Recherche de la vente : **désactivée par défaut** (`prefs.dvf === true` exigé, y compris pour les installations 0.9.0 qui ne
   l'avaient jamais décochée) ; active = case cochée ET autorisation. Retrait des hôtes DVF (menu ou navigateur) → case décochée ; case
   restée cochée sans autorisation (menu fermé pendant la demande, refus) → remise à « désactivée » à l'ouverture suivante du menu.
+- Mise à jour depuis une version < 0.10.0 : le navigateur conserverait les autorisations accordées quand ces hôtes étaient
+  obligatoires ; `runtime.onInstalled` (`reason: "update"`) les retire (`permissions.remove`, sans geste), pour que chaque fonction
+  facultative ne s'active que cochée. Case DVF : la préférence n'est écrite « activée » qu'une fois l'accès accordé.
 - Firefox : `optional_host_permissions` pris en charge depuis Firefox 128 (données de compatibilité MDN) ; l'extension exige 140.
   `data_collection_permissions` inchangé (`websiteContent` : les fonctions facultatives envoient le même type de donnée).
 

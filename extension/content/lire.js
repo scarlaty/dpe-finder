@@ -105,7 +105,7 @@ function extDegrade(site, inst, scripts, parts) {
   if (structuree) return null;
   if (site !== "pap" && !inst.initial) return null; // navigation interne : données intégrées périmées, attendu
   return { site, attendu: EXT_SOURCES_ATTENDUES[site] || "données structurées",
-    present: site === "lbc" ? scripts.some(s => s && s.id === "__NEXT_DATA__") : site === "seloger" ? scripts.some(s => s && !s.type) : scripts.some(s => s && /ld\+json/i.test(s.type || "")) };
+    present: site === "lbc" ? scripts.some(s => s && s.id === "__NEXT_DATA__") : site === "seloger" ? scripts.some(s => s && !s.type && String(s.texte || "").includes("__UFRN_LIFECYCLE_SERVERREQUEST__")) : scripts.some(s => s && /ld\+json/i.test(s.type || "")) };
 }
 
 // ---- Affichage encore celui d'une autre annonce (navigation interne) ----

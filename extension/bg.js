@@ -403,6 +403,18 @@ function bgPrevenirAutorisations() {
   }).catch(() => {});
 }
 if (api.permissions && api.permissions.onAdded) api.permissions.onAdded.addListener(() => bgPrevenirAutorisations());
+// Mise à jour depuis une version où ces hôtes étaient obligatoires (< 0.10.0) : le navigateur garde les autorisations déjà accordées ;
+// elles sont retirées (aucun geste requis pour retirer), pour que chaque fonction facultative ne s'active que cochée dans le menu.
+function bgVersionAvant(v, ref) {
+  const a = String(v || "0").split(".").map(Number), b = ref.split(".").map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) { const x = a[i] || 0, y = b[i] || 0; if (x !== y) return x < y; }
+  return false;
+}
+async function bgMiseAJour(details) {
+  if (!details || details.reason !== "update" || !bgVersionAvant(details.previousVersion, "0.10.0")) return;
+  try { await api.permissions.remove({ origins: BG_OPTIONNELLES }); } catch { /* déjà retirées */ }
+}
+if (api.runtime.onInstalled) api.runtime.onInstalled.addListener(d => { bgMiseAJour(d).catch(() => {}); });
 if (api.permissions && api.permissions.onRemoved) api.permissions.onRemoved.addListener(p => {
   const retirees = (p && Array.isArray(p.origins)) ? p.origins : [];
   if (retirees.some(o => BG_OPT.dvf.includes(o))) bgSerieCache(async () => {

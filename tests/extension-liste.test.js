@@ -162,7 +162,7 @@ test("badge marché : même verdict que le panneau (mkVerdict), écart à la mé
   assert.match(b.aide, /3 000 €\/m² contre une médiane DVF de 4 400 €\/m² pour toute la commune de Tours/);
   assert.match(b.aide, /sous la moitié centrale des ventes de la commune \(25 % à 75 % : 3 740 à 5 060 €\/m²/); // dispersion rappelée
   assert.match(b.aide, /toute la commune/); assert.match(b.aide, /pas une expertise/); assert.match(b.aide, /sans ajustement selon le DPE/);
-  assert.match(b.court, /^−32 % par rapport à la médiane de toute la commune, sous la moitié centrale .*3 740 à 5 060 €\/m²/); // lecteur d'écran
+  assert.match(b.court, /^sous la moitié centrale des ventes de la commune \(3 740 à 5 060 €\/m²\) ; pas une expertise/); // lecteur d'écran (écart déjà lu)
   b = badge({ prix: 220000 });
   assert.deepEqual([b.cls, b.texte], ["dans", "0 % vs médiane commune"]);
   b = badge({ prix: 230000 });

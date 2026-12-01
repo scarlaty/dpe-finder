@@ -107,8 +107,9 @@ const ExtPanneau = {
       ...(typeof ExtInvestir !== "undefined" ? ExtInvestir.bloc(vue) : []), // section « Investir » (content/investir.js)
       ...this.blocHisto(a, vue.histo, actions), ...this.blocLiens(a, actions));
     const envois = ["le code postal et la commune à geo.api.gouv.fr et au site DPE Finder (données publiques)"];
-    if (vue.quartier && vue.quartier.resultat) envois.push("la position arrondie de l'annonce (≈ 100 m) à la Géoplateforme de l'IGN (quartier IRIS)");
-    if (vue.investir && vue.investir.charge) envois.push("le code INSEE à data.gouv.fr (section « Investir »)");
+    if (vue.quartier && vue.quartier.envoye) envois.push("la position arrondie de l'annonce (≈ 100 m) à la Géoplateforme de l'IGN (quartier IRIS)");
+    const inv = vue.investir;
+    if (inv && inv.loyer && !inv.loyer.erreur) envois.push("le code INSEE à data.gouv.fr (section « Investir »)");
     if (extPosApprox(a) && vue.histo && vue.histo.dvfActif === true)
       envois.push("pour rechercher la vente (option activée dans le menu), la position arrondie au cadastre (IGN) et la commune et la section cadastrale à DVF (Etalab), une fois par semaine au plus");
     c.append(extH("p", { class: "h" }, `Lu sur la page que vous consultez, analysé dans votre navigateur ; rien n'est envoyé au portail. Envoyé : ${envois.join(" ; ")}.`));
