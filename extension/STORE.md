@@ -1,6 +1,6 @@
 # Fiche magasin — extension DPE Finder (préparation)
 
-Version 0.10.0. Document de préparation des dépôts sur le **Chrome Web Store** (et Microsoft Edge Add-ons, même paquet) et sur
+Version 0.10.1. Document de préparation des dépôts sur le **Chrome Web Store** (et Microsoft Edge Add-ons, même paquet) et sur
 **addons.mozilla.org** (AMO). Non publié avec le paquet (exclu par `scripts/extension/pack.js`). Avant tout dépôt : avis juridique
 court (conditions d'utilisation des portails, droit des bases de données, citation des marques), campagne d'essai sur de vraies pages
 (Chrome et Firefox), comptes développeur (voir `docs/recommandations-2026-12-01.md`, I8, I9, C1).
