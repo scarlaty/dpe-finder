@@ -24,6 +24,8 @@ button:focus-visible { outline: 2px solid #0b69a3; outline-offset: 2px; }
 button.i { border: 0; background: transparent; font-size: 16px; line-height: 1; padding: 4px 6px; }
 button.prim { background: #0b69a3; border-color: #0b69a3; color: #fff; }
 button.prim:hover { background: #0a558c; }
+button:disabled, button:disabled:hover { cursor: not-allowed; opacity: .55; background: #f5f7fa; }
+button.prim:disabled, button.prim:disabled:hover { background: #0b69a3; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
 dt { color: #52606d; } dd { margin: 0; }
 .src { color: #7b8794; font-size: 11px; }
@@ -37,7 +39,8 @@ ul { margin: 4px 0; padding-left: 18px; } li { margin: 1px 0; }
   .p { color: #e4e7eb; background: #1f2933; border-color: #3e4c59; }
   .t { border-color: #323f4b; } h2 { color: #7cc4fa; } h3, dt, .h { color: #9aa5b1; } .src { color: #7b8794; }
   button { background: #323f4b; color: #e4e7eb; border-color: #52606d; } button:hover { background: #3e4c59; }
-  button.prim { background: #2186c4; border-color: #2186c4; }
+  button:disabled, button:disabled:hover { background: #323f4b; }
+  button.prim, button.prim:disabled, button.prim:disabled:hover { background: #2186c4; border-color: #2186c4; }
   .note { background: #323f4b; } .note.vert { background: #164e2a; } .note.bleu { background: #0b3a5a; }
   .note.orange { background: #5c4813; } .note.rouge { background: #611818; }
   .baisse { color: #57d98a; } .hausse { color: #f7b267; }
@@ -62,6 +65,7 @@ function extH(tag, attrs, ...enfants) {
 const EXT_LIB_SOURCE = { json: "données de la page", jsonld: "données structurées", dom: "affichage", texte: "texte de l'annonce" };
 const extPct = v => (v >= 0 ? "" : "−") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %";
 const extJ = n => n <= 0 ? "aujourd'hui" : n === 1 ? "1 jour" : `${n} jours`;
+const EXT_SANS_CP = "Code postal non lu sur l'annonce : recherche du DPE impossible depuis le panneau.";
 const extNb = v => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }).replace(/[  ]/g, " ");
 
 const ExtPanneau = {
@@ -90,22 +94,26 @@ const ExtPanneau = {
     b.classList.toggle("replie", this.replie);
     const btnR = extH("button", { class: "i", type: "button", "aria-expanded": String(!this.replie), "aria-controls": "dpef-c",
       title: this.replie ? "Déplier" : "Replier" }, this.replie ? "▴" : "▾");
-    btnR.addEventListener("click", () => { this.replie = !this.replie; actions.replier(this.replie); this.rendre(vue, actions); this.focus(".t button"); });
+    btnR.addEventListener("click", () => { this.replie = !this.replie; actions.replier(this.replie); this.rendre(vue, actions); this.focus(".t button[aria-controls]"); });
     const btnF = extH("button", { class: "i", type: "button", title: "Masquer pour cette annonce", "aria-label": "Masquer le panneau pour cette annonce" }, "×");
     btnF.addEventListener("click", () => actions.fermer());
-    b.append(extH("div", { class: "t" }, extH("h2", null, "DPE Finder"), btnR, btnF));
+    const a = vue.annonce;
+    // Panneau replié (préférence mémorisée pour toutes les annonces) : le bouton « Retrouver le DPE » reste dans l'en-tête, s'il est
+    // utilisable (sans code postal, la raison n'est lisible que panneau déplié : rien d'inactif dans l'en-tête).
+    const rechReplie = this.replie && a ? extLienRecherche(a) : null;
+    b.append(extH("div", { class: "t" }, extH("h2", null, "DPE Finder"), rechReplie ? this.btnRetrouver(rechReplie, actions) : null, btnR, btnF));
     const c = extH("div", { class: "c", id: "dpef-c" });
     b.append(c);
     if (this.replie) return;
-    const a = vue.annonce;
     if (!a) {
       c.append(extH("p", { class: "h" }, vue.message || "Lecture de l'annonce…"));
       if (vue.relire) { const b = extH("button", { type: "button" }, "Relire la page"); b.addEventListener("click", () => actions.relire()); c.append(b); }
       return;
     }
-    c.append(...this.blocLecture(a, vue.lecture), ...this.blocMarche(a, vue.marche, vue.quartier, actions),
+    // Boutons vers le site juste après « Annonce lue » : visibles sans défiler
+    c.append(...this.blocLecture(a, vue.lecture), ...this.blocLiens(a, actions), ...this.blocMarche(a, vue.marche, vue.quartier, actions),
       ...(typeof ExtInvestir !== "undefined" ? ExtInvestir.bloc(vue) : []), // section « Investir » (content/investir.js)
-      ...this.blocHisto(a, vue.histo, actions), ...this.blocLiens(a, actions));
+      ...this.blocHisto(a, vue.histo, actions));
     const envois = ["le code postal et la commune à geo.api.gouv.fr et au site DPE Finder (données publiques)"];
     if (vue.quartier && vue.quartier.envoye) envois.push("la position arrondie de l'annonce (≈ 100 m) à la Géoplateforme de l'IGN (quartier IRIS)");
     const inv = vue.investir;
@@ -222,21 +230,24 @@ const ExtPanneau = {
     return out;
   },
 
+  // « Retrouver le DPE de ce bien » (#/dpe?loc=…) : sans code postal, pas de lien (extLienRecherche → null) ; le bouton reste affiché,
+  // désactivé, avec la raison (texte visible sous les boutons, ou infobulle dans l'en-tête du panneau replié).
+  btnRetrouver(rech, actions, idRaison = null) {
+    const b = extH("button", { type: "button", class: "prim", disabled: !rech, "aria-describedby": rech ? null : idRaison,
+      title: rech ? "Ouvre DPE Finder dans un nouvel onglet : recherche des DPE de l'ADEME avec les critères de l'annonce (code postal, type, surface, étiquettes, consommation)"
+        : EXT_SANS_CP }, "Retrouver le DPE de ce bien");
+    if (rech) b.addEventListener("click", () => actions.ouvrir(rech));
+    return b;
+  },
+
   blocLiens(a, actions) {
-    const out = [];
     const rech = extLienRecherche(a), est = extLienEstimer(a);
-    const btns = extH("div", { class: "btns" });
-    if (rech) {
-      const b = extH("button", { type: "button", class: "prim", title: "Ouvre DPE Finder dans un nouvel onglet : recherche du DPE avec les critères de l'annonce" }, "Analyse complète dans DPE Finder");
-      b.addEventListener("click", () => actions.ouvrir(rech));
-      btns.append(b);
-    }
+    const btns = extH("div", { class: "btns" }, this.btnRetrouver(rech, actions, "dpef-sans-cp"));
     if (est && a.surface) {
       const b = extH("button", { type: "button", title: "Ouvre l'onglet Estimer de DPE Finder (adresse à préciser)" }, "Estimer");
       b.addEventListener("click", () => actions.ouvrir(est));
       btns.append(b);
     }
-    if (btns.childElementCount) out.push(btns);
-    return out;
+    return rech ? [btns] : [btns, extH("p", { class: "h", id: "dpef-sans-cp" }, EXT_SANS_CP)];
   },
 };

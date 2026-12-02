@@ -86,7 +86,7 @@ Ces services reçoivent aussi, comme pour toute requête web, votre adresse IP ;
 historique, compteur de lectures partielles) ne quitte votre navigateur. Il n'y a **aucun serveur propre à l'extension**, aucun compte,
 aucune mesure d'audience, aucune publicité, aucune revente de données.
 
-Le bouton « Analyse complète dans DPE Finder » ouvre le site dans un nouvel onglet avec les critères de l'annonce dans le
+Le bouton « Retrouver le DPE de ce bien » ouvre le site dans un nouvel onglet avec les critères de l'annonce dans le
 fragment de l'adresse (après `#`), qui n'est pas transmis au serveur ; le site interroge ensuite les API publiques décrites dans
 son pied de page. Le bouton « Ouvrir dans Investir » fait de même (critères de l'annonce, hypothèses saisies et, si elle est précise,
 position de l'annonce, dans le fragment de l'adresse). Le bouton « Voir la vente dans DPE Finder » ouvre l'onglet Estimer du site
