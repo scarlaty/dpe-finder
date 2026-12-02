@@ -497,10 +497,16 @@ test("version du format : v2 (groupe « tous »), reconstruction complète si el
   assert.equal(verifierBaisse({ v: 2, communes: 31500 }, null, { partiel: true, ancienAttendu: true, forcer: true }).ok, false);
   assert.equal(verifierBaisse({ v: 2, communes: 31500 }, null, { ancienAttendu: true }).ok, true);
   assert.equal(verifierBaisse({ v: 2, communes: 31500 }, { v: 2, communes: 31500 }, { partiel: true, ancienAttendu: true }).ok, true);
-  // Pas d'archive précédente (première publication) : partiel refusé, même forcé (signature des seules parties nouvelles) ; complet accepté.
-  assert.match(verifierBaisse({ v: 2, communes: 300 }, null, { partiel: true }).message, /pas d'archive précédente avec laquelle fusionner/);
-  assert.equal(verifierBaisse({ v: 2, communes: 300 }, null, { partiel: true, forcer: true }).ok, false);
+  // Pas d'archive précédente (première publication) : partiel refusé ; forcé : accepté mais publié sans signature ; complet accepté.
+  const sans = verifierBaisse({ v: 2, communes: 300 }, null, { partiel: true });
+  assert.equal(sans.ok, false);
+  assert.match(sans.message, /sans meta\.json précédent \(aucune archive précédente fournie\).*relancez sans départements.*forcer/);
+  const force = verifierBaisse({ v: 2, communes: 300 }, null, { partiel: true, forcer: true });
+  assert.equal(force.ok, true); assert.equal(force.retirerSource, true);
+  assert.match(force.message, /publié sans signature des sources/);
+  assert.equal(verifierBaisse({ v: 2, communes: 0 }, null, { partiel: true, forcer: true }).ok, false); // rien produit
   assert.equal(verifierBaisse({ v: 2, communes: 300 }, null).ok, true);
+  assert.equal(verifierBaisse({ v: 2, communes: 300 }, null).retirerSource, undefined);
   // CLI : 2e chemin illisible → partiel refusé (code 1), complet accepté (code 0).
   const { spawnSync } = require("node:child_process");
   const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "garde-"));
@@ -509,6 +515,17 @@ test("version du format : v2 (groupe « tous »), reconstruction complète si el
   const cli = args => spawnSync(process.execPath, [path.join(__dirname, "..", "scripts", "communes", "garde.js"), nouveau, path.join(dir, "absent.json"), ...args]).status;
   assert.equal(cli(["--partiel"]), 1);
   assert.equal(cli([]), 0);
+  // CLI sans archive précédente (pas de 2e chemin) : partiel refusé ; forcé → accepté, `source` retirée du meta.json publié
+  fs.writeFileSync(nouveau, JSON.stringify({ v: 2, communes: 300, source: { annees: [2025] } }));
+  const garde = path.join(__dirname, "..", "scripts", "communes", "garde.js");
+  assert.equal(spawnSync(process.execPath, [garde, nouveau, "--partiel"]).status, 1);
+  assert.deepEqual(JSON.parse(fs.readFileSync(nouveau, "utf8")).source, { annees: [2025] }, "refus : meta intact");
+  assert.equal(spawnSync(process.execPath, [garde, nouveau, "--partiel", "--forcer"]).status, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(nouveau, "utf8")), { v: 2, communes: 300 });
+  // Le workflow documente ce cas dans l'aide des entrées deps et forcer
+  const wf = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "donnees-communes.yml"), "utf8");
+  assert.match(wf, /sans archive précédente : refusé, sauf « forcer » \(publié sans signature des sources/);
+  assert.match(wf, /Re-run failed jobs/);
 });
 
 test("verifierBaisse : baisse de plus de 10 % refusée sauf forcer", () => {

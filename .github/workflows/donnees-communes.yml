@@ -19,11 +19,11 @@ on:
   workflow_dispatch:
     inputs:
       deps:
-        description: "Départements à traiter, séparés par des virgules (vide : tous). Ex. 69,01"
+        description: "Départements à traiter, séparés par des virgules (vide : tous). Ex. 69,01. Fusionnés avec l'archive précédente ; sans archive précédente : refusé, sauf « forcer » (publié sans signature des sources : reconstruction complète au contrôle suivant)"
         required: false
         default: ""
       forcer:
-        description: "Accepter une baisse de plus de 10 % du nombre de communes par rapport à l'archive précédente"
+        description: "Accepter une baisse de plus de 10 % du nombre de communes par rapport à l'archive précédente, ou une exécution partielle sans archive précédente"
         type: boolean
         required: false
         default: false
@@ -322,7 +322,7 @@ jobs:
           corps=$(printf '%s\n\n%s\n\n%s\n' \
             "L'exécution planifiée du $(date -u +%Y-%m-%d) a échoué : $RUN_URL" \
             "Résultats des jobs : $RESULTATS." \
-            "Le site reste publié avec l'archive précédente (aucune donnée partielle n'est publiée). Durées, départements en échec et données : résumé de l'exécution. Relancer à la main (Actions → Données DVF par commune → Run workflow, éventuellement avec les seuls départements en échec), puis fermer cette issue.")
+            "Le site reste publié avec l'archive précédente (aucune donnée partielle n'est publiée). Durées, départements en échec et données : résumé de l'exécution. Relancer d'abord les jobs en échec (page de l'exécution → Re-run failed jobs : mêmes groupes, parties réussies conservées) ; si l'échec persiste, Actions → Données DVF par commune → Run workflow (éventuellement avec les seuls départements en échec). Puis fermer cette issue.")
           # Liste des issues ouvertes (pas l'index de recherche, qui peut avoir du retard) filtrée sur le titre exact.
           num=$(gh issue list --state open --limit 500 --json number,title --jq 'map(select(.title == env.TITRE)) | .[0].number // empty')
           if [ -n "$num" ]; then

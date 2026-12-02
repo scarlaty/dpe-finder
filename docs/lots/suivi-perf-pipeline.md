@@ -31,9 +31,9 @@ l'utilisateur en attente) ; attente réseau 5 + 15 s avant le repli de l'encadre
   bouton désactivé) ; bouton actif une fois la page prête ; recherche sans `location.search`. Contre-épreuve faite à la main :
   sans l'attribut `disabled`, Entrée navigue vers `index.html?numero=&loc=69003&…` (constat reproduit).
 
-Résultats : `node --test tests/*.test.js` **725 tests, 724 réussis, 0 échec, 1 ignoré** (préexistant : `DPEF_VERIF_SRI=1`) ;
-`node scripts/extension/sync.js --check` : à jour ; `node scripts/qa/ui.js` (Chromium 1243, playwright-core 1.66) :
-**71/71** (68 avant ce lot + 3).
+Résultats après la revue adversariale (avant fusion de main) : `node --test tests/*.test.js` **728 tests, 727 réussis, 0 échec,
+1 ignoré** (préexistant : `DPEF_VERIF_SRI=1`) ; `node scripts/extension/sync.js --check` : à jour ; `node scripts/qa/ui.js`
+(Chromium 1243, playwright-core 1.66) : **72/72** (68 avant ce lot + 4, dont le message de chargement incomplet).
 
 ## Revue indépendante (agent distinct, lecture seule)
 
@@ -46,10 +46,25 @@ Aucun BLOQUANT ni MAJEUR.
 | MINEUR 3 : correction n4 vérifiée seulement sur le texte des fichiers | Corrigé : trois vérifications dans `scripts/qa/ui.js` (voir Tests) |
 | NIT 1 : `--date` mal formé → repli silencieux sur l'horloge locale | Corrigé : `AAAA-MM-JJ` exigé, `Date` invalide refusée ; test |
 | NIT 2 : `requestSubmit` du parcours guidé (`js/glossaire.js`) possible avant l'exécution de `search.js` | Corrigé : rien tant que `srchErreurs` n'est pas défini |
-| NIT 3 : si `search.js` échoue avant sa réactivation, le bouton reste désactivé | Laissé : sans `search.js`, la recherche ne fonctionnait pas non plus |
+| NIT 3 : si `search.js` échoue avant sa réactivation, le bouton reste désactivé | Laissé, puis traité à la revue adversariale (message au `load`) |
 | NIT 4 : date de référence de la suite d'interface (jour à Paris) différente du jour local du navigateur | Sans objet : les contextes de la suite sont en `timezoneId: "Europe/Paris"` ; commentaire ajouté |
 | NIT 5 : test du contexte de Grenoble injectant `encExtraitZonage` | Laissé : le chemin réel est couvert par le test `encZonage` à `fetch` simulé |
 | NIT 6 : `--base=ancien` non reconnu | Laissé : seule la forme `--base <partie>` est annoncée et utilisée |
+
+## Revue adversariale (coordinateur, sur 39e7cc2)
+
+Aucun BLOQUANT ni MAJEUR. Tout est corrigé dans le commit suivant (MINEUR 2 et NIT 2 de la revue précédente sont remplacés).
+
+| Constat | Correction |
+|---|---|
+| MINEUR 1 : `search.js` en échec avant la réactivation (ex. cdnjs bloqué → `proj4.defs` lève dans `js/core.js`) → bouton grisé sans explication | `js/glossaire.js` (script indépendant, chargé avant) : au `load`, si la soumission n'est pas branchée et `#go` toujours désactivé, `#f-resume` (`role="alert"`) affiche « Le site n'a pas pu se charger complètement ; rechargez la page. » (`chargementVerifier`) ; vérifié aussi dans la suite d'interface |
+| MINEUR 2 : Firefox restaure l'état `disabled` dynamique au rechargement | `autocomplete="off"` sur `#go` |
+| MINEUR 3 : sentinelle `typeof srchErreurs === "function"` vraie même si `search.js` plante avant d'avoir branché `submit` | Drapeau explicite `window.srchPret = true` posé avec la réactivation (propriété de `window`, pas une déclaration : test des noms globaux inchangé) ; `recherchePrete()` dans `glossaire.js` (parcours guidé et message de chargement) |
+| MINEUR 4 : partiel sans archive refusé même forcé, et seulement au job publier | Accepté avec « forcer » : `garde.js` retire alors `source` du meta.json publié (`retirerSource`) → reconstruction complète au contrôle mensuel suivant ; documenté dans l'aide des entrées `deps` et `forcer` du workflow |
+| MINEUR 5 : l'issue d'alerte recommande d'abord une relance partielle | Texte : d'abord « Re-run failed jobs » (mêmes groupes, parties réussies conservées), puis Run workflow |
+| NIT 6-7 : `--date` à une date impossible (2026-02-31) ou sans valeur | Jour réel exigé (aller-retour `Date.UTC`) ; option sans valeur (ou suivie d'une autre option) → erreur ; vaut aussi pour `--source` |
+| NIT 8 : `metaCommunes` mémorisait le `null` d'une erreur réseau | Erreur réseau (ou `fetch` absent) : `null` non mémorisé, l'appel suivant réessaie ; réponse HTTP (404 compris) et JSON illisible : mémorisés |
+| NIT 9 : message de `garde.js` inexact sans `ancienAttendu` | « exécution partielle sans meta.json précédent (aucune archive précédente fournie) : rien avec quoi fusionner ; relancez sans départements, ou avec « forcer » » |
 
 ## Non corrigé (signalé)
 

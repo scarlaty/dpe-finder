@@ -121,8 +121,9 @@
       </div>
     </fieldset>
     <p id="f-resume" data-resume></p>
-    <!-- Désactivé jusqu'à l'exécution de js/search.js (scripts defer) : sans lui, Entrée rechargerait la page avec ?loc=… (n4). -->
-    <button type="submit" id="go" disabled>Rechercher</button>
+    <!-- Désactivé jusqu'à l'exécution de js/search.js (scripts defer) : sans lui, Entrée rechargerait la page avec ?loc=… (n4).
+         autocomplete="off" : Firefox ne restaure pas l'état désactivé dynamique (recherche en cours) au rechargement. -->
+    <button type="submit" id="go" disabled autocomplete="off">Rechercher</button>
     <p class="hint">Astuce : conso + GES + code postal suffisent souvent à isoler le bien. Si rien ne sort, utilisez « Élargir automatiquement » (les annonces arrondissent les valeurs).</p>
     <details id="printCfg" class="pcfg">
       <summary>Personnaliser l'impression</summary>

@@ -82,7 +82,11 @@ function jourParis(instant = new Date()) {
 // repli silencieux sur l'horloge du poste).
 function jourReference(date) {
   if (date instanceof Date && Number.isFinite(date.getTime())) return jourParis(date);
-  if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+  const m = typeof date === "string" ? date.match(/^(\d{4})-(\d{2})-(\d{2})$/) : null;
+  if (m) { // jour qui existe (2026-02-31 refusé)
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    if (d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]) return date;
+  }
   throw new Error(`date de référence invalide : ${date} (attendu AAAA-MM-JJ)`);
 }
 
@@ -190,8 +194,15 @@ async function telecharger(nom) {
 async function principal(argv) {
   const sortie = argv[0];
   if (!sortie) throw new Error("usage : node scripts/encadrement/extraits.js <sortie> [--source <dossier>] [--date AAAA-MM-JJ]");
-  const opt = k => { const i = argv.indexOf(k); return i > 0 ? argv[i + 1] : null; };
-  const dossier = opt("--source"), date = opt("--date") || jourParis(new Date());
+  // Option présente sans valeur (fin de ligne ou option suivante) : erreur, pas de valeur par défaut silencieuse.
+  const opt = k => {
+    const i = argv.indexOf(k);
+    if (i <= 0) return null;
+    const v = argv[i + 1];
+    if (v == null || v === "" || v.startsWith("--")) throw new Error(`${k} sans valeur`);
+    return v;
+  };
+  const dossier = opt("--source"), d = opt("--date"), date = d == null ? jourParis(new Date()) : jourReference(d);
   const noms = [...Object.keys(ENTETES), "zonages.geojson"];
   const textes = {};
   for (const n of noms) textes[n] = dossier ? fs.readFileSync(path.join(dossier, n), "utf8") : await telecharger(n);

@@ -39,17 +39,41 @@ test("pages HTML : tout formulaire écrit dans la page a son bouton par défaut 
   }
   assert.ok(formulaires >= 1);
   // Formulaire de recherche : bouton désactivé, réactivé par search.js juste après le branchement de la soumission
-  assert.match(lire("index.html"), /<button type="submit" id="go" disabled>Rechercher<\/button>/);
+  // autocomplete="off" : Firefox ne restaure pas l'état désactivé dynamique (recherche en cours) au rechargement
+  assert.match(lire("index.html"), /<button type="submit" id="go" disabled autocomplete="off">Rechercher<\/button>/);
   const s = lire("js/search.js");
   const branche = s.indexOf('form.addEventListener("submit"'), active = s.indexOf('$("#go").disabled = false;');
   assert.ok(branche > 0 && active > branche, "réactivation après le branchement du gestionnaire de soumission");
   assert.equal(s.split('$("#go").disabled = false;').length, 2, "une seule réactivation");
-  // Parcours guidé (glossaire.js, chargé avant search.js) : pas de requestSubmit tant que search.js n'a pas branché la soumission
+  // Drapeau explicite posé juste après la réactivation (et nulle part ailleurs)
+  const drapeau = s.indexOf("window.srchPret = true;");
+  assert.ok(drapeau > active && drapeau - active < 40, "window.srchPret posé avec la réactivation");
+  for (const f of fs.readdirSync(path.join(RACINE, "js")).filter(f => f !== "search.js")) assert.doesNotMatch(lire("js/" + f), /srchPret\s*=(?!=)/, f);
+  // Parcours guidé (glossaire.js, chargé avant search.js) : pas de requestSubmit tant que le drapeau n'est pas posé
   const g = lire("js/glossaire.js");
-  assert.ok(g.indexOf('typeof srchErreurs !== "function"') > 0 && g.indexOf('typeof srchErreurs !== "function"') < g.indexOf("form.requestSubmit()"));
-  assert.match(s, /^function srchErreurs\(/m);
+  assert.ok(g.indexOf("if (!recherchePrete()) return;") > 0 && g.indexOf("if (!recherchePrete()) return;") < g.indexOf("form.requestSubmit()"));
+  assert.match(g, /function recherchePrete\(\) \{ return typeof window !== "undefined" && window\.srchPret === true; \}/);
   // Aucun lien direct « ?loc= » à préserver : l'état de recherche passe par le hash (#/dpe?loc=…), jamais par location.search
   for (const f of fs.readdirSync(path.join(RACINE, "js"))) assert.doesNotMatch(lire("js/" + f), /location\.search/, f);
+});
+
+test("chargementVerifier : search.js en échec (bouton toujours désactivé au load) → message dans #f-resume (role=alert)", () => {
+  const G = require("../js/glossaire.js");
+  const page = disabled => {
+    const r = { attrs: {}, textContent: "", setAttribute(k, v) { this.attrs[k] = v; } };
+    const go = { disabled };
+    return { r, doc: { getElementById: id => id === "go" ? go : id === "f-resume" ? r : null } };
+  };
+  let p = page(true);
+  assert.equal(G.chargementVerifier(p.doc, false), true);
+  assert.equal(p.r.textContent, "Le site n'a pas pu se charger complètement ; rechargez la page.");
+  assert.equal(p.r.attrs.role, "alert");
+  // search.js prêt : rien, même si le bouton est désactivé (recherche en cours lancée par le lien)
+  p = page(true); assert.equal(G.chargementVerifier(p.doc, true), false); assert.equal(p.r.textContent, "");
+  p = page(false); assert.equal(G.chargementVerifier(p.doc, false), false); assert.equal(p.r.textContent, "");
+  assert.equal(G.chargementVerifier({ getElementById: () => null }, false), false); // autres pages
+  assert.match(lire("js/glossaire.js"), /window\.addEventListener\("load", \(\) => chargementVerifier\(document, recherchePrete\(\)\)\)/);
+  assert.match(lire("index.html"), /<p id="f-resume" data-resume><\/p>/);
 });
 
 test("formulaires créés par script (Estimer, Prospection) : soumission interceptée dès leur création", () => {
@@ -140,8 +164,14 @@ test("construire : un instant est ramené au jour civil à Paris ; une chaîne A
   assert.equal(X.construire(TEXTES(geo), { ...OPT, date: new Date("2026-12-01T23:30:00Z") }).index.date_reference, "2026-12-02");
   assert.equal(X.construire(TEXTES(geo), { ...OPT, date: "2026-12-01" }).index.date_reference, "2026-12-01");
   // --date mal formé ou instant invalide : erreur, pas de repli silencieux sur l'horloge du poste
-  for (const d of ["01/12/2026", "2026-12-1", "", new Date("x")])
-    assert.throws(() => X.construire(TEXTES(geo), { ...OPT, date: d }), /date de référence invalide/);
+  for (const d of ["01/12/2026", "2026-12-1", "", new Date("x"), "2026-02-31", "2026-13-01", "2026-00-10", "2027-02-29"])
+    assert.throws(() => X.construire(TEXTES(geo), { ...OPT, date: d }), /date de référence invalide/, String(d));
+  assert.equal(X.construire(TEXTES(geo), { ...OPT, date: "2028-02-29" }).index.date_reference, "2028-02-29"); // bissextile
+});
+
+test("principal : --date impossible ou sans valeur → erreur avant toute lecture", async () => {
+  for (const args of [["--date", "2026-02-31"], ["--date"], ["--date", "--source", "x"], ["--source"]])
+    await assert.rejects(X.principal(["sortie-inexistante", ...args]), /date de référence invalide|sans valeur/, args.join(" "));
 });
 
 test("extraits.js sans --date : même date de référence sous n'importe quel fuseau du poste", () => {
@@ -153,7 +183,7 @@ test("extraits.js sans --date : même date de référence sous n'importe quel fu
   assert.deepEqual(res.map(r => r.split("|")[0]), ["2026-12-02", "2026-12-02", "2026-12-02", "2026-12-02"]);
   // Contrôle du montage : l'horloge locale, elle, diffère selon le fuseau (ce que l'ancien code utilisait)
   assert.ok(new Set(res.map(r => r.split("|")[1])).size > 1, res.join(" "));
-  assert.match(lire("scripts/encadrement/extraits.js"), /opt\("--date"\) \|\| jourParis\(new Date\(\)\)/);
+  assert.match(lire("scripts/encadrement/extraits.js"), /date = d == null \? jourParis\(new Date\(\)\) : jourReference\(d\)/);
 });
 
 // ---- 6. meta.json lu une seule fois par page (pied de page et sonde de fraîcheur) ---------------------------------------------
@@ -193,6 +223,27 @@ test("metaCommunes : une seule requête partagée par piedInit et fraicheurInit 
     await RT2.piedInit();
     assert.equal(p2.textContent, "");
   }
+});
+
+test("metaCommunes : erreur réseau non mémorisée (nouvel essai), réponse HTTP définitive mémorisée", async () => {
+  let n = 0, panne = true;
+  const { R: RT } = chargerRouteur(async () => { n++; if (panne) throw new TypeError("Failed to fetch"); return { ok: true, json: async () => ({ v: 4 }) }; });
+  const [a, b] = await Promise.all([RT.metaCommunes(), RT.metaCommunes()]);
+  assert.equal(a, null); assert.equal(b, null);
+  assert.equal(n, 1, "appels simultanés : une requête");
+  panne = false;
+  assert.deepEqual(JSON.parse(JSON.stringify(await RT.metaCommunes())), { v: 4 });
+  assert.equal(n, 2, "nouvel essai après l'erreur réseau");
+  await RT.metaCommunes();
+  assert.equal(n, 2, "succès mémorisé");
+  let m = 0;
+  const { R: R404 } = chargerRouteur(async () => { m++; return { ok: false, status: 404 }; });
+  assert.equal(await R404.metaCommunes(), null);
+  assert.equal(await R404.metaCommunes(), null);
+  assert.equal(m, 1, "404 (fichier absent) : mémorisé");
+  // fetch absent (lève de façon synchrone) : null, sans exception
+  const { R: RS } = chargerRouteur(undefined);
+  assert.equal(await RS.metaCommunes(), null);
 });
 
 test("fraicheurInit : fetch injecté (essais) prioritaire ; sans metaCommunes ni fetch : rien", async () => {

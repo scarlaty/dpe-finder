@@ -440,6 +440,9 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
     await pf.waitForTimeout(500);
     verifier(navigations === n0 && new URL(pf.url()).search === "" && await pf.$eval("#go", b => b.disabled),
       "formulaire avant js/search.js : bouton désactivé, Entrée ne recharge pas la page (n4)", `${pf.url()} ; ${navigations - n0} navigation(s)`);
+    const resume = await texte(pf, "#f-resume");
+    verifier(/n'a pas pu se charger complètement ; rechargez la page/.test(resume) && await pf.getAttribute("#f-resume", "role") === "alert",
+      "js/search.js en échec : explication affichée près du bouton (role=alert)", resume);
     await ctxF.close();
   } finally {
     await browser.close();

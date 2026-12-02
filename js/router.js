@@ -259,15 +259,16 @@ function piedDateMaj(meta) {
     + " L'onglet Marché d'une fiche interroge l'API DVF en direct : sa période (indiquée dans l'onglet) peut être plus récente.";
 }
 // meta.json lu UNE fois par page, partagé par le pied de page (piedInit) et la sonde de fraîcheur (fraicheurInit, js/fraicheur.js) :
-// promesse mémorisée de l'objet, ou de null (fichier absent, réponse d'erreur, contenu illisible, hors ligne, file://).
+// promesse mémorisée de l'objet, ou de null (fichier absent, réponse d'erreur, contenu illisible). Erreur réseau (hors ligne,
+// file://) : null aussi, mais non mémorisé (un appel ultérieur réessaie ; les appels déjà en cours partagent ce null).
 let metaCommunesP = null;
 function metaCommunes() {
-  if (!metaCommunesP) metaCommunesP = (async () => {
-    try {
-      const res = await fetch("data/communes/meta.json", { cache:"no-cache" });
-      return res && res.ok ? await res.json() : null;
-    } catch { return null; /* hors ligne, file:// ou fichier absent */ }
-  })();
+  if (!metaCommunesP) {
+    const p = Promise.resolve().then(() => fetch("data/communes/meta.json", { cache:"no-cache" })).then(
+      res => res && res.ok ? res.json().catch(() => null) : null, // réponse définitive (même en erreur) : mémorisée
+      () => { if (metaCommunesP === p) metaCommunesP = null; return null; });
+    metaCommunesP = p;
+  }
   return metaCommunesP;
 }
 // Période : periodeTexte (js/rules.js), fonction unique partagée avec la vue Commune.
