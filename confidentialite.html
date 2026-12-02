@@ -23,12 +23,12 @@
 <main>
 <p><a href="./">← DPE Finder</a> · <a href="extension.html">Extension navigateur : téléchargement et installation</a> · <a href="mentions.html">Mentions légales et confidentialité du site</a></p>
 <h1>Politique de confidentialité de l'extension DPE Finder</h1>
-<p class="doux">Version du 1er décembre 2026 (extension 0.10.1).</p>
+<p class="doux">Version du 2 décembre 2026 (extension 0.10.2).</p>
 <p><b>Objectif unique de l'extension : aider à analyser l'annonce immobilière que vous consultez.</b> Sur les annonces de vente de
 Leboncoin, de SeLoger et de PAP que <b>vous ouvrez vous-même</b>, elle affiche une analyse du prix (écart à la médiane des ventes DVF de
 la commune et, si vous l'activez, du quartier), l'historique des prix que vous avez vus, les republications probables, et, si vous les
-activez, la section « Investir » (loyer estimé, plafond de l'encadrement des loyers, rendements et cash-flow simulés) et la vente
-probable du bien une fois publiée dans les données publiques DVF.</p>
+activez, les DPE officiels probables du bien (base publique de l'ADEME), la section « Investir » (loyer estimé, plafond de
+l'encadrement des loyers, rendements et cash-flow simulés) et la vente probable du bien une fois publiée dans les données publiques DVF.</p>
 <p><b>L'extension lit la page que vous consultez ; aucune donnée n'est envoyée au portail ni à un tiers autre que les API publiques
 listées ci-dessous.</b></p>
 <p class="doux">Leboncoin, SeLoger et PAP sont cités pour désigner les sites pris en charge ; ce sont des marques de leurs propriétaires
@@ -68,6 +68,9 @@ respectifs. DPE Finder n'est ni affilié à ces portails ni approuvé par eux.</
     effacé au-delà de 7 jours. Les hypothèses saisies (apport, taux, durée, charges) ne sont pas conservées.</li>
   <li>Quartier IRIS : la réponse (code et nom du quartier d'une position arrondie) est gardée en mémoire une heure au plus, jamais
     écrite sur le disque.</li>
+  <li>DPE probables : le résultat de chaque recherche (3 DPE au plus : numéro, adresse publiée par l'ADEME, date, étiquettes, valeurs,
+    niveau de confiance), rangé sous les critères envoyés (code postal, type, surface, consommation, émissions, étiquettes : la liste
+    révèle donc les critères des annonces consultées), jamais sous l'annonce ; utilisé 24 heures au plus (entrées plus anciennes effacées au démarrage suivant de l'extension), 50 recherches au plus ; effacé en décochant la fonction ou par « Tout effacer ».</li>
   <li>Le menu de l'extension permet de supprimer une annonce, de tout effacer, d'exporter ou d'importer l'historique (fichier JSON sur
     votre ordinateur). Désinstaller l'extension efface tout.</li>
 </ul>
@@ -87,6 +90,7 @@ du navigateur) :</p>
 <table>
   <thead><tr><th>Fonction et destinataire</th><th>Donnée envoyée</th><th>Pourquoi</th></tr></thead>
   <tbody>
+    <tr><td>DPE officiels probables de l'annonce : <code>data.ademe.fr</code> (API de l'ADEME, base « DPE Logements existants (depuis juillet 2021) », la même que ce site)</td><td>les critères de l'annonce : <b>code postal</b>, <b>type de bien</b>, plages de <b>surface</b>, de <b>consommation</b> et d'<b>émissions</b> autour des valeurs affichées, <b>étiquettes</b> énergie et GES ; une recherche par annonce ouverte (3 pages au plus, requêtes espacées d'au moins une seconde), refaite au plus une fois par 24 heures pour les mêmes critères</td><td>afficher dans le panneau les 1 à 3 DPE publiés les plus proches de l'annonce, classés comme sur ce site</td></tr>
     <tr><td>Comparer au quartier (IRIS) : <code>data.geopf.fr</code> (Géoplateforme de l'IGN, service WFS public)</td><td>la <b>position arrondie à environ 100 m</b> d'une annonce placée à la rue près, dans une commune dont les prix par quartier sont publiés ; une fois par annonce ouverte</td><td>trouver le quartier IRIS de l'INSEE qui contient ce point (code et nom seulement)</td></tr>
     <tr><td>Section « Investir », à son ouverture (ou si vous l'avez laissée ouverte : elle se charge alors sur chaque annonce) : <code>tabular-api.data.gouv.fr</code> (API tabulaire de data.gouv.fr)</td><td>le <b>code INSEE</b> de la commune (dans l'adresse de la requête)</td><td>loyer d'annonce estimé (Carte des loyers de l'ANIL)</td></tr>
     <tr><td>Section « Investir » (idem) : <code>loyerconforme.com</code> (données ouvertes Loyer Conforme, ODbL)</td><td>aucune donnée de l'annonce (téléchargement de fichiers publics ; les fichiers volumineux seulement si la commune est encadrée)</td><td>encadrement des loyers : communes, arrêtés, loyers de référence, zones</td></tr>
@@ -103,8 +107,9 @@ publication, à moins de 250 m, prix plausible) est faite dans votre navigateur 
 niveau de confiance) n'est qu'une probabilité. Les ventes ne sont publiées dans DVF qu'environ 6 mois après la signature, par mises à
 jour semestrielles.</p>
 <p>Ces services reçoivent aussi, comme pour toute requête web, votre adresse IP ; l'extension n'envoie ni cookie ni en-tête
-<code>Referer</code>. Aucune autre donnée (prix, surface, identifiant, adresse ou position précise de l'annonce, hypothèses de
-financement, historique, compteur de lectures partielles) ne quitte votre navigateur. Il n'y a <b>aucun serveur propre à
+<code>Referer</code>. Aucune autre donnée (prix, identifiant, adresse sur le portail ou position précise de l'annonce, hypothèses de
+financement, historique, compteur de lectures partielles ; surface, consommation et émissions hors de la fonction « DPE probables »)
+ne quitte votre navigateur. Il n'y a <b>aucun serveur propre à
 l'extension</b>, aucun compte, aucune mesure d'audience, aucune publicité, aucune revente de données.</p>
 <p>Le bouton « Retrouver le DPE de ce bien » ouvre ce site dans un nouvel onglet avec les critères de l'annonce dans le fragment de
 l'adresse (après <code>#</code>), qui n'est pas transmis au serveur ; le site interroge ensuite les API publiques décrites dans ses
@@ -112,7 +117,8 @@ l'adresse (après <code>#</code>), qui n'est pas transmis au serveur ; le site i
 Le bouton « Ouvrir dans Investir » fait de même (critères de l'annonce, hypothèses saisies et, si elle est précise, position de l'annonce,
 dans le fragment de l'adresse). Le bouton « Voir la vente dans DPE Finder » ouvre l'onglet Estimer de ce site centré sur la vente DVF
 retenue (position publique de la vente, dans le fragment de l'adresse) ; le site interroge alors lui-même le cadastre et DVF autour de
-cette vente.</p>
+cette vente. Pour les DPE probables, « Voir la fiche » ouvre la fiche du DPE sur ce site (numéro du DPE dans le fragment de l'adresse)
+et « Voir tous les résultats » sa recherche avec les critères de l'annonce, comme le bouton « Retrouver le DPE de ce bien ».</p>
 
 <h2>Autorisations demandées</h2>
 <p>À l'installation (indispensables) :</p>
@@ -124,13 +130,14 @@ cette vente.</p>
 </ul>
 <p>Facultatives, demandées seulement quand vous activez la fonction :</p>
 <ul>
+  <li><code>data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/</code> : DPE officiels probables.</li>
   <li><code>data.geopf.fr/wfs/</code> : comparaison au quartier IRIS.</li>
   <li><code>tabular-api.data.gouv.fr</code> et <code>loyerconforme.com</code> : section « Investir ».</li>
   <li><code>apicarto.ign.fr</code> et <code>app.dvf.etalab.gouv.fr</code> : recherche de la vente.</li>
 </ul>
 <p>Sans l'autorisation correspondante, l'extension ne fait aucune requête vers ces services (vérifié avant chaque requête). Sous
 Firefox, la déclaration de collecte de données indique « contenu des sites web » (<code>websiteContent</code>) : c'est l'envoi du code
-postal, du code INSEE, de la section cadastrale et de la position arrondie de l'annonce décrit ci-dessus.</p>
+postal, du code INSEE, de la section cadastrale, de la position arrondie et des critères DPE de l'annonce décrit ci-dessus.</p>
 
 <h2>Contact</h2>
 <p>Questions ou signalements : <a href="https://github.com/scarlaty/dpe-finder/issues">github.com/scarlaty/dpe-finder/issues</a>.

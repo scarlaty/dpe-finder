@@ -246,12 +246,15 @@ function prep(rows, d) {
     r._avant = r._via === "avant2026" ? avant2026(r) : null;
   }
 }
-function pickBest() {
-  const top = S.rows.reduce((b, r) => (r._s ?? -1) > (b?._s ?? -1) ? r : b, null);
-  const sc = S.rows.map(r => r._s ?? -1).sort((a, b) => b - a);
+// Meilleure correspondance de lignes préparées par prep (_s, _conf) : numéro du DPE au score le plus haut, s'il est seul à ce score
+// et de confiance « probable » ou « très probable » ; sinon null. Fonction pure, recopiée dans l'extension (lib/recherche.js).
+function srchMeilleur(rows) {
+  const top = rows.reduce((b, r) => (r._s ?? -1) > (b?._s ?? -1) ? r : b, null);
+  const sc = rows.map(r => r._s ?? -1).sort((a, b) => b - a);
   const unique = sc.length < 2 || sc[0] > sc[1];
-  S.best = top && unique && ["probable", "tres-probable"].includes(top._conf.level) ? top.numero_dpe : null;
+  return top && unique && ["probable", "tres-probable"].includes(top._conf.level) ? top.numero_dpe : null;
 }
+function pickBest() { S.best = srchMeilleur(S.rows); }
 
 // Mention « valeur de l'annonce = avant recalcul 2026 » quand le match vient de l'ancienne valeur (html ; "" sinon).
 function avantNote(r) {

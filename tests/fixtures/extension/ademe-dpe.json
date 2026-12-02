@@ -1,0 +1,19 @@
+{
+  "total": 4,
+  "results": [
+    { "numero_dpe": "2337E0000002B", "adresse_ban": "3 Rue Fictive 37210 Vouvray", "type_batiment": "appartement", "surface_habitable_logement": 59,
+      "etiquette_dpe": "D", "etiquette_ges": "B", "conso_5_usages_par_m2_ep": 181, "conso_5_usages_par_m2_ef": 150, "emission_ges_5_usages_par_m2": 9,
+      "date_etablissement_dpe": "2025-03-01", "date_derniere_modification_dpe": "2025-03-01", "date_fin_validite_dpe": "2035-02-28", "code_departement_ban": "37" },
+    { "numero_dpe": "2337E0000003C", "adresse_ban": "5 Rue Fictive 37210 Vouvray", "type_batiment": "appartement", "surface_habitable_logement": 58,
+      "etiquette_dpe": "D", "etiquette_ges": "B", "conso_5_usages_par_m2_ep": 220, "conso_5_usages_par_m2_ef": 190, "emission_ges_5_usages_par_m2": 10,
+      "date_etablissement_dpe": "2024-09-01", "date_derniere_modification_dpe": "2024-09-01", "date_fin_validite_dpe": "2034-08-31", "code_departement_ban": "37" },
+    { "numero_dpe": "2337E0000001A", "adresse_ban": "1 Rue Fictive 37210 Vouvray", "type_batiment": "appartement", "surface_habitable_logement": 58,
+      "etiquette_dpe": "D", "etiquette_ges": "B", "conso_5_usages_par_m2_ep": 182, "conso_5_usages_par_m2_ef": 150, "emission_ges_5_usages_par_m2": 9,
+      "complement_adresse_logement": "Etage 2 porte 21 Dupont", "numero_etage_appartement": 2,
+      "date_etablissement_dpe": "2024-05-10", "date_derniere_modification_dpe": "2024-05-10", "date_fin_validite_dpe": "2034-05-09", "code_departement_ban": "37" },
+    { "numero_dpe": "2337E0000004D", "adresse_ban": "7 Rue Fictive 37210 Vouvray", "type_batiment": "appartement", "surface_habitable_logement": 57,
+      "etiquette_dpe": "C", "etiquette_ges": "B", "conso_5_usages_par_m2_ep": 152, "conso_5_usages_par_m2_ef": 85, "emission_ges_5_usages_par_m2": 9,
+      "date_etablissement_dpe": "2023-01-10", "date_derniere_modification_dpe": "2025-12-20", "date_fin_validite_dpe": "2033-01-09", "code_departement_ban": "37" }
+  ],
+  "next": null
+}

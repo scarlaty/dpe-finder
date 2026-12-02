@@ -6,13 +6,14 @@
 //    requête vers les portails. Hôtes FACULTATIFS (optional_host_permissions, accordés dans le menu, vérifiés avant chaque requête) :
 //    section « Investir » (bg-investir.js) : tabular-api.data.gouv.fr (Carte des loyers) et loyerconforme.com (encadrement des
 //    loyers) ; quartier IRIS : data.geopf.fr (WFS de l'IGN, position arrondie) ; recherche de la vente : apicarto.ign.fr et
-//    app.dvf.etalab.gouv.fr (avec, en plus, la case du menu, décochée par défaut).
+//    app.dvf.etalab.gouv.fr (avec, en plus, la case du menu, décochée par défaut) ; DPE officiels probables de l'annonce (bg-dpe.js) :
+//    data.ademe.fr (base « DPE Logements existants », critères de l'annonce seulement).
 //  - Navigation interne des portails (SPA) : tabs.onUpdated (changeInfo.url) prévient le script de contenu de l'onglet.
 // ---------------------------------------------------------------------------
 //  - Écart annonce / vente DVF (core/dvf.js) : apicarto.ign.fr (sections cadastrales autour de la position arrondie d'une annonce
 //    suivie) puis app.dvf.etalab.gouv.fr (ventes de ces sections), comme le site ; au plus une fois par semaine et par annonce, par lots
 //    de 3 annonces espacés d'au moins 6 heures, déclenchés à l'ouverture du menu ou au démarrage du navigateur.
-if (typeof importScripts === "function" && typeof stEnregistrer === "undefined") importScripts("core/annonce.js", "core/marche.js", "core/dvf.js", "lib/dvf.js", "store.js", "lib/investir.js", "lib/encadrement.js", "bg-investir.js");
+if (typeof importScripts === "function" && typeof stEnregistrer === "undefined") importScripts("core/annonce.js", "core/marche.js", "core/dvf.js", "lib/dvf.js", "store.js", "lib/investir.js", "lib/encadrement.js", "bg-investir.js", "lib/recherche.js", "core/dpe.js", "bg-dpe.js");
 
 const api = globalThis.browser ?? globalThis.chrome;
 const BG_GEO = "https://geo.api.gouv.fr/communes";
@@ -48,6 +49,7 @@ const BG_OPT = {
   investir: ["https://tabular-api.data.gouv.fr/*", "https://loyerconforme.com/*"], // section « Investir »
   iris: ["https://data.geopf.fr/wfs/*"],                                             // quartier IRIS de l'annonce
   dvf: ["https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*"],            // recherche de la vente (avec la case du menu)
+  dpe: ["https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/*"],          // DPE officiels probables de l'annonce (bg-dpe.js)
 };
 const BG_OPTIONNELLES = Object.values(BG_OPT).flat();
 // URL vers un hôte facultatif : autorisation accordée ? (URL vers un autre hôte : true)
@@ -315,6 +317,10 @@ api.runtime.onMessage.addListener(bgReponse(async (msg, sender) => {
       if (!bgContenu(sender)) return { erreur: "contexte" };
       return bgSerie(async () => ({ annonces: stListe(await bgCharger(), Array.isArray(msg.items) ? msg.items : []) }));
     }
+    case "dpe": { // DPE officiels probables de l'annonce affichée (autorisation facultative « dpe », bg-dpe.js)
+      if (!bgContenu(sender)) return { erreur: "contexte" };
+      return bgDpe(msg);
+    }
     case "iris": { // quartier IRIS de la position arrondie de l'annonce affichée (autorisation facultative « iris »)
       if (!bgContenu(sender)) return { erreur: "contexte" };
       return bgIris(msg.pos);
@@ -375,7 +381,7 @@ api.runtime.onMessage.addListener(bgReponse(async (msg, sender) => {
             .map(e => ({ ...e, resume: stResume(e), libelle: extLibelle(e) })), max: ST_MAX };
         }
         if (msg.t === "suppr") { delete etat.annonces[String(msg.cle)]; await bgSauver(etat); return { ok: true }; }
-        if (msg.t === "effacer") { await bgSauver(stEtatVide()); await api.storage.local.remove([BG_CACHE_CLE, BG_LECTURES]); await bgiEffacer(); bgIrisCache.clear(); return { ok: true }; }
+        if (msg.t === "effacer") { await bgSauver(stEtatVide()); await api.storage.local.remove([BG_CACHE_CLE, BG_LECTURES]); await bgiEffacer(); await bgdEffacer(); bgIrisCache.clear(); return { ok: true }; }
         if (msg.t === "exporter") return { donnees: stExporter(etat) };
         const r = stImporter(etat, msg.donnees);
         await bgSauver(r.etat);
@@ -422,6 +428,8 @@ if (api.permissions && api.permissions.onRemoved) api.permissions.onRemoved.addL
     const pr = r.prefs && typeof r.prefs === "object" ? r.prefs : {};
     if (pr.dvf === true) { pr.dvf = false; await api.storage.local.set({ prefs: pr }); }
   }).catch(() => {});
+  // DPE probables désactivés : leur cache (critères des annonces consultées) est effacé
+  if (retirees.some(o => BG_OPT.dpe.includes(o))) bgdEffacer().catch(() => {});
   bgPrevenirAutorisations();
 });
 

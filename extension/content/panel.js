@@ -125,13 +125,17 @@ const ExtPanneau = {
       return;
     }
     // Boutons vers le site juste après « Annonce lue » : visibles sans défiler
-    c.append(...this.blocLecture(a, vue.lecture), ...this.blocLiens(a, actions), ...this.blocMarche(a, vue.marche, vue.quartier, actions),
+    c.append(...this.blocLecture(a, vue.lecture), ...this.blocLiens(a, actions));
+    c.append(...this.blocDpeProbables(vue, actions)); // DPE officiels probables, sous le bouton « Retrouver le DPE » (content/dpe.js)
+    c.append(...this.blocMarche(a, vue.marche, vue.quartier, actions),
       ...(typeof ExtInvestir !== "undefined" ? ExtInvestir.bloc(vue) : []), // section « Investir » (content/investir.js)
       ...this.blocHisto(a, vue.histo, actions));
     const envois = ["le code postal et la commune à geo.api.gouv.fr et au site DPE Finder (données publiques)"];
     if (vue.quartier && vue.quartier.envoye) envois.push("la position arrondie de l'annonce (≈ 100 m) à la Géoplateforme de l'IGN (quartier IRIS)");
     const inv = vue.investir;
     if (inv && inv.loyer && !inv.loyer.erreur) envois.push("le code INSEE à data.gouv.fr (section « Investir »)");
+    const envDpe = typeof ExtDpe !== "undefined" ? ExtDpe.envoi(vue) : null;
+    if (envDpe) envois.push(envDpe);
     if (extPosApprox(a) && vue.histo && vue.histo.dvfActif === true)
       envois.push("pour rechercher la vente (option activée dans le menu), la position arrondie au cadastre (IGN) et la commune et la section cadastrale à DVF (Etalab), une fois par semaine au plus");
     c.append(extH("p", { class: "h" }, `Lu sur la page que vous consultez, analysé dans votre navigateur ; rien n'est envoyé au portail. Envoyé : ${envois.join(" ; ")}.`));
@@ -155,6 +159,11 @@ const ExtPanneau = {
     if (lecture && lecture.degrade) out.push(extH("p", { class: "h", role: "note" }, `Lecture partielle : le site a peut-être changé de format (données structurées « ${lecture.degrade.attendu} » ${lecture.degrade.present ? "inattendues" : "absentes"}) ; annonce lue dans l'affichage et le texte, à vérifier.`));
     out.push(extH("p", { class: "h" }, `Fiabilité de la lecture : ${a.confiance}.`));
     return out;
+  },
+
+  // DPE officiels probables de l'annonce (fonction facultative, content/dpe.js) : bloc séparé, placé sous l'annonce lue.
+  blocDpeProbables(vue, actions) {
+    return typeof ExtDpe !== "undefined" ? ExtDpe.bloc(vue, actions) : [];
   },
 
   // Prix au m² comparé à la commune entière et, si la position est précise et les données le permettent, au quartier IRIS.

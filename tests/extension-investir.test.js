@@ -70,7 +70,7 @@ test("site : fonctions pures extraites (filtrats, contexte à sources injectées
 
 test("copies synchronisées : lib/investir.js et lib/encadrement.js identiques au site, sans DOM ni réseau", () => {
   assert.deepEqual(sync.copiesPerimees(), []);
-  assert.deepEqual(Object.keys(sync.COPIES).sort(), ["dvf.js", "encadrement.js", "investir.js"]); // dvf.js : écart annonce / vente DVF
+  assert.deepEqual(Object.keys(sync.COPIES).sort(), ["dvf.js", "encadrement.js", "investir.js", "recherche.js"]); // dvf.js : écart annonce / vente DVF ; recherche.js : DPE probables
   for (const nom of Object.keys(sync.COPIES)) {
     const s = fs.readFileSync(path.join(EXT, "lib", nom), "utf8");
     assert.match(s, /^\/\/ FICHIER GÉNÉRÉ par scripts\/extension\/sync\.js/);

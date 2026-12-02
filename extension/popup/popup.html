@@ -26,6 +26,12 @@
   <h2 id="facultatif-titre">Fonctions facultatives</h2>
   <p class="h">Désactivées tant que vous ne les cochez pas. Chacune demande l'accès à un service public, que le navigateur vous fait confirmer ;
     décocher retire cet accès.</p>
+  <div class="fac" id="fac-dpe">
+    <label class="opt"><input type="checkbox" id="optDpe" aria-describedby="dpe-aide"> DPE officiels probables de l'annonce (ADEME)</label>
+    <p class="h" id="dpe-aide">À chaque annonce ouverte : ses critères (code postal, type de bien, surface, consommation, émissions, étiquettes)
+      sont envoyés à l'API de l'ADEME (<code>data.ademe.fr</code>, base « DPE Logements existants ») pour afficher dans le panneau les 1 à 3 DPE
+      les plus proches. Ni l'adresse de l'annonce, ni son identifiant, ni son prix.</p>
+  </div>
   <div class="fac" id="fac-iris">
     <label class="opt"><input type="checkbox" id="optIris" aria-describedby="iris-aide"> Comparer au quartier (IRIS)</label>
     <p class="h" id="iris-aide">Annonce placée à la rue près, dans une commune découpée en quartiers : sa position arrondie (≈ 100 m) est envoyée à la

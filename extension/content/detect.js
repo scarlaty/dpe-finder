@@ -153,6 +153,8 @@
     const histo = await envoyer({ t: "vu", annonce: transmis, ...(lu.degrade ? { degrade: true } : {}) });
     if (!valide()) return;
     vue.histo = histo && !histo.erreur ? histo : { erreur: (histo && histo.erreur) || "stockage indisponible" };
+    // DPE officiels probables (content/dpe.js) : demandés au service worker sans attendre la comparaison avec la commune.
+    if (typeof ExtDpe !== "undefined") ExtDpe.demarrer(vue, { valide, rendre: () => ExtPanneau.rendre(vue, actions) });
     ExtPanneau.rendre(vue, actions);
     // cleHisto : clé de l'entrée enregistrée (code INSEE validé gardé dans l'historique). Elle peut différer de la clé de l'URL :
     // SeLoger ancien format (id de l'URL ≠ référence du JSON, qui sert de clé).
@@ -181,6 +183,7 @@
     const vue = vueCourante, ops = opsCourantes;
     if (!vue || !ops || !ops.valide() || !(ExtPanneau.hote && ExtPanneau.hote.isConnected)) return;
     if (typeof ExtInvestir !== "undefined" && vue.investir && ExtInvestir.ouvert) ExtInvestir.relancer(vue); // section ouverte seulement
+    if (typeof ExtDpe !== "undefined") ExtDpe.relancer(vue); // DPE probables : autorisation accordée ou nouvel essai
     if (vue.quartier && (vue.quartier.autorisation || vue.quartier.message)) {
       await quartier(vue, ops.valide, ops.rendre);
       if (ops.valide()) ops.rendre();
