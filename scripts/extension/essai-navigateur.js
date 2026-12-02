@@ -6,7 +6,8 @@
 // apicarto.ign.fr et app.dvf.etalab.gouv.fr (recherche de la vente DVF d'une annonce suivie fictive : quelques requêtes).
 //   PLAYWRIGHT_CORE=<chemin du module playwright-core> [CHROMIUM=<chemin de chrome.exe>] node scripts/extension/essai-navigateur.js [--visible]
 // Vérifie : panneau affiché (Shadow DOM fermé lu par CDP), données lues, historique et baisse de prix, navigation interne (SPA),
-// contenu hostile inséré comme texte, bouton vers le site, menu (liste, suppression), absence d'erreur dans la console ; pages de
+// contenu hostile inséré comme texte, bouton « Retrouver le DPE de ce bien » (visible sans défiler, et dans l'en-tête du panneau
+// replié ; CAPTURE, CAPTURE_REPLIE : captures d'écran), menu (liste, suppression), absence d'erreur dans la console ; pages de
 // résultats (Leboncoin, SeLoger) : badges marché et historique, carte ajoutée (défilement), carte réutilisée, option désactivée.
 // Autorisations facultatives (optional_host_permissions) accordées d'avance dans la copie de l'extension (voir copieChrome) : quartier
 // IRIS de l'annonce PAP (data.geopf.fr interrogé réellement), section « Investir », recherche de la vente ; adaptateur dégradé (page
@@ -212,16 +213,41 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
       verifier(/remontée ou mise à jour le 05\/06\/2026/.test(pan.texte), "remontée signalée (index_date)");
       verifier((/[−+]?\d+ % vs médiane commune \(toute la commune de /.test(pan.texte) && /25 % à 75 % : /.test(pan.texte)) || /Trop peu de ventes|Pas de données/.test(pan.texte),
         "comparaison avec la commune : écart nommé « vs médiane commune » et moitié centrale des ventes", pan.texte.match(/Prix au m² et ventes[^]*?Historique/)?.[0]);
-      const b = pan.boutons.find(x => /Analyse complète/.test(x.texte));
-      verifier(!!b, "bouton « Analyse complète dans DPE Finder »");
+      const b = pan.boutons.find(x => x.texte === "Retrouver le DPE de ce bien");
+      verifier(!!b, "bouton « Retrouver le DPE de ce bien »");
       if (b) {
+        // Visible sans défiler : boîte du bouton comprise dans la zone visible du contenu du panneau (non défilé) et dans la fenêtre
+        const yMinMax = async id => { const { model } = await cdp1.send("DOM.getBoxModel", { backendNodeId: id }); const ys = model.border.filter((_, i) => i % 2); return [Math.min(...ys), Math.max(...ys)]; };
+        const vis = await Promise.all([yMinMax(b.id), yMinMax(pan.parId["dpef-c"])]).catch(e => e);
+        verifier(Array.isArray(vis) && vis[0][0] >= vis[1][0] && vis[0][1] <= vis[1][1] && vis[0][1] <= 900,
+          "bouton « Retrouver le DPE de ce bien » visible sans défiler le panneau", JSON.stringify(vis && vis.message || vis));
         if (process.env.CAPTURE) { await p1.screenshot({ path: process.env.CAPTURE }); console.log(pan.texte); }
         const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
-        await cliquer(cdp1, p1, b.id, p => p.boutons.find(x => /Analyse complète/.test(x.texte))?.id);
+        await cliquer(cdp1, p1, b.id, p => p.boutons.find(x => x.texte === "Retrouver le DPE de ce bien")?.id);
         const p2 = await nouvelle;
         await p2.waitForLoadState("domcontentloaded").catch(() => {});
         verifier(p2.url().startsWith("https://scarlaty.github.io/dpe-finder/#/dpe?loc=37210"), "nouvel onglet DPE Finder prérempli", p2.url());
         await p2.close();
+        // Panneau replié (préférence mémorisée) : le bouton reste dans l'en-tête ; puis redéplié pour la suite de l'essai
+        try {
+          const repl = (await panneau(cdp1)).boutons.find(x => x.texte === "▾");
+          if (repl) await cliquer(cdp1, p1, repl.id);
+          const panR = await attendrePanneau(cdp1, p => p.boutons.some(x => x.texte === "▴"), 5000);
+          verifier(!!panR && !/Annonce lue/.test(panR.texte) && panR.boutons.some(x => x.texte === "Retrouver le DPE de ce bien"),
+            "panneau replié : bouton « Retrouver le DPE de ce bien » dans l'en-tête", panR && panR.boutons.map(x => x.texte).join(" | "));
+          if (process.env.CAPTURE_REPLIE) await p1.screenshot({ path: process.env.CAPTURE_REPLIE });
+          const depl = panR && panR.boutons.find(x => x.texte === "▴");
+          if (depl) await cliquer(cdp1, p1, depl.id);
+          verifier(!!await attendrePanneau(cdp1, p => /Annonce lue/.test(p.texte), 5000), "panneau redéplié");
+        } finally {
+          // Repli mémorisé dans les préférences : remis à false quoi qu'il arrive (les étapes suivantes relisent les préférences)
+          const replie = await sw.evaluate(async () => {
+            const { prefs = {} } = await chrome.storage.local.get("prefs");
+            await chrome.storage.local.set({ prefs: { ...prefs, replie: false } });
+            return (await chrome.storage.local.get("prefs")).prefs.replie;
+          });
+          verifier(replie === false, "préférence « replié » remise à false", String(replie));
+        }
       }
     }
 
