@@ -47,6 +47,7 @@ function invBuildQuery(s) {
   put("etiq", s.etiq);
   if (Number.isFinite(s.lat) && Number.isFinite(s.lon)) { put("lat", Math.round(s.lat * 1e6) / 1e6); put("lon", Math.round(s.lon * 1e6) / 1e6); }
   put("epoque", s.epoque);
+  if (Array.isArray(s.epoques) && s.epoques.length > 1) put("epoques", s.epoques.join("|"));
   if (s.meuble) put("meuble", 1);
   put("zone", s.zone);
   if (s.ignenc) put("ignenc", 1);
@@ -60,7 +61,7 @@ function invBuildQuery(s) {
   put("rev", s.rev);
   return p.toString();
 }
-const invHash = s => { const q = invBuildQuery(s); return "#/investir" + (q ? "?" + q : ""); };
+const invHash = s =>{ const q = invBuildQuery(s); return "#/investir" + (q ? "?" + q : ""); };
 const invUrlLignes = (resId, col, val) => `${INV_TABULAR}/${resId}/data/?${encodeURIComponent(col + "__exact")}=${encodeURIComponent(val)}&page_size=5`;
 function invNormLoyer(row) {
   if (!row) return null;

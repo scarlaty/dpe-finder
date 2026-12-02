@@ -120,6 +120,10 @@ function invParseQuery(query) {
   const coordOk = la != null && lo != null && la >= -90 && la <= 90 && lo >= -180 && lo <= 180;
   s.lat = coordOk ? la : null; s.lon = coordOk ? lo : null;
   s.epoque = (p.get("epoque") || "").trim().slice(0, 30);
+  // Époques possibles d'après la date de construction (fiche : DPE ; extension : année de l'annonce), séparées par « | » : la
+  // fourchette de l'encadrement se limite à celles de l'arrêté qui y figurent (au moins deux, encCalculLarge), sinon toutes.
+  s.epoques = [...new Set((p.get("epoques") || "").split("|").map(e => e.trim().slice(0, 30)).filter(Boolean))].slice(0, 10);
+  if (s.epoques.length < 2) s.epoques = [];
   s.meuble = p.get("meuble") === "1";
   s.zone = (p.get("zone") || "").trim().slice(0, 12);
   // Encadrement : le plafond s'applique par défaut (loyer retenu = min(loyer estimé hors charges, plafond)) ; ignenc=1 l'ignore.
@@ -163,6 +167,7 @@ function invBuildQuery(s) {
   put("etiq", s.etiq);
   if (Number.isFinite(s.lat) && Number.isFinite(s.lon)) { put("lat", Math.round(s.lat * 1e6) / 1e6); put("lon", Math.round(s.lon * 1e6) / 1e6); }
   put("epoque", s.epoque);
+  if (Array.isArray(s.epoques) && s.epoques.length > 1) put("epoques", s.epoques.join("|"));
   if (s.meuble) put("meuble", 1);
   put("zone", s.zone);
   if (s.ignenc) put("ignenc", 1);
@@ -176,7 +181,11 @@ function invBuildQuery(s) {
   put("rev", s.rev);
   return p.toString();
 }
-const invHash = s => { const q = invBuildQuery(s); return "#/investir" + (q ? "?" + q : ""); };
+// Époques possibles après une saisie d'adresse : vidées si l'adresse change (autre bien : la date de construction transmise par la
+// fiche ou l'annonce ne vaut plus), gardées sinon. Le type de bien ne les touche pas (même immeuble, même date de construction).
+const invEpoquesApresAdresse = (epoques, avant, apres) =>
+  String(apres || "").trim() === String(avant || "").trim() ? (Array.isArray(epoques) ? epoques : []) : [];
+const invHash = s =>{ const q = invBuildQuery(s); return "#/investir" + (q ? "?" + q : ""); };
 
 // Ligne brute de la Carte des loyers → { m2, bas, haut, typpred, nbCom, nbMaille, r2, libelle, dep } ; null si inexploitable.
 function invNormLoyer(row) {
@@ -1035,7 +1044,8 @@ function routeInvestir(query) {
   // --- champs ---
   const bind = (id, fn, evt = "input") => $i(id).addEventListener(evt, () => { fn($i(id).value); sync(); });
   const refresh = () => { if (loadState === "ok") render(); };
-  bind("invAdr", v => { S.adresse = v.trim(); });
+  // Adresse modifiée : autre bien, les époques possibles transmises (date de construction du bien d'origine) ne valent plus.
+  bind("invAdr", v => { const a = v.trim(); S.epoques = invEpoquesApresAdresse(S.epoques, S.adresse, a); S.adresse = a; });
   $i("invAdr").addEventListener("change", () => { S.lat = S.lon = null; sync(); localiser(); });
   bind("invSurf", v => { const n = invPos(v); S.surf = n || null; encSync(); if (!(enc && enc.contexte())) refresh(); }); // sinon : rendu via onChange du bloc
   bind("invPrix", v => { const n = invPos(v); S.prix = n || null; refresh(); });
@@ -1065,7 +1075,7 @@ function routeInvestir(query) {
   // --- encadrement des loyers (js/encadrement.js) : bloc dédié, plafond utilisable comme loyer ---
   const enc = typeof encBloc === "function" ? encBloc($i("invEnc"), {
     insee: INV_PLM.includes(S.insee) ? "" : S.insee, lat: S.lat, lon: S.lon, surf: S.surf, type: S.type, pieces: S.pieces,
-    epoque: S.epoque, meuble: S.meuble, zone: S.zone, avecOption: true, ignorer: S.ignenc,
+    epoque: S.epoque, epoquesPossibles: S.epoques || [], meuble: S.meuble, zone: S.zone, avecOption: true, ignorer: S.ignenc,
   }, st => {
     if (!actif()) return;
     encEtat = st;
@@ -1074,7 +1084,8 @@ function routeInvestir(query) {
     sync(); refresh();
   }) : null;
   function encSync() {
-    if (enc) enc.maj({ insee: INV_PLM.includes(S.insee) ? "" : S.insee, lat: S.lat, lon: S.lon, surf: S.surf, type: S.type, pieces: S.pieces });
+    // epoquesPossibles : vidées quand la commune change (un autre bien que celui de la fiche ou de l'annonce)
+    if (enc) enc.maj({ insee: INV_PLM.includes(S.insee) ? "" : S.insee, lat: S.lat, lon: S.lon, surf: S.surf, type: S.type, pieces: S.pieces, epoquesPossibles: S.epoques || [] });
   }
   // Adresse saisie → coordonnées (géocodeur IGN de la vue Estimer), seulement dans une commune encadrée : sert à trouver la zone.
   let geoTok = 0;
@@ -1136,7 +1147,7 @@ function routeInvestir(query) {
   };
   async function choisir(c) {
     closeList(); formErreurChamp(com, null);
-    nom = c.nom; com.value = c.nom; S.insee = c.code; arrBox.hidden = true; S.lat = S.lon = null; ++geoTok;
+    nom = c.nom; com.value = c.nom; S.insee = c.code; arrBox.hidden = true; S.lat = S.lon = null; S.epoques = []; ++geoTok;
     if (INV_PLM.includes(c.code)) {
       S.insee = ""; msg.textContent = "Chargement des arrondissements…";
       try {
@@ -1155,7 +1166,7 @@ function routeInvestir(query) {
   }
   arrSel.addEventListener("change", () => {
     const o = arrSel.selectedOptions[0];
-    S.insee = arrSel.value; nom = arrSel.value ? o.textContent : ""; if (nom) com.value = nom; S.lat = S.lon = null;
+    S.insee = arrSel.value; nom = arrSel.value ? o.textContent : ""; if (nom) com.value = nom; S.lat = S.lon = null; S.epoques = [];
     sync(); load(); localiser();
   });
   async function suggere() {
@@ -1171,7 +1182,7 @@ function routeInvestir(query) {
   }
   com.addEventListener("input", () => {
     // Texte modifié : la commune précédente n'est plus valide tant qu'une proposition n'est pas choisie.
-    if (S.insee && com.value !== nom) { S.insee = ""; nom = ""; data = null; loadState = "idle"; arrBox.hidden = true; S.lat = S.lon = null; ++geoTok; $i("invAdrMsg").textContent = ""; sync(); render(); encSync(); }
+    if (S.insee && com.value !== nom) { S.insee = ""; nom = ""; data = null; loadState = "idle"; arrBox.hidden = true; S.lat = S.lon = null; S.epoques = []; ++geoTok; $i("invAdrMsg").textContent = ""; sync(); render(); encSync(); }
     clearTimeout(timer); timer = setTimeout(suggere, 250);
   });
   com.addEventListener("keydown", e => {
@@ -1203,7 +1214,7 @@ function routeInvestir(query) {
 
 if (typeof module !== "undefined") {
   module.exports = {
-    INV_RES, INV_FRAIS_DEFAUT, invVueActive, INV_MENTIONS, invNum, invResource, invDepartement, invParseQuery, invBuildQuery, invHash,
+    INV_RES, INV_FRAIS_DEFAUT, invVueActive, INV_MENTIONS, invNum, invResource, invDepartement, invParseQuery, invBuildQuery, invHash, invEpoquesApresAdresse,
     invNormLoyer, invLoyer, invFiabilite, invRendements, invRendementSurPrix, invPrixRepere, invCalcul, invAlerteLocation, invErreurs,
     invMentions, invBaremesTexte, INV_PART_RECUP, INV_LMNP, INV_REGIMES, invRepereDvf, invPlafondRef, invAmortissements, invRepereHtml, INV_FISCAL, INV_HCSF, INV_FIN_DEFAUT, INV_FIN_MENTIONS, invMensualite, invInteretsAn1, invFinancement, invLoyerHC, invCashFlow, invImpot, invRegimes, invHcsf,
     invUrlLignes, INV_TABULAR, INV_PEU_ANNONCES,
