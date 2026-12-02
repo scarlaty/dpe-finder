@@ -92,3 +92,56 @@ test("fixtures : scripts et styles du CDN conformes à l'empreinte SRI d'index.h
     assert.equal(h, sri, url);
   }
 });
+
+test("ajouterEntree : la réponse à une requête avec Origin n'est jamais remplacée par celle d'une requête sans Origin (même URL)", () => {
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "qa-ui-"));
+  try {
+    const u = "https://api.exemple.fr/x?a=1", base = { m: "GET", u, s: 200, t: "application/json", corps: Buffer.from("{}") };
+    // Sans Origin puis avec : la seconde (avec en-tête CORS) l'emporte.
+    const m1 = { entrees: [] };
+    R.ajouterEntree(dir, m1, { ...base });
+    R.ajouterEntree(dir, m1, { ...base, acao: "*", avecOrigine: true });
+    assert.equal(m1.entrees.length, 1);
+    assert.equal(m1.entrees[0].acao, "*");
+    // Avec Origin puis sans : la première est gardée (avant correction, la dernière réponse l'emportait et l'acao était perdu).
+    const m2 = { entrees: [] };
+    R.ajouterEntree(dir, m2, { ...base, acao: R.ORIGINE, avecOrigine: true });
+    const e = R.ajouterEntree(dir, m2, { ...base, corps: Buffer.from('{"autre":1}') });
+    assert.equal(m2.entrees.length, 1);
+    assert.equal(m2.entrees[0].acao, R.ORIGINE);
+    assert.equal(m2.entrees[0].b, "{}");
+    assert.equal(e, m2.entrees[0]);
+    // Deux requêtes avec Origin, ou deux sans : la dernière l'emporte.
+    R.ajouterEntree(dir, m2, { ...base, acao: "*", avecOrigine: true });
+    assert.equal(m2.entrees[0].acao, "*");
+    const m3 = { entrees: [] };
+    R.ajouterEntree(dir, m3, { ...base, acao: "*" });
+    R.ajouterEntree(dir, m3, { ...base });
+    assert.equal(m3.entrees[0].acao, undefined);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("raisonsPreflight : requêtes CORS simples (Fetch) acceptées, méthodes et en-têtes non simples relevés", () => {
+  // En-têtes posés par le navigateur (Chromium, requête fetch interceptée) : ignorés.
+  assert.deepEqual(R.raisonsPreflight("GET", { accept: "*/*", referer: "http://127.0.0.1:1/", "user-agent": "Mozilla/5.0",
+    "sec-ch-ua": '"Chromium";v="140"', "sec-ch-ua-mobile": "?0", "sec-ch-ua-platform": '"Windows"', origin: "http://127.0.0.1:1" }), []);
+  assert.deepEqual(R.raisonsPreflight("post", { "content-type": "text/plain;charset=UTF-8" }), []);
+  assert.deepEqual(R.raisonsPreflight("HEAD", { "Accept-Language": "fr-FR,fr;q=0.9", range: "bytes=0-99" }), []);
+  assert.deepEqual(R.raisonsPreflight("PUT", {}), ["méthode PUT"]);
+  assert.deepEqual(R.raisonsPreflight("GET", { "X-Requested-With": "XMLHttpRequest" }), ["en-tête x-requested-with"]);
+  assert.deepEqual(R.raisonsPreflight("GET", { Authorization: "Bearer x" }), ["en-tête authorization"]);
+  assert.deepEqual(R.raisonsPreflight("POST", { "content-type": "application/json" }), ["en-tête content-type: application/json"]);
+  assert.deepEqual(R.raisonsPreflight("GET", { accept: "application/json(" }), ["en-tête accept: application/json("]);
+  assert.deepEqual(R.raisonsPreflight("GET", { range: "bytes=0-1,5-6" }), ["en-tête range: bytes=0-1,5-6"]);
+  assert.equal(R.raisonsPreflight("GET", { accept: "a".repeat(129) }).length, 1);
+  assert.deepEqual(R.raisonsPreflight("GET", { priority: "u=1" }), ["en-tête priority"]);
+  const long = { accept: "a".repeat(128), "accept-language": "b".repeat(128), "content-language": "c".repeat(128) };
+  assert.deepEqual(R.raisonsPreflight("GET", long), []);
+  // Même nom répété sous plusieurs casses (valeurs combinées par le navigateur) : 9 × 128 octets > 1024.
+  const casses = ["accept", "Accept", "ACCEPT", "aCcept", "acCept", "accEpt", "accePt", "accepT", "ACcept"];
+  assert.deepEqual(R.raisonsPreflight("GET", Object.fromEntries(casses.map(c => [c, "a".repeat(128)]))), ["en-têtes « safelisted » de 1152 octets (> 1024)"]);
+  assert.deepEqual(R.PREFLIGHTS_PREVUS, [], "preflight prévu : le documenter ici et dans scripts/qa/reseau.js");
+  const prevus = [{ hote: /^api\.x\.fr$/, raison: /^en-tête authorization$/, pourquoi: "test" }];
+  assert.equal(R.preflightPrevu("https://api.x.fr/a", "en-tête authorization", prevus), prevus[0]);
+  assert.equal(R.preflightPrevu("https://api.y.fr/a", "en-tête authorization", prevus), null);
+});

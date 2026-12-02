@@ -141,7 +141,7 @@ test("Prospection : la commune choisie remplace le seul élément ambigu par ses
 // srchCombo (js/search.js) extrait et évalué avec un DOM minimal : ouvrir() affiche des choix fournis, le choix appelle le pick propre
 // à cette liste (pas celui des suggestions), une frappe revient aux suggestions ordinaires.
 function chargerCombo() {
-  const src = lire("js/search.js"), i = src.indexOf("function srchCombo(o) {"), j = src.indexOf("\n}\n", i);
+  const src = lire("js/search.js").replace(/\r\n/g, "\n"), i = src.indexOf("function srchCombo(o) {"), j = src.indexOf("\n}\n", i);
   assert.ok(i > 0 && j > i);
   const ecouteurs = el => { el._h = {}; el.addEventListener = (t, f) => { el._h[t] = f; }; el.setAttribute = (k, v) => { el.attrs[k] = String(v); }; el.removeAttribute = k => { delete el.attrs[k]; }; el.attrs = {}; return el; };
   const input = ecouteurs({ value: "" }), status = { textContent: "" };

@@ -13,7 +13,8 @@
 // fiche et ses 7 onglets (mode simple / détaillé), Estimer (et, en 390 px, sa bascule « Mode détaillé »), Investir à Lille (extrait d'encadrement du site, puis repli sur Loyer
 // Conforme quand l'extrait est absent), Commune (Outils pro → Passoires), comparateur de communes, comparateur de biens, mobile
 // 390 × 844 ; sur chaque page : console sans erreur (hors erreur explicitement attendue), aucune violation de la politique de
-// sécurité du contenu (CSP), aucune requête externe inconnue. Extraits d'encadrement : générés à la volée par
+// sécurité du contenu (CSP), aucune requête externe inconnue ; en fin de suite, aucune requête CORS non « simple » (preflight
+// OPTIONS) vers un domaine tiers hors de R.PREFLIGHTS_PREVUS, relevée par les en-têtes des requêtes et par CDP (sonde). Extraits d'encadrement : générés à la volée par
 // scripts/encadrement/extraits.js depuis les fixtures Loyer Conforme (réduites au territoire de Lille).
 "use strict";
 const fs = require("node:fs");
@@ -72,6 +73,22 @@ const inconnues = new Set();   // requêtes externes sans réponse enregistrée 
 const approchees = new Set();  // requêtes servies par une réponse voisine (paramètres différents) : échec en fin de suite
 const sansCors = new Set();    // fetch / XHR dont la réponse enregistrée n'avait pas d'en-tête CORS : échec en fin de suite
 const CORS = { "access-control-allow-origin": "*" }; // images simulées seulement ; les réponses rejouent l'en-tête CORS enregistré
+// Requêtes CORS non « simples » (preflight OPTIONS) vers un domaine tiers : Playwright répond lui-même au preflight des requêtes
+// interceptées, sans que la page ni la route ne le voient ; en production, la plupart des API publiques appelées n'y répondent pas.
+// Deux relevés indépendants : la méthode et les en-têtes de chaque requête externe (R.raisonsPreflight, dans gererRequete), et les
+// preflights émis par Chromium (événements CDP Network.requestWillBeSent de type « Preflight », dans surveiller). Hors de
+// R.PREFLIGHTS_PREVUS (vide) : échec en fin de suite. Une sonde vérifie que les deux relevés détectent bien une requête non simple.
+const nonSimples = new Map();     // « MÉTHODE url » → raisons, requêtes non simples imprévues
+const preflights = new Set();     // preflights OPTIONS observés par CDP, imprévus
+const prevusVus = new Set();      // entrées de R.PREFLIGHTS_PREVUS effectivement observées
+const SONDE = "https://preflight.sonde.invalid/"; // hôte fictif de la sonde (jamais résolu : servi par la route)
+const sonde = { raisons: [], preflight: false };
+const courte = url => { const u = new URL(url); return u.host + u.pathname; }; // URL sans paramètres (messages d'échec lisibles)
+function classerNonSimple(methode, url, raisons) {
+  if (url.startsWith(SONDE)) { sonde.raisons.push(...raisons); return; }
+  const imprevues = raisons.filter(r => { const p = R.preflightPrevu(url, r); if (p) prevusVus.add(p); return !p; });
+  if (imprevues.length) nonSimples.set(`${methode} ${courte(url)}`, imprevues.join(", "));
+}
 
 // Extraits d'encadrement des loyers (data/encadrement/index.json, <territoire>.json, NOTICE.txt) construits par
 // scripts/encadrement/extraits.js (construire, mêmes fonctions que la publication) à partir des réponses Loyer Conforme des fixtures
@@ -129,13 +146,25 @@ async function gererRequete(route, base, opts = {}) {
     return route.continue();
   }
   if (!/^https?:/.test(url)) return route.continue(); // data:, blob:
+  // Méthode et en-têtes posés par la page (en-têtes provisoires de la requête : ceux du script, sans les en-têtes réseau ajoutés
+  // ensuite). Les navigations (document) ne sont jamais précédées d'un preflight.
+  const entetes = req.headers();
+  if (req.resourceType() !== "document") {
+    const raisons = R.raisonsPreflight(req.method(), entetes);
+    if (raisons.length) classerNonSimple(req.method(), url, raisons);
+  }
+  if (url.startsWith(SONDE)) return route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: "{}" });
   if (R.estImageSimulee(url, req.resourceType())) return route.fulfill({ status: 200, contentType: "image/png", headers: CORS, body: R.PNG_1PX });
   if (ENREGISTRER) {
     let rep;
     try { rep = await route.fetch({ timeout: 60000 }); } catch (e) { console.log(`   (réseau) échec ${url} : ${e.message}`); return route.abort(); }
     const t = rep.headers()["content-type"] || "application/octet-stream";
     const acao = rep.headers()["access-control-allow-origin"];
-    R.ajouterEntree(FX, magasin, { m: req.method(), u: url, s: rep.status(), t, acao: acao === origine ? R.ORIGINE : acao, corps: await rep.body() });
+    // Requête avec Origin : sa réponse prime sur celle d'une requête sans Origin à la même URL. Les en-têtes provisoires de la route
+    // ne portent pas toujours Origin : fetch / XHR / EventSource et polices (toujours en mode CORS) comptés d'office ; un script ou
+    // une feuille du CDN avec crossorigin peut être compté « sans Origin » (chaque URL du CDN n'est demandée qu'une fois, ACAO *).
+    const avecOrigine = !!entetes.origin || ["fetch", "xhr", "eventsource", "font"].includes(req.resourceType());
+    R.ajouterEntree(FX, magasin, { m: req.method(), u: url, s: rep.status(), t, acao: acao === origine ? R.ORIGINE : acao, corps: await rep.body(), avecOrigine });
     const e = R.chercher(magasin.entrees, req.method(), url).entree;
     return route.fulfill({ status: e.s, contentType: e.t, headers: R.entetesEntree(e, origine), body: R.corpsEntree(FX, e) });
   }
@@ -163,6 +192,18 @@ function surveiller(page, journal) {
   const fin = () => { journal.enVol = Math.max(0, journal.enVol - 1); };
   page.on("requestfinished", fin);
   page.on("requestfailed", fin);
+  // Preflights émis par Chromium (invisibles pour la route et les événements de page de Playwright) : session CDP de la page.
+  return page.context().newCDPSession(page).then(async cdp => {
+    cdp.on("Network.requestWillBeSent", ev => {
+      if (ev.type !== "Preflight" && !(ev.initiator && ev.initiator.type === "preflight")) return;
+      const url = ev.request.url;
+      if (url.startsWith(SONDE)) { sonde.preflight = true; return; }
+      const methode = (ev.request.headers || {})["Access-Control-Request-Method"] || (ev.request.headers || {})["access-control-request-method"] || "?";
+      const p = R.preflightPrevu(url, `méthode ${methode}`) || R.PREFLIGHTS_PREVUS.find(x => x.hote.test(new URL(url).host));
+      if (p) prevusVus.add(p); else preflights.add(`OPTIONS ${courte(url)} (pour ${methode})`);
+    });
+    await cdp.send("Network.enable");
+  });
 }
 async function violationsCsp(page) {
   try { return await page.evaluate(() => window.__csp || []); } catch { return []; }
@@ -250,7 +291,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
     const ctx = await nouveauContexte(browser, base, { viewport: { width: 1280, height: 900 } }, { vues });
     const page = await ctx.newPage();
     const journal = [];
-    surveiller(page, journal);
+    await surveiller(page, journal);
 
     // 1. Recherche autour d'une adresse (suggestion du géocodeur choisie dans la liste), puis tableau de résultats.
     await parcours("recherche par adresse", page, journal, async () => {
@@ -401,7 +442,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
     const ctxM = await nouveauContexte(browser, base, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
     const pm = await ctxM.newPage();
     const journalM = [];
-    surveiller(pm, journalM);
+    await surveiller(pm, journalM);
     await parcours("mobile 390×844", pm, journalM, async () => {
       await pm.goto(base + "index.html#/dpe");
       await pm.waitForSelector("#f");
@@ -457,7 +498,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
     const ctxR = await nouveauContexte(browser, base, { viewport: { width: 1280, height: 900 } }, { sansExtraits: true, vues: vuesR });
     const pr = await ctxR.newPage();
     const journalR = [];
-    surveiller(pr, journalR);
+    await surveiller(pr, journalR);
     await parcours("Investir sans extrait (repli sur la source)", pr, journalR, async () => {
       const q = new URLSearchParams({ insee: LILLE.insee, surf: "45", prix: "210000", lat: LILLE.lat, lon: LILLE.lon });
       await pr.goto(base + "index.html#/investir?" + q);
@@ -468,6 +509,18 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
         "repli : loyers-reference.csv de Loyer Conforme téléchargé, aucun extrait lu", [...vuesR].filter(u => /encadrement/.test(u)).join(" | "));
     }, { tolerer: [/Failed to load resource: the server responded with a status of 404 .*\/data\/encadrement\/index\.json/] });
     await finContexte("repli", pr, journalR);
+
+    // 10. Sonde du contrôle des preflights : une requête non simple (en-tête X-Sonde) vers un hôte fictif doit être relevée par les
+    //     deux relevés (route et CDP). Page sans CSP (fichier SVG du dépôt) : la politique du site bloquerait l'hôte fictif.
+    const ps = await ctxR.newPage();
+    await surveiller(ps, []);
+    await ps.goto(base + "favicon.svg");
+    const rep = await ps.evaluate(u => fetch(u, { headers: { "X-Sonde": "1" } }).then(r => r.status, e => String(e)), SONDE + "x");
+    const t0 = Date.now();
+    while (!sonde.preflight && Date.now() - t0 < 5000) await new Promise(r => setTimeout(r, 100));
+    verifier(rep === 200 && sonde.raisons.includes("en-tête x-sonde") && sonde.preflight,
+      "sonde : une requête non simple (en-tête X-Sonde) est bien relevée (en-têtes de la requête et preflight CDP)",
+      `réponse ${rep}, raisons [${sonde.raisons.join(", ")}], preflight ${sonde.preflight}`);
     await ctxR.close();
   } finally {
     await browser.close();
@@ -484,6 +537,13 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
     verifier(!approchees.size, "aucune requête servie par une réponse voisine (paramètres différents de l'enregistrement)", [...approchees].join(" | "));
     verifier(!sansCors.size, "toutes les API appelées par fetch / XHR autorisent CORS (en-tête enregistré)", [...sansCors].join(" | "));
   }
+  // CORS « simple » : aucune méthode ni aucun en-tête déclenchant un preflight vers un domaine tiers, hors R.PREFLIGHTS_PREVUS
+  // (vérifié aussi à l'enregistrement : le réseau réel ne dit rien, Playwright répondant lui-même aux preflights interceptés).
+  verifier(!nonSimples.size, "requêtes externes « simples » : aucune méthode ni aucun en-tête qui déclencherait un preflight CORS",
+    [...nonSimples].map(([k, v]) => `${v} : ${k}`).join(" | "));
+  verifier(!preflights.size, "aucun preflight CORS (OPTIONS) émis par Chromium vers un domaine tiers", [...preflights].join(" | "));
+  const nonVus = R.PREFLIGHTS_PREVUS.filter(p => !prevusVus.has(p));
+  verifier(!nonVus.length, "preflights prévus (R.PREFLIGHTS_PREVUS) tous observés", nonVus.map(p => p.pourquoi || String(p.hote)).join(" | "));
   console.log(`\n${ok.length} vérifications réussies, ${ko.length} en échec.`);
   process.exit(ko.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
