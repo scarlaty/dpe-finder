@@ -26,6 +26,9 @@ test("hash : lecture avec valeurs par défaut et valeurs invalides écartées", 
   assert.deepEqual(P.proParseQuery(""), { loc: "", jours: 30, type: "", etiq: [] });
   assert.deepEqual(P.proParseQuery("?loc=69003,%2069006&jours=45&type=chateau&etiq=g,x,f,F"),
     { loc: "69003,69006", jours: 30, type: "", etiq: ["F", "G"] });
+  // Les 7 étiquettes cochées = aucun filtre : même état (et même hash) que « aucune case cochée ».
+  assert.deepEqual(P.proParseQuery("loc=69003&etiq=A,B,C,D,E,F,G").etiq, []);
+  assert.equal(P.proBuildHash(P.proNormState({ loc: "69003", etiq: [..."ABCDEFG"] })), P.proBuildHash(P.proNormState({ loc: "69003" })));
   assert.equal(P.proParseQuery("loc=2a&jours=7").loc, "2A");
   assert.equal(P.proParseQuery("jours=90").jours, 90);
 });

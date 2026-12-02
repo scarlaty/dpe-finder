@@ -42,7 +42,8 @@ function proNormLoc(v) {
 // Étiquettes : lettres A à G uniques, dans l'ordre alphabétique (accepte « F,G », « FG », un tableau).
 function proNormEtiq(v) {
   const s = (Array.isArray(v) ? v.join("") : String(v ?? "")).toUpperCase();
-  return [...PRO_LETTRES].filter(l => s.includes(l));
+  const l = [...PRO_LETTRES].filter(x => s.includes(x));
+  return l.length === PRO_LETTRES.length ? [] : l; // toutes les étiquettes = aucun filtre (état unique, hash court)
 }
 function proNormState(raw) {
   raw = raw || {};
@@ -368,7 +369,7 @@ if (typeof document !== "undefined") {
         <fieldset class="proetiq"><legend>Étiquettes DPE</legend>
           <div class="prochecks">${[...PRO_LETTRES].map(l => `<label class="prochk"><input type="checkbox" name="etiq" value="${l}"> <span class="lbl ${l}" aria-hidden="true">${l}</span><span class="sr">étiquette ${l}</span></label>`).join("")}</div>
           <div class="inline"><button type="button" class="sec" id="proPass">Passoires F et G</button><button type="button" class="sec" id="proAll">Toutes les étiquettes</button></div>
-          <p class="hint">Aucune case cochée : toutes les étiquettes.</p>
+          <p class="hint">Toutes les cases cochées, ou aucune : pas de filtre sur l'étiquette.</p>
         </fieldset>
         <p id="proLocErr"></p>
         <button type="submit" id="proGo">Rechercher</button>
@@ -433,7 +434,8 @@ if (typeof document !== "undefined") {
     });
   }
 
-  function proSetEtiq(list) { for (const c of document.querySelectorAll("#proForm input[name=etiq]")) c.checked = list.includes(c.value); }
+  // Liste vide = toutes les étiquettes : les 7 cases sont cochées (le bouton « Toutes les étiquettes » a un effet visible).
+  function proSetEtiq(list) { for (const c of document.querySelectorAll("#proForm input[name=etiq]")) c.checked = !list.length || list.includes(c.value); }
   function proFillForm(st) {
     proEl("proLoc").value = st.loc.split(",").join(", ");
     proEl("proJours").value = String(st.jours);

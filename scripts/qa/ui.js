@@ -438,6 +438,18 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       await attendre(page, () => { const t = document.getElementById("ccmView").innerText; return /Lille/.test(t) && /Villeneuve/.test(t) && /€/.test(t); });
       verifier(true, "comparateur : Lille et Villeneuve-d'Ascq comparées");
     });
+
+    // 7 bis. Prospection : boutons d'étiquettes (sans recherche, donc sans réseau).
+    await parcours("Prospection : étiquettes", page, journal, async () => {
+      await page.goto(base + "index.html#/prospection");
+      await attendre(page, () => document.querySelectorAll("#proForm input[name=etiq]").length === 7);
+      const cochees = () => page.evaluate(() => [...document.querySelectorAll("#proForm input[name=etiq]:checked")].map(c => c.value).join(""));
+      verifier(await cochees() === "ABCDEFG", "Prospection : toutes les étiquettes cochées par défaut", await cochees());
+      await page.click("#proPass");
+      verifier(await cochees() === "FG", "Prospection : « Passoires F et G » coche F et G", await cochees());
+      await page.click("#proAll");
+      verifier(await cochees() === "ABCDEFG", "Prospection : « Toutes les étiquettes » coche les 7 cases", await cochees());
+    });
     await finContexte("bureau", page, journal);
     await ctx.close();
 
