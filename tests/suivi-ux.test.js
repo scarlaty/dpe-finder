@@ -41,7 +41,7 @@ function chargerMarche(detaille) {
 test("compléments d'adresse : noms propres seuls écartés (faux négatifs), indications d'adresse gardées (faux positifs)", () => {
   const c = (l, b, n) => R.complementParts({ complement_adresse_logement: l, complement_adresse_batiment: b, nom_residence: n, numero_etage_appartement: 0 });
   // Noms seuls (capitales initiales, aucun mot d'adresse) : écartés dans le logement et la résidence
-  for (const v of ["DUPONT", "Jean Martin", "MARTIN Pierre", "Martin-Durand", "O'Neil", "DUPONT 080125", "Belvédère", "dupont",
+  for (const v of ["DUPONT", "Jean Martin", "MARTIN Pierre", "Martin-Durand", "O'Neil", "DUPONT 080125", "dupont",
     "Chez Martin", "Famille Leroy", "D. Dupont", "L. Martin", "N. Petit", "J. Dupont", "Client Bernard", "Propriétaire : Durand", "Réf 1234", "Dossier 22", "Locataire Petit"]) {
     assert.deepEqual(c(v, null, null), [], `logement : ${v}`);
     assert.deepEqual(c(null, null, v), [], `résidence : ${v}`);
@@ -53,10 +53,79 @@ test("compléments d'adresse : noms propres seuls écartés (faux négatifs), in
     assert.deepEqual(c(v, null, null), [{ k: "logement", v }], v);
   for (const v of ["L’Ermitage", "L'Orangerie", "Les Tilleuls", "Le Clos Fleuri", "Résidence Les Tilleuls", "Domaine des Pins", "Parc Monceau", "La Roseraie"])
     assert.deepEqual(c(null, null, v), [{ k: "residence", v }], v);
-  // Limite assumée (documentée) : un nom accompagné d'un mot d'adresse passe encore
-  assert.deepEqual(c("Apt Dupont", null, null), [{ k: "logement", v: "Apt Dupont" }]);
+  // « Belvédère » : nom de résidence connu, gardé depuis fix/complements-adresse (masqué auparavant, faute de dictionnaire).
+  assert.deepEqual(c(null, null, "Belvédère"), [{ k: "residence", v: "Belvédère" }]);
+  // Nom accompagné d'un mot d'adresse : le nom est retiré ; « Apt » seul n'apporte rien et est écarté (fix/complements-adresse).
+  assert.deepEqual(c("Apt Dupont", null, null), []);
   assert.equal(R.rulesNomPropreSeul("B12"), false);
   assert.equal(R.rulesNomPropreSeul(""), false);
+});
+
+// Lot fix/complements-adresse : filtre mot à mot (particules, élisions, minuscules, nom accolé à un mot d'adresse, noms de résidence
+// d'un seul mot). Voir docs/lots/suivi-complements.md.
+test("compléments d'adresse : filtre mot à mot (particules, élisions, nom accolé à une indication, noms de résidence)", () => {
+  const c = (l, b, n) => R.complementParts({ complement_adresse_logement: l, complement_adresse_batiment: b, nom_residence: n, numero_etage_appartement: 0 });
+  // 1) Noms de personne entièrement masqués, dans le logement comme dans la résidence
+  const masques = ["Le Gall", "LE GALL", "De Souza", "Van Damme", "Du Pont", "Van der Berg", "Mac Gregor", "Da Silva", "Dos Santos", "Del Rio",
+    "D'Amico", "L'Hermite", "D’Alembert", "dupont jean", "jean dupont", "le gall", "Les Dupont", "Jean-Pierre Martin", "MARTIN Jean-Paul",
+    "M DUPONT", "J. Dupont 080125", "Martin 3", "Apt Dupont", "Appt DURAND", "Logt Martin", "Porte Leroy", "Lot Bernard"];
+  for (const v of masques) {
+    assert.deepEqual(c(v, null, null), [], `logement : ${v}`);
+    assert.deepEqual(c(null, null, v), [], `résidence : ${v}`);
+    assert.equal(R.rulesComplNettoye(v), v.match(/^(?:Apt|Appt|Logt|Porte|Lot) /) ? v.split(" ")[0] : "", v);
+  }
+  // 2) Indication gardée, nom retiré
+  const nettoyes = [["Appt 12 Martin", "Appt 12"], ["Apt 3 J. Dupont", "Apt 3"], ["DUPONT Jean Apt 4", "Apt 4"], ["Bat B Martin", "Bat B"],
+    ["Lot 12 Dupont", "Lot 12"], ["Apt 2 - Martin", "Apt 2"], ["Etage 2 ; Porte 3 (Dupont)", "Etage 2 ; Porte 3"],
+    ["Bat A - Esc 2 - M DUPONT", "Bat A - Esc 2"], ["Bâtiment B escalier 2 Durand", "Bâtiment B escalier 2"], ["2ème étage Le Gall", "2ème étage"],
+    ["Porte droite D'Amico", "Porte droite"], ["RDC dupont jean", "RDC"], ["Les Tilleuls Dupont", "Les Tilleuls"], ["Apt 5, De Souza", "Apt 5"]];
+  for (const [v, attendu] of nettoyes) assert.deepEqual(c(v, null, null), [{ k: "logement", v: attendu }], v);
+  // 3) Faux positifs à éviter : indications et noms de lieu gardés tels quels
+  const gardesLogement = ["Le Clos", "La Roseraie", "Bat A", "Esc 2", "RDC", "3ème étage", "Porte gauche", "Résidence Le Parc", "Porte de gauche",
+    "Apt 3 et 4", "Maison individuelle", "Appartement de standing", "Bellevue", "Les Tilleuls", "Aux Trois Pins", "Les Rives du Lac",
+    "Résidence Jean Moulin", "3 rue Victor Hugo", "Florida Résidence", "Résidence Bellevue Bat C", "Esc A porte 12", "Dernier étage droite",
+    "Entrée 2 escalier B", "Les Jardins de la Cité", "Le Hameau du Lac", "Allée des Érables", "Cour intérieure côté rue"];
+  for (const v of gardesLogement) assert.deepEqual(c(v, null, null), [{ k: "logement", v }], v);
+  for (const v of ["Bellevue", "Belvédère", "Beauséjour", "Les Tilleuls", "Le Clos", "La Roseraie", "Résidence Le Parc", "Les Acacias", "Le Panorama",
+    "Domaine de la Garenne", "Les Hauts de Bellevue", "Florida Résidence", "L'Ermitage", "Parc de la Tour"])
+    assert.deepEqual(c(null, null, v), [{ k: "residence", v }], v);
+  // Bâtiment : nom retiré puis filtre des mots de bâtiment (« Bat B Martin » → « Bat B »)
+  assert.deepEqual(c(null, "Bat B Martin", null), [{ k: "batiment", v: "Bat B" }]);
+  assert.deepEqual(c(null, "Le Gall", null), []);
+  // 4) Mots seuls sans indication après retrait : écartés (« Apt », « Porte », « N° »)
+  for (const v of ["Apt", "Appt.", "Porte", "Lot", "Escalier", "Étage", "N°"]) assert.deepEqual(c(v, null, null), [], v);
+  // 5) rulesNomPropreSeul : vrai seulement si tout est retiré
+  for (const v of ["Le Gall", "dupont jean", "D'Amico"]) assert.equal(R.rulesNomPropreSeul(v), true, v);
+  for (const v of ["Appt 12 Martin", "Bellevue", "Le Clos", "B12"]) assert.equal(R.rulesNomPropreSeul(v), false, v);
+});
+
+// Revue du lot fix/complements-adresse : liaisons après un nom de lieu, pluriels de noms de famille, zone de résidence, marqueur
+// final, indications courantes, initiales et désignations.
+test("compléments d'adresse : non-régression de la revue (zones, pluriels, initiales, indications courantes)", () => {
+  const n = R.rulesComplNettoye;
+  const attendus = [
+    // M1 : liaison après un nom de lieu suivie d'un nom
+    ["Les Tilleuls Le Gall", "Les Tilleuls"], ["Les Tilleuls de Martin", "Les Tilleuls"], ["Les Tilleuls et Dupont", "Les Tilleuls"],
+    ["Aux Tilleuls de Dupont", "Aux Tilleuls"],
+    // M2 : noms de famille terminés par s, x, z après « Les »
+    ["Les Dubois", ""], ["LES DUBOIS", ""], ["Les Thomas", ""], ["Les Roux", ""], ["Les Lopez", ""], ["Apt 4 Les Dubois", "Apt 4"],
+    // M3 : nom ajouté après un nom de résidence complet
+    ["Résidence Le Parc Dupont", "Résidence Le Parc"], ["Résidence Les Pins Dupont Jean", "Résidence Les Pins"],
+    ["Résidence Bellevue Martin", "Résidence Bellevue"],
+    // M4 : marqueur final sans effet sur un nom qui le précède
+    ["DUPONT Résidence", "Résidence"], ["Le Gall Résidence", "Résidence"], ["Apt 4 Dupont Res", "Apt 4 Res"],
+    // m1, m2, m3 : initiale après le nom, désignation après un numéro, indication chiffrée seule
+    ["Apt 4 - DUPONT J.", "Apt 4"], ["Apt 4 DUPONT J", "Apt 4"], ["Apt 12 B Dupont", "Apt 12 B"], ["Apt 12-B Dupont", "Apt 12-B"],
+    ["Bat A B Dupont", "Bat A B"], ["T3 Dupont", "T3"], ["2ème Dupont", "2ème"],
+  ];
+  for (const [v, a] of attendus) assert.equal(n(v), a, v);
+  // M5 : indications et noms de résidence courants gardés tels quels
+  for (const v of ["Escalier de service", "Maison de ville", "Logement de fonction", "Maison jumelée", "Sous les toits", "Chambre de bonne",
+    "Chambre de service 7ème", "Grange aménagée", "Le Lac", "La Plage", "La Source", "Le Grand Large", "Le Bocage", "Le Bosquet", "L'Oustal",
+    "Rue de la République", "Domaine de la Garenne"])
+    assert.equal(n(v), v, v);
+  // Dans complementParts, « Résidence » resté seul est écarté.
+  assert.deepEqual(R.complementParts({ nom_residence: "DUPONT Résidence" }), []);
 });
 
 test("compléments : Passoires (tableau et export CSV) nettoyées par complementParts", () => {
