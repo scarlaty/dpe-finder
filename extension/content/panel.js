@@ -59,6 +59,20 @@ function extH(tag, attrs, ...enfants) {
   return el;
 }
 
+// Appelle f une seule fois, dès que tout le HTML du document est analysé (readyState « interactive » ou « complete ») : les scripts de
+// contenu sont injectés à « document_start » (manifeste), avant le <head> et le <body> de la page. Les scripts différés de la page
+// (DOMContentLoaded) et ses ressources (load) ne sont pas attendus. Injection tardive (Firefox : onglets déjà ouverts) : f aussitôt.
+function extDomPret(f) {
+  if (document.readyState !== "loading") { f(); return; }
+  const une = () => {
+    if (document.readyState === "loading") return;
+    document.removeEventListener("readystatechange", une); document.removeEventListener("DOMContentLoaded", une);
+    f();
+  };
+  document.addEventListener("readystatechange", une);
+  document.addEventListener("DOMContentLoaded", une);
+}
+
 const EXT_LIB_SOURCE = { json: "données de la page", jsonld: "données structurées", dom: "affichage", texte: "texte de l'annonce" };
 const extPct = v => (v >= 0 ? "" : "−") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %";
 const extJ = n => n <= 0 ? "aujourd'hui" : n === 1 ? "1 jour" : `${n} jours`;

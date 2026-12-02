@@ -233,7 +233,7 @@
     for (let i = 0; i < lot.length; i += 100) historique(lot.slice(i, i + 100));
   }
   // Au plus un parcours toutes les 500 ms ; nos propres insertions (hôtes) ne relancent pas de parcours.
-  let pret = false; // page chargée (hydratation terminée, en principe) : insertions autorisées
+  let pret = false, attentePosee = false; // pret : hydratation terminée, en principe (voir demarrer) : insertions autorisées
   function planifier() {
     if (!actif || !pret || minuterie) return;
     minuterie = setTimeout(() => { minuterie = null; scanner(); }, Math.max(150, 500 - (Date.now() - dernierScan)));
@@ -254,11 +254,27 @@
       }
     });
     observateur.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["href", "id"] });
-    // Première insertion après le chargement et un temps mort : les cartes ne sont pas modifiées pendant l'hydratation de la page.
-    const premier = () => { pret = true; if (actif) planifier(); };
-    if (pret) planifier();
-    else if (document.readyState === "complete") setTimeout(premier, 800);
-    else window.addEventListener("load", () => setTimeout(premier, 800), { once: true });
+    // Première insertion après un temps mort : les cartes ne sont pas modifiées pendant l'hydratation de la page (React), qui débute
+    // avec ses scripts différés (avant DOMContentLoaded) et occupe le fil principal jusqu'à son terme. Au plus tôt des deux :
+    //  - 800 ms après load (page rapide) ;
+    //  - page lente (publicités, cadres, images : load tardif) : 2 s après DOMContentLoaded, puis au premier temps mort du fil
+    //    principal (requestIdleCallback, 3 s au plus).
+    if (pret) { planifier(); return; }
+    if (attentePosee) return;
+    attentePosee = true;
+    const premier = () => { if (pret) return; pret = true; if (actif) planifier(); };
+    if (document.readyState === "complete") { setTimeout(premier, 800); return; }
+    window.addEventListener("load", () => setTimeout(premier, 800), { once: true });
+    const temps = () => setTimeout(() => {
+      if (typeof requestIdleCallback === "function") requestIdleCallback(premier, { timeout: 3000 }); else premier();
+    }, 2000);
+    if (dclPasse()) temps(); else document.addEventListener("DOMContentLoaded", temps, { once: true });
+  }
+  // DOMContentLoaded déjà passé ? (readyState reste « interactive » entre la fin de l'analyse HTML et load)
+  function dclPasse() {
+    if (document.readyState === "complete") return true;
+    try { const n = performance.getEntriesByType("navigation")[0]; if (n) return n.domContentLoadedEventStart > 0; } catch { /* API absente */ }
+    return false;
   }
   function arreter() {
     actif = false;
@@ -281,6 +297,7 @@
     prefBadges = !(p && p.badges === false);
   }
   async function verifier() {
+    if (document.readyState === "loading") return; // HTML pas encore analysé : relancé par extDomPret
     if (!lsPageListe(location.href)) { if (actif) arreter(); return; }
     if (!prefsLues) await lirePrefs();
     if (!lsPageListe(location.href)) return;
@@ -300,5 +317,5 @@
   let urlSuivie = location.href;
   setInterval(() => { if (location.href !== urlSuivie) { urlSuivie = location.href; verifier(); } }, 1000);
   window.addEventListener("popstate", () => verifier());
-  verifier();
+  extDomPret(() => verifier()); // scripts injectés à « document_start » : cartes et données intégrées lues une fois le HTML analysé
 })();

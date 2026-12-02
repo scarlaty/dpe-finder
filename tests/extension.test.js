@@ -570,3 +570,35 @@ test("historique : GES différents → pas de « bien similaire » ; dates futur
   assert.deepEqual(e.prix, [{ j: "2026-01-01", p: 300000 }]);
   assert.equal(e.datePub, undefined); assert.equal(e.dateMaj, undefined);
 });
+
+test("injection à document_start : rien n'est lu ni affiché avant la fin de l'analyse HTML, départ à readyState « interactive »", () => {
+  assert.equal(manifest.content_scripts[0].run_at, "document_start");
+  // Document factice encore en cours d'analyse : tout accès au DOM échoue (il serait incomplet : données intégrées absentes).
+  const ecouteurs = {}, envois = [], acces = [];
+  const doc = { readyState: "loading", title: "", visibilityState: "visible" };
+  const interdit = nom => () => { if (doc.readyState === "loading") { acces.push(nom); throw new Error(`${nom} pendant l'analyse HTML`); } return nom === "querySelectorAll" ? [] : null; };
+  Object.assign(doc, {
+    addEventListener: (t, f) => { (ecouteurs[t] = ecouteurs[t] || []).push(f); },
+    removeEventListener: (t, f) => { ecouteurs[t] = (ecouteurs[t] || []).filter(g => g !== f); },
+    querySelector: interdit("querySelector"), querySelectorAll: interdit("querySelectorAll"), getElementById: interdit("getElementById"),
+    createElement: interdit("createElement"),
+  });
+  Object.defineProperty(doc, "documentElement", { get: interdit("documentElement") });
+  const ctx = vm.createContext({
+    URL, URLSearchParams, Intl, console, document: doc, location: { href: "https://www.leboncoin.fr/ad/ventes_immobilieres/3000000001" },
+    window: { addEventListener() {} }, performance: { getEntriesByType: () => [] }, setInterval: () => 0, setTimeout: () => 0, clearTimeout() {},
+    chrome: { runtime: { sendMessage: m => { envois.push(m && m.t); return new Promise(() => {}); }, onMessage: { addListener() {} } } },
+  });
+  for (const f of manifest.content_scripts[0].js) vm.runInContext(fs.readFileSync(path.join(EXT, f), "utf8"), ctx, { filename: f });
+  // Pendant l'analyse HTML : aucun accès au DOM ; seule la préférence de la section « Investir » est demandée (content/investir.js)
+  assert.deepEqual(acces, []); assert.deepEqual(envois, ["prefs"]);
+  const declencher = t => { for (const f of [...(ecouteurs[t] || [])]) f(); };
+  doc.readyState = "interactive"; declencher("readystatechange");
+  assert.deepEqual(envois, ["prefs", "prefs"]); // analyse de l'annonce lancée (préférences lues avant le panneau « Lecture de l'annonce… »)
+  declencher("DOMContentLoaded"); doc.readyState = "complete"; declencher("readystatechange");
+  assert.deepEqual(envois, ["prefs", "prefs"]); // une seule fois
+  // Injection tardive (document déjà analysé) : départ immédiat
+  let n = 0;
+  vm.runInContext("extDomPret", ctx)(() => n++);
+  assert.equal(n, 1);
+});

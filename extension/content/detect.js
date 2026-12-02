@@ -172,7 +172,10 @@
   }
 
   // Anti-rebond : une analyse 400 ms après le dernier signal de navigation, seulement si l'URL a changé.
+  // Rien avant la fin de l'analyse HTML du document (domPret) : une lecture d'un document incomplet manquerait les données intégrées.
+  let pret = false;
   function planifier() {
+    if (!pret) return;
     clearTimeout(minuterie);
     minuterie = setTimeout(() => { if (location.href !== urlVue) analyser(); }, 400);
   }
@@ -183,8 +186,15 @@
     });
   } catch { /* contexte invalide */ }
   window.addEventListener("popstate", planifier);
-  const titre = document.querySelector("head > title");
-  if (titre) new MutationObserver(planifier).observe(titre, { childList: true, characterData: true, subtree: true });
   setInterval(() => { if (location.href !== urlVue) planifier(); }, 1000);
-  analyser();
+  // Scripts injectés à « document_start » (manifeste) : départ dès que tout le HTML est analysé (readyState « interactive » : données
+  // intégrées __NEXT_DATA__, __UFRN_LIFECYCLE_SERVERREQUEST__, JSON-LD et blocs de l'annonce présents dans le DOM), sans attendre
+  // les scripts différés de la page (DOMContentLoaded), ni ses images, cadres et publicités (load). Les relectures (ETAPES) couvrent
+  // l'affichage complété ensuite par les scripts de la page.
+  extDomPret(() => {
+    pret = true;
+    const titre = document.querySelector("head > title");
+    if (titre) new MutationObserver(planifier).observe(titre, { childList: true, characterData: true, subtree: true });
+    analyser();
+  });
 })();

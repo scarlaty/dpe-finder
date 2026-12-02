@@ -61,6 +61,15 @@ const PAGES = {
   "/recherche/achat/immobilier/ile-de-france/paris-75015/ad08fr00001": () => page("sl-recherche.html"), // adresse des résultats depuis déc. 2026
   "/annonces/appartement-montreuil-93100-r400000001": () => page("pap-annonce.html"),
 };
+// Page lente simulée (paramètre « essai-lent » de l'adresse, essai 7 bis) : ressources /__lent/… servies après LENT_MS.
+// « script » : script différé (retarde DOMContentLoaded) et image (retarde load) ; « image » : image seulement.
+const LENT_MS = 8000;
+const GIF = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+function avecLent(h, mode) {
+  if (!mode) return h;
+  if (mode === "script") h = h.replace("</head>", '<script defer src="/__lent/script.js"></script></head>');
+  return h.replace("</body>", '<img src="/__lent/image.gif" alt=""></body>');
+}
 // Annonce suivie fictive à Gentilly (position arrondie, 1re publication il y a plus de 4 mois) : la recherche de sa vente interroge
 // réellement apicarto.ign.fr et app.dvf.etalab.gouv.fr (données publiques ; résultat selon les ventes publiées).
 const SUIVIE_DVF = { cle: "pap:400000077", site: "pap", id: "400000077", url: "https://www.pap.fr/annonces/appartement-gentilly-94250-r400000077",
@@ -477,8 +486,11 @@ async function essaiSansAutorisations() {
   const erreurs = [];
   try {
     await ctx.route(/^https:\/\/(www\.)?(leboncoin\.fr|seloger\.com|pap\.fr)\//, route => {
-      const f = PAGES[new URL(route.request().url()).pathname];
-      if (f && route.request().resourceType() === "document") return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: f() });
+      const u = new URL(route.request().url());
+      if (u.pathname.startsWith("/__lent/")) return pause(LENT_MS).then(() => route.fulfill(u.pathname.endsWith(".js")
+        ? { status: 200, contentType: "text/javascript", body: "" } : { status: 200, contentType: "image/gif", body: GIF })).catch(() => {}); // page fermée entre-temps
+      const f = PAGES[u.pathname];
+      if (f && route.request().resourceType() === "document") return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: avecLent(f(), u.searchParams.get("essai-lent")) });
       return route.fulfill({ status: 404, body: "" });
     });
     let [sw] = ctx.serviceWorkers();
@@ -523,6 +535,28 @@ async function essaiSansAutorisations() {
       && !/Géoplateforme \(quartier/.test(pan.texte), "sans autorisation : quartier proposé (pas de requête), recherche de la vente non annoncée", pan && pan.texte.slice(0, 900));
     const s = await sw.evaluate(async () => chrome.storage.local.get(null));
     verifier(!Object.keys(s).some(k => /^investir/.test(k)) && !s.dvfLot, "sans autorisation : ni cache Investir ni lot DVF", Object.keys(s).join(", "));
+    // 7 bis. Page lente (connexion lente, publicités) : scripts injectés à « document_start », lecture dès la fin de l'analyse HTML.
+    //  - annonce : script différé lent (DOMContentLoaded retardé de LENT_MS) et image lente (load retardé) → panneau affiché et annonce
+    //    lue avant DOMContentLoaded (à « document_idle » comme à « document_end », Chrome attend DOMContentLoaded) ;
+    //    résultats : image lente seulement (load retardé) → badges insérés avant load (2 s après DOMContentLoaded et un temps mort).
+    const pl = await ctx.newPage();
+    const cdpl = await ctx.newCDPSession(pl);
+    let t0 = Date.now();
+    await pl.goto("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000001?essai-lent=script", { waitUntil: "commit" });
+    pan = await attendrePanneau(cdpl, x => /249 900 €/.test(x.texte) && /58 m²/.test(x.texte), LENT_MS - 2000);
+    let dt = Date.now() - t0;
+    let etat = await pl.evaluate(() => ({ etat: document.readyState, dcl: performance.getEntriesByType("navigation")[0].domContentLoadedEventStart }));
+    verifier(!!pan && etat.etat === "interactive" && etat.dcl === 0, "page lente : panneau affiché et annonce lue avant DOMContentLoaded et load",
+      `${dt} ms, ${JSON.stringify(etat)}${pan ? "" : " (panneau absent)"}`);
+    if (pan) console.log(`    (annonce lue ${dt} ms après le début de la navigation ; ressources lentes : ${LENT_MS} ms)`);
+    t0 = Date.now();
+    await pl.goto("https://www.leboncoin.fr/recherche?category=9&locations=Tours&essai-lent=image", { waitUntil: "commit" });
+    const lbl = await attendreBadges(cdpl, x => x.length >= 7, LENT_MS - 2000);
+    dt = Date.now() - t0;
+    etat = await pl.evaluate(() => document.readyState);
+    verifier(lbl.badges.length === 7 && etat !== "complete", "page lente : badges des résultats insérés avant load", `${dt} ms, ${lbl.badges.length} badges, ${etat}`);
+    if (lbl.badges.length) console.log(`    (badges insérés ${dt} ms après le début de la navigation)`);
+    await pl.close();
     verifier(erreurs.length === 0, "console sans erreur (sans autorisations)", erreurs.join(" | "));
   } catch (e) {
     verifier(false, "déroulement de l'essai sans autorisations", e.stack || String(e));
