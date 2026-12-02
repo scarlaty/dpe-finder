@@ -296,6 +296,9 @@ const comEcartEnsemble = (m, g) => (comVvDeps ? comVvDeps.vvEcartEnsemble : vvEc
 function comVvModeleHtml(m) {
   if (!m || !(m.n > 0)) return "";
   const z = m.zone === "iris" ? "à surface et quartier IRIS comparables" : "à surface comparable";
+  // Modèle inutilisable (vvModeleMotif de js/valeurverte.js, mêmes critères que l'ajustement des estimations) : pas d'écart affiché.
+  const motif = (comVvDeps ? comVvDeps.vvModeleMotif : vvModeleMotif)(m);
+  if (motif) return `<p>Écart ${z} : modèle non exploitable (${comEsc(motif)}) ; les estimations ne sont pas ajustées selon l'étiquette depuis la commune.</p>`;
   const part = (g, nom) => {
     const b = Number(m["b" + g]), v = Number(m["v" + g]), n = Number(m["n" + g]) || 0;
     if (!(n >= COM_MIN_ECART) || !(Number(m.nDE) >= COM_MIN_ECART) || !Number.isFinite(b) || !(v > 0))

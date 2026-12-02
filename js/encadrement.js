@@ -608,7 +608,9 @@ function encBloc(el, params, onChange) {
     const zonesNoms = new Map();
     for (const r of ctx.rows) if (!zonesNoms.has(r.zone)) zonesNoms.set(r.zone, r.zone_nom || "Zone " + r.zone);
     if (P.epoque && !epoques.includes(P.epoque)) P.epoque = "";
-    if (!P.epoque && P.epoquesPossibles && P.epoquesPossibles.length === 1) P.epoque = P.epoquesPossibles[0];
+    // Une seule époque possible parmi celles de l'arrêté (liste transmise filtrée : libellés d'un autre arrêté ignorés) : déduite.
+    const possiblesArrete = (P.epoquesPossibles || []).filter(e => epoques.includes(e));
+    if (!P.epoque && possiblesArrete.length === 1) P.epoque = possiblesArrete[0];
     if (ctx.zoneAuto) P.zone = ""; // zone trouvée par l'adresse : pas de choix manuel conservé
     const res = encCalculLarge(ctx, P);
     // --- contrôles : époque, meublé, pièces (fiche), zone (si non déterminée) ---
@@ -616,7 +618,8 @@ function encBloc(el, params, onChange) {
     const possibles = (P.epoquesPossibles || []).filter(e => epoques.includes(e));
     let ctl = `<div class="enc-ctl">`;
     ctl += `<div><label for="${uid}-ep">Époque de construction</label><select id="${uid}-ep">${opt("", "À choisir", !P.epoque)}${epoques.map(e => opt(e, e, e === P.epoque)).join("")}</select>`
-      + (possibles.length > 1 ? `<span class="hint">D'après le DPE : ${possibles.map(encEsc).join(" ou ")}.</span>` : possibles.length === 1 ? `<span class="hint">Déduite du DPE.</span>` : "") + `</div>`;
+      + (possibles.length > 1 ? `<span class="hint">${P.compact ? "D'après le DPE" : "D'après la date de construction transmise"} : ${possibles.map(encEsc).join(" ou ")}.</span>`
+        : possibles.length === 1 ? `<span class="hint">${P.compact ? "Déduite du DPE." : "Déduite de la date de construction transmise."}</span>` : "") + `</div>`;
     ctl += `<div><label for="${uid}-mb">Location</label><select id="${uid}-mb">${opt("0", "Non meublée", !P.meuble)}${opt("1", "Meublée", !!P.meuble)}</select></div>`;
     if (P.compact) ctl += `<div><label for="${uid}-pc">Pièces</label><select id="${uid}-pc">${opt("", "À choisir", !encPiecesCle(P.pieces))}${[1, 2, 3, 4].map(n => opt(n, n === 4 ? "4 et plus" : String(n), encPiecesCle(P.pieces) === n)).join("")}</select>`
       + (P.piecesEstimees ? `<span class="hint">Estimé d'après la surface : à corriger.</span>` : "") + `</div>`;
@@ -762,6 +765,8 @@ function encRenderFiche({ r, ll, el } = {}) {
         lien: p => typeof invHash === "function" ? invHash({
           insee, adresse: r.adresse_ban || "", type, surf, pieces: p.piecesEstimees ? null : encPiecesCle(p.pieces), etiq: /^[A-G]$/.test(String(r.etiquette_dpe || "")) ? r.etiquette_dpe : "",
           lat: Number.isFinite(lat) ? lat : null, lon: Number.isFinite(lon) ? lon : null, epoque: p.epoque || "", meuble: !!p.meuble, zone: p.zone || "",
+          // époque non choisie : époques compatibles avec la date de construction du DPE (Investir borne la fourchette comme la fiche)
+          epoques: p.epoque ? [] : possibles,
         }) : "",
       });
     });
