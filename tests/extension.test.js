@@ -649,6 +649,20 @@ test("navigation interne : affichage déjà observé sous une autre annonce refu
   const det = fs.readFileSync(path.join(EXT, "content", "detect.js"), "utf8");
   assert.match(det, /extAffichageAncien\(vus, sig, cle\)/); assert.match(det, /extMemoriser\(vus, sig, cle\)/);
   assert.match(det, /insee: inseeIndice/); // l'indice INSEE du portail sert seulement à geo.api.gouv.fr
+  // Code INSEE validé rattaché à la clé de l'entrée enregistrée (réponse « vu »), pas à celle de l'URL
+  assert.match(det, /cleHisto = vue\.histo && vue\.histo\.entree && typeof vue\.histo\.entree\.cle === "string" \? vue\.histo\.entree\.cle/);
+  assert.match(det, /t: "marche", [^\n]*cle: cleHisto \}/);
+});
+
+test("SeLoger ancien format : code INSEE validé gardé sous la clé enregistrée (référence du JSON), pas sous l'id de l'URL", () => {
+  const a = extLire(instantane("sl-annonce-ancien.html", SL_ANCIEN)).annonce;
+  const cleUrl = `seloger:${slIdDepuisUrl(SL_ANCIEN).id}`;
+  const etat = S.stEtatVide();
+  const { entree } = S.stEnregistrer(etat, { ...a, description: undefined });
+  assert.notEqual(entree.cle, cleUrl); // seloger:26TESTANCN01 ≠ seloger:270000001
+  assert.equal(S.stFixerInsee(etat, cleUrl, "97411", a.cp), false); // ancienne clé envoyée par detect.js : rien n'était gardé
+  assert.equal(S.stFixerInsee(etat, entree.cle, "97411", a.cp), true);
+  assert.equal(etat.annonces[entree.cle].insee, "97411");
 });
 
 test("prix affiché : montants au m² ou mensuels écartés ; SeLoger sans état → périmé", () => {
