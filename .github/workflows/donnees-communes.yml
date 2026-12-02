@@ -218,12 +218,13 @@ jobs:
           tar -xzf precedent/communes.tar.gz -C fusion-prec
           mv fusion-prec/communes parties-final/ancien/communes
           mv data/communes parties-final/nouveau/communes
-          node scripts/communes/fusion.js parties-final data/communes
+          # --base ancien : signature des sources (meta.json, source) de l'archive précédente, telle quelle (scripts/communes/fusion.js)
+          node scripts/communes/fusion.js parties-final data/communes --base ancien
       - name: Garde-fou (baisse du nombre de communes)
         run: |
           opts=""
           if [ "$FORCER" = "true" ]; then opts="--forcer"; fi
-          if [ -n "$DEPS" ]; then opts="$opts --partiel"; fi   # partiel + changement de version du format : refusé (garde.js)
+          if [ -n "$DEPS" ]; then opts="$opts --partiel"; fi   # partiel + changement de version du format, ou sans archive précédente : refusé (garde.js)
           if [ "${{ steps.prec.outputs.existe }}" = "true" ]; then
             # meta.json absent de l'archive : garde.js le lit comme illisible (partiel refusé, complet accepté).
             tar -xzf precedent/communes.tar.gz -C precedent communes/meta.json 2>/dev/null || true

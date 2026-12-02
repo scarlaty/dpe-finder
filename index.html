@@ -121,7 +121,8 @@
       </div>
     </fieldset>
     <p id="f-resume" data-resume></p>
-    <button id="go">Rechercher</button>
+    <!-- Désactivé jusqu'à l'exécution de js/search.js (scripts defer) : sans lui, Entrée rechargerait la page avec ?loc=… (n4). -->
+    <button type="submit" id="go" disabled>Rechercher</button>
     <p class="hint">Astuce : conso + GES + code postal suffisent souvent à isoler le bien. Si rien ne sort, utilisez « Élargir automatiquement » (les annonces arrondissent les valeurs).</p>
     <details id="printCfg" class="pcfg">
       <summary>Personnaliser l'impression</summary>

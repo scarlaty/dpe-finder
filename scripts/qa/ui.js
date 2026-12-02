@@ -96,6 +96,7 @@ function extraitsEncadrement() {
       if (!t || !t.exacte) throw new Error(`fixture Loyer Conforme absente : ${nom} (node scripts/qa/ui.js --enregistrer)`);
       textes[nom] = R.corpsEntree(FX, t.entree).toString("utf8");
     }
+    // Date de référence : instant ramené au jour civil à Paris, comme le navigateur de la suite (contextes en timezoneId Europe/Paris).
     const { index, fichiers } = X.construire(textes, { date: new Date(), genereLe: new Date().toISOString(), limites: { ...X.LIMITES, territoiresMin: 1 } });
     return { ...fichiers, "index.json": JSON.stringify(index), "NOTICE.txt": X.notice(index) };
   })();
@@ -278,10 +279,12 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       await page.waitForSelector("#f-adrList li[role=option]", { timeout: DELAI });
       await page.click("#f-adrList li[data-i='0']");
       verifier(await page.inputValue("#f-lat") !== "" && await page.inputValue("#f-lon") !== "", "suggestion d'adresse choisie : coordonnées retenues");
+      verifier(await page.$eval("#go", b => !b.disabled), "bouton « Rechercher » actif une fois js/search.js exécuté (n4)");
       await page.click("#go");
       await page.waitForSelector("#res tbody tr[data-num]", { timeout: DELAI });
       const n = await page.$$eval("#res tbody tr[data-num]", trs => trs.length);
       verifier(n > 0, `résultats autour de l'adresse (${n} lignes)`);
+      verifier(new URL(page.url()).search === "", "recherche sans rechargement de la page (pas de ?loc=…)", page.url());
       verifier(/^#\/dpe\?.*adr=.*lat=.*lon=/.test(new URL(page.url()).hash), "recherche inscrite dans le lien (adresse, coordonnées)", page.url());
       const nums = await page.$$eval("#res tbody tr[data-num]", trs => trs.map(t => t.dataset.num));
       numero = nums[0]; numero2 = nums[1] || "";
@@ -422,6 +425,22 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
     }, { tolerer: [/Failed to load resource: the server responded with a status of 404 .*\/data\/encadrement\/index\.json/] });
     await finContexte("repli", pr, journalR);
     await ctxR.close();
+
+    // 10. Formulaire avant l'exécution de js/search.js (scripts defer, n4) : bouton par défaut désactivé, Entrée ne recharge pas la
+    //     page avec ?loc=… . search.js est bloqué pour figer la page dans cet état (erreurs console attendues : non surveillées ici).
+    const ctxF = await nouveauContexte(browser, base, { viewport: { width: 1280, height: 900 } });
+    await ctxF.route("**/js/search.js*", route => route.abort()); // déclarée après : prioritaire sur la route générale
+    const pf = await ctxF.newPage();
+    let navigations = 0;
+    pf.on("framenavigated", f => { if (f === pf.mainFrame()) navigations++; });
+    await pf.goto(base + "index.html", { waitUntil: "load" });
+    const n0 = navigations;
+    await pf.fill("#f-loc", "69003");
+    await pf.press("#f-loc", "Enter");
+    await pf.waitForTimeout(500);
+    verifier(navigations === n0 && new URL(pf.url()).search === "" && await pf.$eval("#go", b => b.disabled),
+      "formulaire avant js/search.js : bouton désactivé, Entrée ne recharge pas la page (n4)", `${pf.url()} ; ${navigations - n0} navigation(s)`);
+    await ctxF.close();
   } finally {
     await browser.close();
     srv.close();

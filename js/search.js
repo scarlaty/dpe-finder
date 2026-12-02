@@ -537,6 +537,9 @@ form.addEventListener("submit", async e => {
   if (errs.length) { setStatus("Recherche impossible : corrigez la localisation."); srchMontrerErreurs(errs); return; }
   Router.navigate(Router.hashFor(formData()), true);
 });
+// Soumission désormais interceptée : le bouton, désactivé dans index.html jusqu'ici (Entrée rechargeait la page avec ?loc=… avant
+// l'exécution des scripts defer, n4), devient utilisable. Aucune recherche n'est en vol à ce stade (busyNow lit cet état).
+$("#go").disabled = false;
 $("#resCsv").addEventListener("click", exportResults);
 $("#resSave").addEventListener("click", favSaveSearch);
 $("#fill").addEventListener("click", fillFromAnnonce);

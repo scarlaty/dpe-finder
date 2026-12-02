@@ -13,6 +13,10 @@ function verifierBaisse(nouveau, ancien, { forcer = false, seuil = 0.10, partiel
     return { ok: false, message: "données produites sans les contours IRIS (--no-iris) : publication refusée ; relancez sans --no-iris" };
   if (partiel && ancienAttendu && !ancien)
     return { ok: false, message: "exécution partielle refusée : meta.json de l'archive précédente absent ou illisible ; relancez sans départements (reconstruction complète)" };
+  // Pas d'archive précédente : rien à fusionner, l'archive ne contiendrait que ces départements, signés comme complets (source des
+  // parties nouvelles) : le contrôle mensuel suivant ne reconstruirait jamais les autres.
+  if (partiel && !ancien)
+    return { ok: false, message: "exécution partielle refusée : pas d'archive précédente avec laquelle fusionner ; relancez sans départements (reconstruction complète)" };
   if (partiel && ancien && nouveau && ancien.v !== nouveau.v)
     return { ok: false, message: `exécution partielle refusée : format v${ancien.v ?? "?"} dans l'archive, v${nouveau.v ?? "?"} produit ; relancez sans départements (reconstruction complète)` };
   if (!ancien || !(Number(ancien.communes) > 0)) return { ok: n > 0, message: n > 0 ? "pas d'archive précédente exploitable" : "aucune commune produite" };

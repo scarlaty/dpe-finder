@@ -365,7 +365,8 @@ async function traiterDepartement(dep, o, annees, genere) {
 // Recalculé en scannant le dossier de sortie. source : signature DVF ; null → on garde celle du meta existant ;
 // garderSource : on garde celle du meta existant même si `source` est fourni (exécution partielle locale).
 // sansIris : données produites avec --no-iris (développement) ; marqué dans meta.json, garde.js en refuse la publication.
-function ecrireMeta(out, genere, periodes, source = null, { garderSource = false, sansIris = false } = {}) {
+// sourceImposee : `source` telle quelle, même null (fusion --base : signature de l'archive précédente, sinon aucune).
+function ecrireMeta(out, genere, periodes, source = null, { garderSource = false, sansIris = false, sourceImposee = false } = {}) {
   const deps = fs.existsSync(out) ? fs.readdirSync(out, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort() : [];
   let communes = 0;
   const reels = [];
@@ -378,7 +379,7 @@ function ecrireMeta(out, genere, periodes, source = null, { garderSource = false
   try { prev = JSON.parse(fs.readFileSync(fichierMeta, "utf8")); } catch { /* pas de meta précédent */ }
   if (prev.periode) periodes = [...periodes, prev.periode];
   const periode = periodes.length ? { debut: periodes.map(p => p.debut).sort()[0], fin: periodes.map(p => p.fin).sort().pop() } : null;
-  const src = (garderSource && prev.source) || source || prev.source || null;
+  const src = sourceImposee ? source || null : (garderSource && prev.source) || source || prev.source || null;
   fs.mkdirSync(out, { recursive: true });
   const meta = { v: A.FORMAT_VERSION, genere, periode, communes, departements: reels };
   if (src) meta.source = src;

@@ -51,7 +51,8 @@ test("construire : extraits identiques aux filtrats du navigateur, index avec em
     for (const [z, n] of Object.entries(e.zonages)) {
       const f = E.encFiltrerZonage(geo, t, z);
       assert.equal(n, f.length);
-      assert.deepEqual(E.encExtraitZonage(doc, z), f.length ? f : null);
+      assert.deepEqual(E.encExtraitZonage(doc, z), f); // zonage sans unité à la source : déclaré (zonages_absents) → [] sans relire la source
+      assert.equal((doc.zonages_absents || []).includes(z), !f.length);
     }
   }
   assert.deepEqual(index.territoires.lille.millesimes, ["2026"]);
@@ -124,7 +125,7 @@ test("lecture côté navigateur (pures) : extrait invalide, incomplet, incohére
   assert.equal(E.encExtraitLoyers({ ...doc, loyers: { 2026: [["1"]] } }, "2026", "1"), null);
   assert.equal(E.encExtraitLoyers(doc, "constructor", "160"), null);  // pas de clé héritée
   assert.equal(E.encExtraitZonage(doc, "lille-2020"), null);
-  assert.equal(E.encExtraitZonage({ ...doc, zonages: { grenoble: [] } }, "grenoble"), null); // zonage vide : relu à la source
+  assert.equal(E.encExtraitZonage({ ...doc, zonages: { grenoble: [] } }, "grenoble"), null); // zonage vide non déclaré (extrait antérieur) : relu à la source
   assert.equal(E.encExtraitUrl(index, "lyon", "2026-12-02"), null);
   assert.equal(E.encExtraitUrl({ ...index, territoires: { x: { fichier: "../x.json" } } }, "x", "2026-12-02"), null);
   assert.equal(E.encExtraitUrl({ ...index, territoires: { x: { fichier: "x.json", empreinte: "zz" } } }, "x", "2026-12-02"), "data/encadrement/x.json");

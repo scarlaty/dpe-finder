@@ -241,6 +241,8 @@ if (typeof document !== "undefined" && document.addEventListener) {
       if (ta) { ta.scrollIntoView({ block: "center" }); ta.focus({ preventScroll: true }); }
     } else if (t === "rechercher") {
       const form = document.getElementById("f");
+      // Soumission interceptée par js/search.js seulement une fois ce script exécuté (sinon : rechargement avec ?loc=…).
+      if (typeof srchErreurs !== "function") return;
       if (form && form.requestSubmit) form.requestSubmit(); else document.getElementById("go")?.click();
     } else if (t === "ouvrir") {
       const tr = document.querySelector("#res tbody tr[data-num]"); // première ligne affichée (tri par probabilité par défaut)

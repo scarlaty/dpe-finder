@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 const V = require("../scripts/communes/verifie.js");
 const F = require("../js/fraicheur.js");
 
@@ -45,6 +45,27 @@ test("ligne de commande : marquer puis reporter ; fichiers absents ou illisibles
     const meta = JSON.parse(fs.readFileSync(site, "utf8"));
     assert.equal(F.fraicheurDiagnostic(meta, new Date("2027-01-15T12:00:00Z")).etat, "ok");
     assert.equal(F.fraicheurDiagnostic(meta, new Date("2027-01-16T12:00:00Z")).alertes[0].code, "perime");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("ligne de commande : marquer sur un fichier absent, illisible ou avec une date invalide → message d'une ligne, code 1, sans pile", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dpef-verifie-"));
+  try {
+    const illisible = path.join(dir, "illisible.json"), ok = path.join(dir, "ok.json");
+    fs.writeFileSync(illisible, "<html>");
+    fs.writeFileSync(ok, JSON.stringify({ v: 4, genere: "2026-06-01" }));
+    for (const [args, motif] of [[[path.join(dir, "absent.json")], /absent ou illisible/], [[illisible], /absent ou illisible/],
+      [[ok, "2026-02-30"], /date de contrôle invalide/]]) {
+      const r = spawnSync(process.execPath, [SCRIPT, "marquer", ...args], { encoding: "utf8" });
+      assert.equal(r.status, 1, r.stderr);
+      assert.match(r.stderr, /^::error::verifie\.js marquer : /);
+      assert.match(r.stderr, motif);
+      assert.equal(r.stderr.trim().split("\n").length, 1, "une seule ligne, pas de pile : " + r.stderr);
+      assert.doesNotMatch(r.stderr, /\s+at\s/);
+    }
+    assert.equal(fs.readFileSync(illisible, "utf8"), "<html>", "fichier illisible laissé tel quel");
+    assert.equal(JSON.parse(fs.readFileSync(ok, "utf8")).verifie, undefined, "date invalide : rien d'écrit");
+    assert.equal(fs.existsSync(path.join(dir, "absent.json")), false, "fichier absent : pas créé");
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
