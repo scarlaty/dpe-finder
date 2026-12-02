@@ -582,12 +582,14 @@ function srchGeocode(q, limit) {
 }
 // o : { input, list, query() → texte à chercher ("" : rien), fetch(q) → Promise<items>, label(item), pick(item), onInput?(),
 //       status? (zone d'annonce aux lecteurs d'écran ; #f-sugStatus par défaut) }. Réutilisée par la Prospection.
+// → { ouvrir(items, pick?, annonce?) : ouvre la liste avec des choix fournis (homonymes à la validation), pick propre à cette liste ;
+//     fermer() }.
 function srchCombo(o) {
   const srchStatus = t => { const s = o.status || $("#f-sugStatus"); if (s) s.textContent = t; };
-  let items = [], active = -1, timer = null, tk = 0;
+  let items = [], active = -1, timer = null, tk = 0, pickListe = null; // pickListe : choix de la liste ouverte par ouvrir()
   const close = () => {
     ++tk; clearTimeout(timer); // une réponse encore en vol ne rouvre pas la liste
-    o.list.hidden = true; o.list.innerHTML = ""; items = []; active = -1;
+    o.list.hidden = true; o.list.innerHTML = ""; items = []; active = -1; pickListe = null;
     o.input.setAttribute("aria-expanded", "false"); o.input.removeAttribute("aria-activedescendant");
   };
   const show = arr => {
@@ -605,9 +607,10 @@ function srchCombo(o) {
     o.input.setAttribute("aria-activedescendant", opts[active].id);
     opts[active].scrollIntoView({ block:"nearest" });
   };
-  const choose = k => { const it = items[k]; if (!it) return; close(); o.pick(it); };
+  const choose = k => { const it = items[k]; if (!it) return; const pick = pickListe || o.pick; close(); pick(it); };
   const lookup = () => {
     clearTimeout(timer);
+    if (pickListe) close(); // frappe pendant une liste de choix fournie : ces choix ne valent plus pour la saisie modifiée
     const q = o.query();
     const t = ++tk; // toute réponse antérieure est périmée dès la frappe
     if (!q) { close(); return; }
@@ -627,11 +630,21 @@ function srchCombo(o) {
     else if (e.key === "Enter" && open && active >= 0) { e.preventDefault(); choose(active); }
     else if (e.key === "Escape" && open) { e.preventDefault(); close(); }
   });
-  o.input.addEventListener("blur", () => setTimeout(close, 150));
+  // Fermeture différée après la perte du focus, sauf si le champ l'a retrouvé entre-temps (liste rouverte par ouvrir() après validation).
+  o.input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== o.input) close(); }, 150));
   o.list.addEventListener("mousedown", e => { // mousedown : avant la perte du focus du champ
     const li = e.target.closest("li[data-i]");
     if (li) { e.preventDefault(); choose(Number(li.dataset.i)); }
   });
+  return {
+    ouvrir(arr, pick, annonce) {
+      ++tk; clearTimeout(timer); // une recherche de suggestions en vol ne remplace pas ces choix
+      show(Array.isArray(arr) ? arr : []);
+      pickListe = typeof pick === "function" && items.length ? pick : null;
+      if (annonce && items.length) srchStatus(annonce);
+    },
+    fermer: close,
+  };
 }
 // Saisie non choisie dans les listes : l'adresse est géocodée (1er résultat) et le nom de commune remplacé par ses codes postaux
 // (commune la plus peuplée de ce nom), avant de construire le hash. Lève une Error lisible en cas d'échec.

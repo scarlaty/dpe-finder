@@ -30,7 +30,7 @@
 }
 /* Tableau en cartes sous 700 px (écran seulement ; l'impression garde le tableau) */
 @media screen and (max-width:700px) {
-  #estView .tbl { overflow-x:visible; }
+  #estView .tbl:has(> #estTable) { overflow-x:visible; } /* seul le tableau des comparables devient cartes ; les repères (quartier, commune) défilent en interne */
   #estTable, #estTable tbody, #estTable tr, #estTable td { display:block; width:100%; }
   #estTable thead { display:none; }
   #estTable tr { border:1px solid var(--line); border-radius:8px; margin-bottom:10px; padding:6px 10px; background:var(--card); }

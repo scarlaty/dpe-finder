@@ -34,6 +34,9 @@ l'utilisateur en attente) ; attente réseau 5 + 15 s avant le repli de l'encadre
 Résultats après la revue adversariale (avant fusion de main) : `node --test tests/*.test.js` **728 tests, 727 réussis, 0 échec,
 1 ignoré** (préexistant : `DPEF_VERIF_SRI=1`) ; `node scripts/extension/sync.js --check` : à jour ; `node scripts/qa/ui.js`
 (Chromium 1243, playwright-core 1.66) : **72/72** (68 avant ce lot + 4, dont le message de chargement incomplet).
+Après fusion de `origin/main` (PR #27 à #29) : **740 tests, 739 réussis, 0 échec, 1 ignoré** ; sync à jour ; suite d'interface
+**84/84** (dont les vérifications CORS et Estimer / Prospection de main). Conflit résolu dans le tableau Suivi : lignes
+« Performance, restes » et « Pipeline » de ce lot, ligne « Tests d'interface » de main.
 
 ## Revue indépendante (agent distinct, lecture seule)
 

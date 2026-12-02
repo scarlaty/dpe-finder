@@ -26,7 +26,8 @@ Fichiers non modifiés à dessein : `README.md`, `ROADMAP.md`, `docs/recommandat
   autre numéro de DPE ou une autre commune demandés par régression ne passent jamais en silence (constat M4 de la revue).
 - **CORS** : l'en-tête `Access-Control-Allow-Origin` réel est enregistré (`acao` ; origine de la page remplacée par `<origine>`)
   et rejoué. Playwright complète cet en-tête sur les réponses simulées : une requête fetch / XHR vers un service qui ne l'envoyait
-  pas fait donc échouer la suite explicitement (vérifié : en-tête retiré de geo.api → KO).
+  pas fait donc échouer la suite explicitement (vérifié : en-tête retiré de geo.api → KO). Requêtes non « simples » (preflight
+  OPTIONS) vers un domaine tiers : échec (voir la section Suivi en fin de note).
 - **Parcours** (48 vérifications, ≈ 10 s en local) : accueil (titre, date des agrégats en pied de page) ; **recherche autour d'une
   adresse** (suggestion du géocodeur choisie dans la liste, tableau de résultats, lien partageable) ; **fiche** ouverte depuis le
   tableau et ses **7 onglets** chargés (Bien, Photos, Marché, Risques, Immeuble, Historique, Travaux) ; **comparateur de biens** ;
@@ -247,6 +248,50 @@ le calcul de la position et le clic souris (le clic tomberait à côté, l'atten
 si l'instabilité réapparaît (clic par `DOM.resolveNode` + `Runtime.callFunctionOn`). NIT : le serveur local sert toute la racine du
 dépôt (boucle locale seulement) ; quelques `verifier(true, …)` sont des jalons ; playwright-core 1.65.1 (CI) non essayé localement
 (1.66 alpha ici) — à confirmer au premier passage en CI.
+
+→ Preflights, `acao` à l'enregistrement, m5 et playwright-core 1.65.1 : traités depuis (section suivante).
+
+## Suivi : preflights CORS, enregistrement avec Origin, m5 (branche `fix/tests-ui-cors`)
+
+- **Preflights CORS** : quand les requêtes sont interceptées, Playwright répond lui-même aux requêtes OPTIONS préalables (code de
+  `crNetworkManager` : `Access-Control-Allow-Origin` = origine, méthodes et en-têtes demandés acceptés), sans que la route ni la page
+  ne les voient ; or la plupart des API appelées (ADEME, Géoplateforme, tabular-api, Loyer Conforme…) n'y répondent pas en
+  production. La suite relève donc, indépendamment : (1) la méthode et les en-têtes posés par la page sur chaque requête externe
+  (`R.raisonsPreflight` : méthodes GET / HEAD / POST, en-têtes « CORS-safelisted » de Fetch avec leurs contraintes de valeur ;
+  en-têtes posés par le navigateur ignorés : noms interdits, `sec-*`, `proxy-*`, `user-agent`) ; (2) les preflights réellement émis
+  par Chromium (session CDP par page, `Network.requestWillBeSent` de type `Preflight`). Toute requête non simple vers un domaine tiers
+  hors de `R.PREFLIGHTS_PREVUS` (vide ; une entrée prévue doit aussi être observée) fait échouer la suite. Une **sonde** (fetch avec
+  en-tête `X-Sonde` vers un hôte fictif, depuis une page sans CSP) vérifie que les deux relevés détectent bien un preflight.
+  Contre-essai : en-tête `X-Test` ajouté à la recherche ADEME (`js/search.js`) → 2 KO (relevé des en-têtes et preflight CDP).
+- **Contrôle statique** `tests/cors-simple.test.js` : analyse lexicale de `js/*.js` et des scripts en ligne des pages HTML
+  (commentaires et chaînes masqués) : objets `headers: { … }` (y compris passés indirectement, ex. `cacheFetchText(…, { init })`),
+  clés `method:`, `setRequestHeader`, `new Headers` ; seuls les `fetch` vers une URL relative (même origine) sont exemptés. Cas
+  construits vérifiés (détection, exemptions, commentaires et chaînes ignorés) ; contre-essai : même en-tête `X-Test` → échec
+  « js/search.js ligne 219 : en-tête X-Test ». Le code de l'extension n'est pas concerné (requêtes du service worker, autorisées
+  par les permissions d'hôte, hors CORS).
+- **Enregistrement avec / sans Origin** : `ajouterEntree` (scripts/qa/reseau.js) ne remplace plus la réponse à une requête avec
+  Origin (fetch / XHR, ou en-tête Origin présent) par celle d'une requête sans Origin à la même URL (image, script sans
+  `crossorigin`, téléchargement Node des fichiers Loyer Conforme) : l'`acao` retenu est celui que CORS juge, quel que soit l'ordre.
+  Tests unitaires des quatre ordres. Réenregistrement complet essayé (`--enregistrer`, 69/69, 70 réponses, aucun `acao` changé),
+  fixtures non modifiées dans la branche.
+- **m5** (`scripts/extension/essai-navigateur.js`) : `cliquer` vérifie juste avant le clic souris que le point visé appartient
+  à la cible (`DOM.getNodeForLocation`, puis appartenance par `Runtime.callFunctionOn` à travers les racines fantômes) ; sinon
+  « cible déplacée » et nouvel essai (3 au plus), la cible étant redésignée en relisant le panneau. Appliqué à tous les clics du
+  panneau (Analyse complète, section Investir, apport, époque, Ouvrir dans Investir, Autoriser…). Le clic souris réel est gardé
+  (focus des champs, sommaire `<details>`) ; reste un écart de quelques millisecondes entre la vérification et le clic.
+- **Revue indépendante** (lecture seule, adversariale) : aucun BLOQUANT ni MAJEUR. Corrigés : expressions régulières littérales
+  reconnues par l'analyse lexicale (une classe `[&<>"]` ou un `\//` final masquait la suite de la ligne) ; affectations
+  `x.headers = …`, `x.method = …`, `x["headers"] = …` relevées ; `priority` retiré des en-têtes ignorés (faux négatif) ; limite
+  Fetch de 1024 octets cumulés appliquée ; polices comptées « avec Origin » et commentaire corrigé (Origin pas toujours présent dans
+  les en-têtes provisoires) ; `cliquer` essaie aussi le centre de chaque fragment (`DOM.getContentQuads`) avant « cible déplacée »,
+  nomme le nœud touché et libère ses objets CDP. Non corrigés (NIT, documentés) : session CDP par page aveugle aux workers et
+  fenêtres ouvertes par la page (aucun aujourd'hui ; la route du contexte voit quand même leurs en-têtes) ; un preflight CDP vers
+  un hôte de `PREFLIGHTS_PREVUS` est accepté quelle qu'en soit la raison (liste vide ; la route reste précise par raison) ; seuls
+  les appels nommés `fetch(` vers une URL relative sont exemptés du contrôle statique (un alias, ou une clé `headers:` / `method:`
+  sans rapport avec le réseau, produirait un faux positif, prudent) ; attente active de 5 s de la sonde.
+- **Essais** (Chromium 1243, playwright-core **1.65.1**, version de la CI) : `node scripts/qa/ui.js` **72/72**, 6 exécutions ;
+  `node scripts/extension/essai-navigateur.js` **75/75** (réseau réel, 2 exécutions) ; `node --test tests/*.test.js` : 716 tests, 715 réussis,
+  1 ignoré (préexistant, `DPEF_VERIF_SRI=1`) ; `node scripts/extension/sync.js --check` : à jour.
 
 ## Textes à reporter
 

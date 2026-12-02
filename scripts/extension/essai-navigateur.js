@@ -125,11 +125,44 @@ async function attendrePanneau(cdp, cond, ms = 15000) {
   while (Date.now() - t0 < ms) { p = await panneau(cdp); if (p && cond(p)) return p; await pause(300); }
   return p;
 }
-async function cliquer(cdp, pageObj, backendNodeId) {
-  await cdp.send("DOM.scrollIntoViewIfNeeded", { backendNodeId });
-  const { model } = await cdp.send("DOM.getBoxModel", { backendNodeId });
-  const q = model.content;
-  await pageObj.mouse.click((q[0] + q[4]) / 2, (q[1] + q[5]) / 2);
+// Le nœud « touche » (désigné par CDP) est-il le nœud « cible » ou l'un de ses descendants (traversée des racines fantômes) ?
+async function contient(cdp, cible, touche) {
+  if (cible === touche) return true;
+  const objectGroup = "dpef-clic";
+  try {
+    const [a, b] = await Promise.all([cible, touche].map(backendNodeId => cdp.send("DOM.resolveNode", { backendNodeId, objectGroup })));
+    const r = await cdp.send("Runtime.callFunctionOn", { objectId: a.object.objectId, arguments: [{ objectId: b.object.objectId }], returnByValue: true,
+      functionDeclaration: "function (n) { for (; n; n = n.parentNode || n.host) if (n === this) return true; return false; }" });
+    return r.result.value === true;
+  } finally { await cdp.send("Runtime.releaseObjectGroup", { objectGroup }).catch(() => {}); }
+}
+// Clic souris réel au centre d'un nœud du panneau (Shadow DOM fermé : nœud désigné par CDP). m5 : le panneau peut être redessiné
+// (données arrivées entre-temps) entre la lecture de la position et le clic, qui tomberait alors à côté. Le point visé est donc
+// vérifié juste avant le clic (DOM.getNodeForLocation : la cible ou l'un de ses descendants ; reste une fenêtre de quelques
+// millisecondes entre cette vérification et le clic), sinon « cible déplacée ». Sur nœud
+// détaché, position introuvable ou cible déplacée : jusqu'à 3 essais, la cible étant redésignée par trouver(panneau relu) si fourni.
+async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
+  for (let essai = 0, id = backendNodeId; ; essai++) {
+    try {
+      await cdp.send("DOM.scrollIntoViewIfNeeded", { backendNodeId: id });
+      // Points candidats : centre de la boîte de contenu, puis centre de chaque fragment (texte sur deux lignes, recouvrement partiel).
+      const { model } = await cdp.send("DOM.getBoxModel", { backendNodeId: id });
+      const centre = q => [(q[0] + q[4]) / 2, (q[1] + q[5]) / 2];
+      const { quads = [] } = await cdp.send("DOM.getContentQuads", { backendNodeId: id }).catch(() => ({}));
+      let touche = null;
+      for (const [x, y] of [centre(model.content), ...quads.map(centre)]) {
+        const vise = await cdp.send("DOM.getNodeForLocation", { x: Math.round(x), y: Math.round(y), includeUserAgentShadowDOM: false, ignorePointerEventsNone: true });
+        if (await contient(cdp, id, vise.backendNodeId)) { await pageObj.mouse.click(x, y); return; }
+        touche = touche || vise.backendNodeId;
+      }
+      const d = touche && await cdp.send("DOM.describeNode", { backendNodeId: touche }).catch(() => null);
+      throw new Error(`cible déplacée (panneau redessiné avant le clic ; nœud sous le pointeur : ${d ? d.node.nodeName : "?"})`);
+    } catch (e) {
+      if (essai >= 2 || !/detached|No node|Could not compute box model|cible déplacée/i.test(e.message)) throw e;
+      await pause(300);
+      if (trouver) { const p = await panneau(cdp); id = p && trouver(p); if (!id) throw e; }
+    }
+  }
 }
 
 (async () => {
@@ -183,7 +216,7 @@ async function cliquer(cdp, pageObj, backendNodeId) {
       if (b) {
         if (process.env.CAPTURE) { await p1.screenshot({ path: process.env.CAPTURE }); console.log(pan.texte); }
         const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
-        await cliquer(cdp1, p1, b.id);
+        await cliquer(cdp1, p1, b.id, p => p.boutons.find(x => /Analyse complète/.test(x.texte))?.id);
         const p2 = await nouvelle;
         await p2.waitForLoadState("domcontentloaded").catch(() => {});
         verifier(p2.url().startsWith("https://scarlaty.github.io/dpe-finder/#/dpe?loc=37210"), "nouvel onglet DPE Finder prérempli", p2.url());
@@ -360,17 +393,9 @@ async function cliquer(cdp, pageObj, backendNodeId) {
     const sommaire = pan && pan.boutons.find(x => /Investir : loyer et rendement/.test(x.texte));
     verifier(!!sommaire && !/Loyer d'annonce estimé/.test(pan.texte), "section Investir présente et repliée par défaut");
     if (sommaire) {
-      // Le panneau peut être redessiné entre sa lecture et le clic (données arrivées entre-temps) : relecture et nouvel essai.
-      for (let essai = 0, b = sommaire; ; essai++) {
-        try { await cliquer(cdpInv, pInv, b.id); break; }
-        catch (e) {
-          if (essai >= 2 || !/detached|No node|Could not compute box model/i.test(e.message)) throw e;
-          await pause(300);
-          const p = await panneau(cdpInv);
-          b = p && p.boutons.find(x => /Investir : loyer et rendement/.test(x.texte));
-          if (!b) throw e;
-        }
-      }
+      // Le panneau peut être redessiné entre sa lecture et le clic (données arrivées entre-temps) : cible vérifiée sous le pointeur,
+      // sinon relecture du panneau et nouvel essai (cliquer).
+      await cliquer(cdpInv, pInv, sommaire.id, p => p.boutons.find(x => /Investir : loyer et rendement/.test(x.texte))?.id);
       pan = await attendrePanneau(cdpInv, p => /Plafond : .* hors charges/.test(p.texte) && /Cash-flow avant impôt/.test(p.texte), 120000);
       const t = pan ? pan.texte : "";
       const extrait = (t.match(/Investir : loyer et rendement[^]*?Ouvrir dans Investir/) || [t])[0];
@@ -385,14 +410,14 @@ async function cliquer(cdp, pageObj, backendNodeId) {
       const cf1 = (/Cash-flow avant impôt : ([^ ]+ [\d ]*€) par mois/.exec(t) || [])[1];
       // Hypothèse éditée : apport de 50 000 € → cash-flow recalculé sans recharger
       const champ = pan.parId["dpef-inv-apport"];
-      if (champ) { await cliquer(cdpInv, pInv, champ); await pInv.keyboard.type("50000"); }
+      if (champ) { await cliquer(cdpInv, pInv, champ, p => p.parId["dpef-inv-apport"]); await pInv.keyboard.type("50000"); }
       pan = await attendrePanneau(cdpInv, p => { const c = (/Cash-flow avant impôt : ([^ ]+ [\d ]*€) par mois/.exec(p.texte) || [])[1]; return c && c !== cf1; }, 5000);
       const cf2 = pan && (/Cash-flow avant impôt : ([^ ]+ [\d ]*€) par mois/.exec(pan.texte) || [])[1];
       verifier(!!champ && !!cf1 && !!cf2 && cf1 !== cf2, "hypothèse modifiée (apport) : cash-flow recalculé", `${cf1} → ${cf2}`);
       // Époque choisie : plafond unique (plus de fourchette d'époques)
       const sel = pan && pan.parId["dpef-inv-ep"];
       if (sel) {
-        await cliquer(cdpInv, pInv, sel);
+        await cliquer(cdpInv, pInv, sel, p => p.parId["dpef-inv-ep"]);
         await pInv.keyboard.press("ArrowDown"); await pInv.keyboard.press("Enter");
         pan = await attendrePanneau(cdpInv, p => /Plafond : \d[\d ]* € par mois hors charges\./.test(p.texte), 5000);
         verifier(!!pan && /construction avant 1946/.test(pan.texte), "époque choisie : plafond unique pour cette époque", pan && (pan.texte.match(/Plafond[^]*?Territoire/) || [""])[0].slice(0, 300));
@@ -400,7 +425,7 @@ async function cliquer(cdp, pageObj, backendNodeId) {
       const b6 = pan && pan.boutons.find(x => x.texte === "Ouvrir dans Investir");
       if (b6) {
         const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
-        await cliquer(cdpInv, pInv, b6.id);
+        await cliquer(cdpInv, pInv, b6.id, p => p.boutons.find(x => x.texte === "Ouvrir dans Investir")?.id);
         const p7 = await nouvelle;
         await p7.waitForLoadState("domcontentloaded").catch(() => {});
         const u = p7.url();
@@ -479,7 +504,7 @@ async function essaiSansAutorisations() {
     const b = pan && pan.boutons.find(x => /Autoriser la section Investir/.test(x.texte));
     if (b) {
       const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
-      await cliquer(cdp, p, b.id);
+      await cliquer(cdp, p, b.id, x => x.boutons.find(y => /Autoriser la section Investir/.test(y.texte))?.id);
       const reg = await nouvelle;
       await reg.waitForLoadState("domcontentloaded").catch(() => {});
       await reg.waitForFunction(() => document.querySelector("#fac-investir").classList.contains("demande"), null, { timeout: 5000 }).catch(() => {});

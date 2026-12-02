@@ -136,16 +136,18 @@ test("proResoudreLoc : noms de commune remplacés par leurs codes postaux, erreu
   const base = { roubaix: { nom: "Roubaix", codesPostaux: ["59100"] }, lille: { nom: "Lille", codesPostaux: ["59000", "59160", "59260"] } };
   const appels = [];
   const chercher = async n => { appels.push(n); const c = base[n.toLowerCase()]; return c ? [c] : []; };
-  assert.deepEqual(await P.proResoudreLoc("Roubaix", chercher), { loc: "59100", communes: ["Roubaix"], homonymes: [] });
-  assert.deepEqual(await P.proResoudreLoc("Lille, 59100 ; 59100", chercher), { loc: "59000,59160,59260,59100", communes: ["Lille"], homonymes: [] });
-  assert.deepEqual(await P.proResoudreLoc("59100 Roubaix", chercher), { loc: "59100", communes: ["Roubaix"], homonymes: [] }); // code saisi gardé
-  assert.deepEqual(await P.proResoudreLoc("69003 69006", chercher), { loc: "69003,69006", communes: [], homonymes: [] });
-  // Homonymes : la plus peuplée est retenue, et c'est dit
+  assert.deepEqual(await P.proResoudreLoc("Roubaix", chercher), { loc: "59100", communes: ["Roubaix"], homonymes: [], ambigus: [] });
+  assert.deepEqual(await P.proResoudreLoc("Lille, 59100 ; 59100", chercher), { loc: "59000,59160,59260,59100", communes: ["Lille"], homonymes: [], ambigus: [] });
+  assert.deepEqual(await P.proResoudreLoc("59100 Roubaix", chercher), { loc: "59100", communes: ["Roubaix"], homonymes: [], ambigus: [] }); // code saisi gardé
+  assert.deepEqual(await P.proResoudreLoc("69003 69006", chercher), { loc: "69003,69006", communes: [], homonymes: [], ambigus: [] });
+  // Homonymes : signalés comme ambigus (liste de choix à la validation, voir tests/estimer-prospection.test.js)
   const sd = async () => [{ nom: "Saint-Denis", codesPostaux: ["97400"] }, { nom: "Saint-Denis", codesPostaux: ["93200"] }, { nom: "Saint-Denis-lès-Bourg", codesPostaux: ["01000"] }];
   const r = await P.proResoudreLoc("Saint-Denis", sd);
-  assert.deepEqual(r, { loc: "97400", communes: ["Saint-Denis"], homonymes: ["Saint-Denis"] });
-  const msg = P.proMessageResolution(r, "97400");
-  assert.match(msg, /Plusieurs communes s'appellent Saint-Denis : la plus peuplée/);
+  assert.equal(r.loc, "97400");
+  assert.deepEqual(r.homonymes, ["Saint-Denis"]);
+  assert.equal(r.ambigus.length, 1);
+  const msg = P.proMessageResolution(await P.proResoudreLoc("Roubaix", chercher), "59100");
+  assert.match(msg, /Codes postaux retenus pour Roubaix : 59100\./);
   assert.match(msg, /Un code postal peut couvrir plusieurs communes/);
   assert.equal(P.proMessageResolution({ communes: [], homonymes: [] }, ""), "");
   await assert.rejects(P.proResoudreLoc("Roubaixx", chercher), /Commune « Roubaixx » introuvable/);
