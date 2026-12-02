@@ -10,7 +10,7 @@
 //                   le site publié (data/communes), puis réécrit les fixtures. À relancer quand un parcours ou une API change.
 //
 // Parcours vérifiés : accueil (sonde de fraîcheur, bandeau « J'ai une annonce », menu Outils pro), recherche autour d'une adresse,
-// fiche et ses 7 onglets (mode simple / détaillé), Estimer, Investir à Lille (extrait d'encadrement du site, puis repli sur Loyer
+// fiche et ses 7 onglets (mode simple / détaillé), Estimer (et, en 390 px, sa bascule « Mode détaillé »), Investir à Lille (extrait d'encadrement du site, puis repli sur Loyer
 // Conforme quand l'extrait est absent), Commune (Outils pro → Passoires), comparateur de communes, comparateur de biens, mobile
 // 390 × 844 ; sur chaque page : console sans erreur (hors erreur explicitement attendue), aucune violation de la politique de
 // sécurité du contenu (CSP), aucune requête externe inconnue ; en fin de suite, aucune requête CORS non « simple » (preflight
@@ -265,6 +265,20 @@ async function nouveauContexte(browser, base, options = {}, opts = {}) {
   return ctx;
 }
 
+// Dans la page : éléments les plus profonds qui dépassent le bord droit de la fenêtre (hors conteneurs à défilement local), pour
+// nommer la cause d'un défilement horizontal.
+function debordants() {
+  const W = document.documentElement.clientWidth, out = [];
+  const defileLocal = el => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === "auto" || o === "scroll" || o === "hidden") return true; } return false; };
+  for (const el of document.body.querySelectorAll("*")) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || r.right <= W + 1 || defileLocal(el)) continue;
+    if ([...el.children].some(c => c.getBoundingClientRect().right > W + 1)) continue; // un enfant déborde aussi : on garde le plus profond
+    out.push(`${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${el.classList.length ? "." + [...el.classList].join(".") : ""} (+${Math.round(r.right - W)} px)`);
+  }
+  return out.slice(0, 8).join(", ");
+}
+
 const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, " ").trim()).catch(() => "");
 
 (async () => {
@@ -432,15 +446,48 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
     await parcours("mobile 390×844", pm, journalM, async () => {
       await pm.goto(base + "index.html#/dpe");
       await pm.waitForSelector("#f");
-      const deb = await pm.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const deb = await pm.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       verifier(deb <= 1, "mobile : accueil sans défilement horizontal", `${deb} px de trop`);
       if (!numero) throw new Error("aucun numéro de DPE (recherche en échec)");
       await pm.goto(base + "index.html#/bien/" + encodeURIComponent(numero));
       await attendre(pm, () => !document.getElementById("detail").hidden && document.getElementById("dTitle").textContent.trim() !== "");
       const haut = await pm.$eval("#dTitle", el => el.getBoundingClientRect().top);
       verifier(haut >= 0 && haut < 844 / 2, "mobile : fiche ouverte par lien direct visible en haut de l'écran", `titre à ${Math.round(haut)} px`);
-      const deb2 = await pm.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const deb2 = await pm.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       verifier(deb2 <= 1, "mobile : fiche sans défilement horizontal", `${deb2} px de trop`);
+    });
+    // Estimer en 390 px : aucun défilement horizontal de la page (tableau des comparables en cartes, repères du quartier et de la
+    // commune à défilement local), en mode simple puis détaillé ; bascule « Mode détaillé » (une seule fourchette visible en simple).
+    await parcours("mobile 390×844 : Estimer", pm, journalM, async () => {
+      const q = new URLSearchParams({ adresse: "40 Rue de Béthune 59800 Lille", lat: LILLE.lat, lon: LILLE.lon, insee: LILLE.insee, type: "A", surf: "45", prix: "180000" });
+      await pm.goto(base + "index.html#/estimer?" + q);
+      await attendre(pm, () => { const o = document.getElementById("estOut"); return o && !o.hidden && /\d[\d  ]* €/.test(o.innerText)
+        && !document.getElementById("estReperes").hidden && document.querySelectorAll("#estView details.mdet").length >= 2; });
+      await auRepos(journalM);
+      const debord = async quoi => {
+        const deb = await pm.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        verifier(deb <= 1, `mobile : Estimer sans défilement horizontal (${quoi})`, `${deb} px de trop ; ${await pm.evaluate(debordants)}`);
+      };
+      const etat = () => pm.evaluate(() => ({ detail: document.body.dataset.detail || "", presse: document.querySelector("#estOut .mdet-bascule")?.getAttribute("aria-pressed"),
+        ouverts: [...document.querySelectorAll("#estView details.mdet")].filter(d => d.open).length, total: document.querySelectorAll("#estView details.mdet").length,
+        fourchettes: (document.getElementById("estSummary").innerText.match(/fourchette/gi) || []).length }));
+      const e0 = await etat();
+      verifier(e0.detail === "" && e0.presse === "false" && e0.ouverts === 0 && e0.fourchettes === 1,
+        "Estimer : mode simple par défaut (blocs « Détails » repliés, une seule fourchette visible)", JSON.stringify(e0));
+      await debord("mode simple");
+      await pm.click("#estOut .mdet-bascule");
+      const e1 = await etat();
+      verifier(e1.detail === "1" && e1.presse === "true" && e1.ouverts === e1.total && e1.fourchettes > 1,
+        `Estimer : mode détaillé (${e1.total} blocs dépliés, bouton pressé)`, JSON.stringify(e1));
+      await debord("mode détaillé");
+      // Choix conservé au recalcul (comparable décoché puis recoché) et au retour au mode simple
+      await pm.click("#estTable tbody tr[data-id] .estchk");
+      await pm.click("#estTable tbody tr[data-id] .estchk");
+      const e2 = await etat();
+      verifier(e2.ouverts === e2.total, "Estimer : blocs dépliés gardés au recalcul", JSON.stringify(e2));
+      await pm.click("#estOut .mdet-bascule");
+      const e3 = await etat();
+      verifier(e3.detail === "" && e3.presse === "false" && e3.ouverts === 0 && e3.fourchettes === 1, "Estimer : retour au mode simple", JSON.stringify(e3));
     });
     await finContexte("mobile", pm, journalM);
     await ctxM.close();

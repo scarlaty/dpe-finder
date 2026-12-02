@@ -163,12 +163,17 @@ const proComplement = r => typeof complementParts === "function" ? complementPar
 // Localisation saisie avec des noms de commune (« Roubaix », « 59100 Roubaix, Tourcoing ») : chaque élément (séparé par une
 // virgule ou un point-virgule) contenant au moins deux lettres est cherché par chercher(nom) → [{ nom, codesPostaux }] (la commune
 // la plus peuplée d'abord, geo.api.gouv.fr) et remplacé par ses codes postaux ; les codes déjà présents dans l'élément sont gardés.
-// Renvoie { loc, communes:[noms retenus] } ; lève une Error lisible si une commune est introuvable.
+// Renvoie { loc, communes:[noms retenus], homonymes:[noms], ambigus } ; lève une Error lisible si une commune est introuvable.
+// ambigus : [{ index (rang de l'élément dans proElementsLoc), nom, choix:[communes du même nom, la plus peuplée d'abord] }] pour
+// chaque nom saisi sans code postal que portent plusieurs communes : la validation s'arrête et propose la liste de choix (loc retient
+// provisoirement la plus peuplée).
 const proVeutCommune = t => /\p{L}.*\p{L}/u.test(String(t ?? ""));
+// Éléments de la saisie (séparés par virgules ou points-virgules), comme les lit proResoudreLoc.
+const proElementsLoc = raw => String(raw ?? "").slice(0, 200).split(/[,;]+/).map(x => x.trim()).filter(Boolean);
 async function proResoudreLoc(raw, chercher) {
-  const out = [], communes = [], homonymes = [];
+  const out = [], communes = [], homonymes = [], ambigus = [];
   const ajoute = x => { const u = String(x).toUpperCase(); if (u && !out.includes(u)) out.push(u); };
-  for (const el of String(raw ?? "").slice(0, 200).split(/[,;]+/).map(x => x.trim()).filter(Boolean)) {
+  for (const [index, el] of proElementsLoc(raw).entries()) {
     if (!proVeutCommune(el)) { el.split(/\s+/).filter(Boolean).forEach(ajoute); continue; }
     const codes = el.match(/(?:^|\s)\d{5}(?=\s|$)/g) || [];
     const nom = el.replace(/(?:^|\s)\d{5}(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
@@ -178,17 +183,33 @@ async function proResoudreLoc(raw, chercher) {
       throw new Error(`Commune « ${nom} » introuvable : vérifiez l'orthographe ou saisissez son code postal.`);
     if (!codes.length) c.codesPostaux.forEach(ajoute); // « 59100 Roubaix » : le code saisi suffit
     communes.push(c.nom);
-    const meme = liste.filter(x => x && typeof x.nom === "string" && x.nom.toLowerCase() === c.nom.toLowerCase()).length - 1;
-    if (meme > 0) homonymes.push(c.nom);
+    const choix = liste.filter(x => x && typeof x.nom === "string" && x.nom.toLowerCase() === c.nom.toLowerCase()
+      && Array.isArray(x.codesPostaux) && x.codesPostaux.length);
+    if (choix.length > 1) {
+      homonymes.push(c.nom);
+      if (!codes.length) ambigus.push({ index, nom: c.nom, choix, incomplet: liste.length >= 8 }); // 8 : limite de srchCommunesUrl // « 93200 Saint-Denis » : le code saisi départage déjà
+    }
   }
-  return { loc: out.join(","), communes, homonymes };
+  return { loc: out.join(","), communes, homonymes, ambigus };
 }
-// Message après résolution : codes retenus, homonymes (la plus peuplée est prise) et codes postaux partagés entre communes.
+// Commune choisie dans la liste des homonymes : l'élément de rang index de la saisie est remplacé par ses codes postaux (les autres
+// éléments sont gardés tels quels, ils seront résolus à la validation suivante).
+function proChoisirHomonyme(raw, index, commune) {
+  const els = proElementsLoc(raw), cps = commune && Array.isArray(commune.codesPostaux) ? commune.codesPostaux.filter(x => /^\d{5}$/.test(String(x))) : [];
+  if (!cps.length || !(index >= 0 && index < els.length)) return els.join(", ");
+  els.splice(index, 1, ...cps.map(String));
+  return [...new Set(els)].join(", ");
+}
+// Message de la validation arrêtée sur des homonymes (champ en erreur, liste de choix ouverte).
+function proMessageHomonyme(a) {
+  return a.incomplet
+    ? `Plusieurs communes s'appellent « ${a.nom} » (${a.choix.length} dans la liste, peut-être d'autres) : choisissez la bonne dans la liste, ou saisissez son code postal avec le nom (« ${a.nom} 12345 »).`
+    : `Plusieurs communes s'appellent « ${a.nom} » (${a.choix.length} dans la liste) : choisissez la bonne dans la liste, ou saisissez son code postal.`;
+}
+// Message après résolution : codes retenus et codes postaux partagés entre communes (homonymes : choisis avant, proMessageHomonyme).
 function proMessageResolution(r, champ) {
   if (!r || !r.communes.length) return "";
-  let m = `Codes postaux retenus pour ${r.communes.join(", ")} : ${champ}.`;
-  if (r.homonymes && r.homonymes.length) m += ` Plusieurs communes s'appellent ${r.homonymes.join(", ")} : la plus peuplée a été retenue ; choisissez dans la liste des suggestions pour en préciser une autre.`;
-  return m + " Un code postal peut couvrir plusieurs communes : leurs DPE sont inclus.";
+  return `Codes postaux retenus pour ${r.communes.join(", ")} : ${champ}. Un code postal peut couvrir plusieurs communes : leurs DPE sont inclus.`;
 }
 
 // Colonnes du CSV. rental(etiquette, département) → { label } (rentalStatus de rules.js), injecté pour rester testable.
@@ -292,13 +313,13 @@ function proCreateStore(storage) {
 if (typeof module !== "undefined") module.exports = { PRO_JOURS, PRO_CAP, PRO_PAGE, PRO_RECUL, PRO_KEY, PRO_SAVED_MAX, PRO_SELECT, proIso, proAddDays, proFrDate,
   proNormLoc, proNormEtiq, proNormState, proParseQuery, proBuildHash, proValidateLoc, proFilterParams, proBuildParams, proCountParams,
   proNewCount, proFetchPages, proSortRows, proCountByLabel, proComplement, proCsvColumns, proDefaultName, proCleanSaved, proCreateStore,
-  proVeutCommune, proResoudreLoc, proMessageResolution };
+  proVeutCommune, proResoudreLoc, proMessageResolution, proElementsLoc, proChoisirHomonyme, proMessageHomonyme };
 
 // ---------------------------------------------------------------------------
 // Interface (navigateur uniquement)
 // ---------------------------------------------------------------------------
 const PRO_COLORS = { A: "#007a55", B: "#52b153", C: "#78bd76", D: "#f4e70f", E: "#f0b40f", F: "#eb8235", G: "#d7221f", "?": "#8a94a3" };
-const PRO = { pts: [], needFit: false, pendingTouch: null, token: 0, countToken: 0, cur: null, state: null, map: null, layer: null, store: null, counts: {}, busy: false };
+const PRO = { pts: [], needFit: false, pendingTouch: null, token: 0, countToken: 0, cur: null, state: null, map: null, layer: null, store: null, counts: {}, busy: false, combo: null };
 
 if (typeof document !== "undefined") {
   const proStorage = () => { try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; } };
@@ -336,7 +357,7 @@ if (typeof document !== "undefined") {
       <form id="proForm" class="proform" novalidate>
         <div class="prorow">
           <div class="prof prof-loc"><div class="srcombo"><label for="proLoc">Secteur : commune, codes postaux (séparés par des virgules) ou n° de département</label>
-            <input id="proLoc" name="loc" placeholder="Roubaix  —  69003, 69006  —  69" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="proLocList">
+            <input id="proLoc" name="loc" maxlength="200" placeholder="Roubaix  —  69003, 69006  —  69" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="proLocList">
             <ul id="proLocList" class="srlist" role="listbox" aria-label="Communes suggérées" hidden></ul></div>
             <div id="proSugStatus" class="sr" role="status"></div></div>
           <div class="prof"><label for="proJours">Période</label>
@@ -388,7 +409,7 @@ if (typeof document !== "undefined") {
     // Suggestions de communes (combobox de js/search.js) : la commune choisie est remplacée par ses codes postaux.
     if (typeof srchCombo === "function" && typeof srchFetchCommunes === "function") {
       const loc = proEl("proLoc");
-      srchCombo({ input: loc, list: proEl("proLocList"), status: proEl("proSugStatus"),
+      PRO.combo = srchCombo({ input: loc, list: proEl("proLocList"), status: proEl("proSugStatus"),
         query: () => { const t = srchLocSplit(loc.value).token; return srchWantsCommune(t) ? t : ""; },
         fetch: srchFetchCommunes, label: srchCommuneLabel,
         pick: c => { loc.value = srchApplyCommune(loc.value, c); formErreurChamp(loc, null); proEl("proSugStatus").textContent = `${c.nom} : ${c.codesPostaux.join(", ")} retenu${c.codesPostaux.length > 1 ? "s" : ""}.`; } });
@@ -435,6 +456,7 @@ if (typeof document !== "undefined") {
       try {
         const r = await proResoudreLoc(champ.value, srchFetchCommunes);
         if (token !== PRO.token) return;
+        if (r.ambigus.length) { proStatus(""); proProposerHomonymes(r.ambigus[0]); return; }
         champ.value = r.loc.split(",").join(", ");
         // Note reprise avec les résultats de ce secteur (proStatus est réécrit pendant la recherche).
         PRO.noteLoc = { loc: proNormLoc(r.loc), msg: proMessageResolution(r, champ.value) };
@@ -452,6 +474,21 @@ if (typeof document !== "undefined") {
     const hash = proBuildHash(st);
     if (location.hash === hash) proRun(st, hash); // même lien : le routeur ne se déclenche pas, on relance la recherche
     else location.hash = hash;
+  }
+
+  // Nom porté par plusieurs communes : champ en erreur et liste de choix (combobox des suggestions) ouverte ; la commune choisie
+  // remplace ce nom par ses codes postaux, puis la validation reprend (autres noms ambigus proposés à leur tour).
+  function proProposerHomonymes(a) {
+    const form = proEl("proForm"), champ = proEl("proLoc"), msg = proMessageHomonyme(a), avant = champ.value;
+    formErreurs(form, [{ champ: "proLoc", message: msg }], { resume: "proLocErr" });
+    if (!PRO.combo || typeof srchCommuneLabel !== "function") return;
+    PRO.combo.ouvrir(a.choix, c => {
+      if (champ.value !== avant) return; // saisie remplacée sans frappe (retour arrière, lien) : rang de l'élément périmé
+      champ.value = proChoisirHomonyme(champ.value, a.index, c);
+      formEffacerErreurs(form);
+      proEl("proSugStatus").textContent = `${srchCommuneLabel(c)} retenue.`;
+      proSubmit();
+    }, `${a.choix.length} communes « ${a.nom} » : flèches haut et bas pour choisir, Entrée pour valider.`); // message complet : résumé d'erreur
   }
 
   // --- Recherche ---

@@ -288,37 +288,140 @@ function gesClasseIncoherente(ges, classe, surface) {
 // Complément d'adresse affichable : parties « logement », « résidence » et « bâtiment » nettoyées. Les saisies des diagnostiqueurs
 // mêlent références internes (n° de dossier, nom du client, « 1--24-DPE-4190-PP-… ») et vraies indications (« Etage 2 ; Porte 39 »).
 // Sont écartés : valeurs vides ou de remplissage (NC, -, 0…), références de dossier et, pour le bâtiment, toute valeur sans mot
-// d'adresse reconnu (bâtiment, escalier, entrée, tour, résidence…), souvent un nom de client ou une référence. Doublons retirés.
-const RULES_COMPL_VIDE = /^(?:nc|n\/?a|nr|néant|neant|sans|sans objet|aucun|inconnu|non renseign[ée]e?|[-_./0\s]*|[\p{L} ]{2,20}\s*:\s*|(?:b[aâ]t(?:iment)?\.?|immeuble|r[ée]sidence|appartement|maison|logement)\s*(?:n\/?a)?|ce bien ne fait pas partie d.une copropri[ée]t[ée]\.?)$/iu;
+// d'adresse reconnu (bâtiment, escalier, entrée, tour, résidence…), souvent un nom de client ou une référence. Les noms de personne
+// sont retirés mot à mot (rulesComplNettoye : « Appt 12 Martin » → « Appt 12 ») ; un mot d'adresse resté seul (« Apt ») est écarté.
+// Doublons retirés.
+const RULES_COMPL_VIDE = /^(?:nc|n\/?a|nr|néant|neant|sans|sans objet|aucun|inconnu|non renseign[ée]e?|[-_./0\s]*|[\p{L} ]{2,20}\s*:\s*|(?:b[aâ]t(?:iment)?\.?|immeuble|r[ée]sidence|appartement|maison|logement|app?t?\.?|logt\.?|lgt\.?|esc(?:alier)?\.?|porte|lot|entr[ée]e|[ée]tage|etg|niv(?:eau)?|n°?|num[ée]ro)\s*(?:n\/?a)?|ce bien ne fait pas partie d.une copropri[ée]t[ée]\.?)$/iu;
 // Valeur nominative ou de dossier, écartée quel que soit le champ : civilité, forme de société, préfixe de dossier (« 25_04752_ »,
 // « 9886-SAS… », « D2511029-… »), mention d'un cabinet de diagnostic.
 const RULES_COMPL_NOM = /(?:^|[^\p{L}])(?:m\.|mme|mlle|mr|monsieur|madame|sci|sas|sasu|sarl|eurl|snc|indivision|succession|consorts|chez|famille|client|propri[ée]taire|proprio|locataire|dossier|r[ée]f|vendeur|acqu[ée]reur|bailleur)(?:$|[^\p{L}])|^\d{3,}[-_]|^[A-Z]\d{5,}|_\d{4,}_|diag\p{L}*\s?\d/iu;
-// Mots d'adresse (sans accents, minuscules) : position dans l'immeuble, désignation du logement, voie. Un complément dont aucun mot
-// n'est de cette liste ni un article, et dont tous les mots sont en capitales initiales (« DUPONT », « Jean Martin »), est pris
-// pour un nom propre seul (souvent le client du diagnostiqueur) et écarté : en cas de doute, on masque.
+// Filtre des noms de personne, mot à mot (voir docs/lots/suivi-complements.md). Chaque mot (sans accents, minuscules) est classé :
+// chiffre (« 12 », « 2ème », « R+6 »), mot d'adresse, marqueur de lieu, nom de lieu connu, mot courant, article ou particule, ou
+// mot inconnu. Un mot inconnu est pris pour un nom de personne et retiré (en cas de doute, on masque), sauf dans un nom de lieu :
+// juste après un marqueur (« Résidence Jean Moulin », « 3 rue Victor Hugo », « Rue de la République »). Une particule ou un article
+// suivi d'un mot inconnu (« Le Gall », « De Souza », « Van Damme », « D'Amico », « Les Dubois ») est retiré avec lui ; suivi d'un
+// mot connu (« Le Clos », « La Roseraie », « L'Orangerie », « Les Tilleuls », « Fond de cour »), il reste.
+// Mots d'adresse : position dans l'immeuble, désignation du logement, voie.
 const RULES_MOTS_ADRESSE = new Set(("bat batiment bt esc escalier entree tour residence res bloc aile immeuble villa cour porte etage etg niveau appt apt app "
   + "appartement logement lot hall droite gauche face fond milieu centre cote rdc rez chaussee sous sol soussol entresol mezzanine combles comble grenier "
   + "duplex triplex studio chambre pavillon maison jardin rue avenue av bd boulevard allee impasse chemin place quai square route nord sud est ouest "
   + "haut bas avant arriere dernier premier deuxieme troisieme etage pignon terrasse box cave parking garage local atelier loft penthouse attique "
   + "gardien loge annexe dependance batisse corps logis bis ter quater cage numero num no n palier couloir angle "
   + "pg pd ga dr rdj mezz sdc gche drte logt lgt log type niv piece pieces second seconde appartements etages mitoyen mitoyenne "
-  + "intermediaire extension mansarde souplex gite grange longere chalet ferme bureau").split(" "));
-// Articles et mots de nom de résidence (« Les Tilleuls », « Le Clos Fleuri », « Domaine des Pins ») : un nom de lieu, pas de personne.
-const RULES_MOTS_LIEU = new Set(("le la les l du des de d au aux sur sous en et "
-  + "domaine clos parc jardins hameau cite castel chateau val mas terrasses quartier hauts coteaux pres prairie verger bois forum "
-  + "carre square cour cours galerie passage plaza park garden house village ilot ensemble programme").split(" "));
+  + "intermediaire extension mansarde souplex gite grange longere chalet ferme bureau "
+  + "batiments escaliers entrees portes lots niveaux chambres studios maisons logements dte dt gch").split(" "));
+// Marqueurs de lieu : ils ouvrent une zone de nom de résidence ou de voie (5 mots au plus, jusqu'à une ponctuation, un chiffre ou un
+// mot d'adresse ; non réarmée par un second marqueur). Un mot inconnu y est gardé s'il suit le marqueur, une liaison ou un autre mot
+// inconnu gardé (« Résidence Jean Moulin », « Rue de la République ») ; après un mot connu, il ferme la zone et est retiré
+// (« Résidence Le Parc Dupont » → « Résidence Le Parc »).
+const RULES_MARQUEURS_LIEU = new Set(("residence residences res domaine clos parc jardins hameau cite castel chateau val mas terrasses quartier hauts "
+  + "coteaux pres prairie verger bois forum carre square galerie passage plaza park garden house village ilot ensemble programme lotissement "
+  + "rue avenue av bd boulevard allee impasse chemin place quai route cours").split(" "));
+// Noms de résidence fréquents, d'un seul mot (arbres, fleurs, vues, lieux-dits) : gardés seuls (« Bellevue », « La Roseraie »).
+// Choisis pour ne pas être des noms de famille courants : ni « Fontaine », ni « Moulin », ni « Pont », ni « Petit ».
+const RULES_NOMS_LIEUX = new Set(("tilleuls tilleul acacias lilas platanes marronniers peupliers chenes pins cedres erables bouleaux charmes ormes "
+  + "saules sapins cypres oliviers orangers lauriers palmiers sequoias eucalyptus mimosas glycines hortensias magnolias camelias jonquilles "
+  + "violettes bleuets coquelicots iris roses rosiers lavandes genets bruyeres fougeres jasmins myosotis pervenches capucines marguerites tamaris "
+  + "roseraie orangerie ermitage bellevue belvedere beausejour beausoleil belair bellerive belvue montplaisir panorama horizon horizons soleil "
+  + "levant couchant zenith oasis florida riviera majestic palace pergola pinede chenaie clairiere garenne pepiniere tuileries sablons "
+  + "faubourg esplanade trianon floralies arcades remparts capucins cordeliers ursulines carmes chartreux abbaye prieure cloitre manoir "
+  + "collines colline cascade cascades rivage rives bords dunes mouettes goelands alcyons hirondelles alouettes cigales pleiades etoile etoiles "
+  + "aurore hesperides sources source vignes vergers jardin jardins allees lac plage bocage bosquet paradis concorde mediterranee port ocean mer "
+  + "oustal bastide").split(" "));
+// Mots courants d'un complément (pas des noms) : gardés, mais ne suffisent pas à garder un complément dont un nom a été retiré.
+// Ni « petit » ni « blanc » (noms de famille fréquents).
+const RULES_MOTS_COURANTS = new Set(("individuel individuelle individuels collectif collective principal principale secondaire independant "
+  + "independante dessus dessous ancien ancienne neuf neuve ascenseur coursive balcon loggia patio veranda cellier buanderie jardinet "
+  + "avec sans par pour vers dans entre a un une deux trois quatre cinq six sept huit dix quatrieme cinquieme sixieme septieme "
+  + "huitieme neuvieme dixieme derniere standing meuble meublee renove renovee traversant traversante lumineux interieur interieure exterieur "
+  + "exterieure service ville fonction bonne toits jumelee jumelle jumeles amenage amenagee grand grande large petite").split(" "));
+// Articles et liaisons (« Fond de cour », « Apt 3 et 4 ») et particules de nom de famille (« Le Gall », « Van Damme », « D'Amico »,
+// « Les Dupont ») : suivis d'un mot inconnu, ils sont retirés avec lui ; suivis d'un mot connu, gardés.
+const RULES_ARTICLES = new Set("le la les l du des de d au aux sur sous en et".split(" "));
+const RULES_PARTICULES = new Set("le la l de d du des van von der den da di del della dos das mac mc ben".split(" "));
 const rulesSansAccent = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-// Nom propre seul ? Aucun mot d'adresse ni article, et mots de lettres (2 lettres au moins) tous à capitale initiale ou en capitales
-// (ou un seul mot, quelle que soit la casse) ;
-// les jetons avec chiffres (« 822 », « B12 ») ne comptent ni pour ni contre. « Droite », « RDC », « Les Lilas » : non.
+// Ponctuation qui sépare deux groupes (« Etage 2 ; Porte 3 », « Apt 2 (Dupont) », « Bat A - Esc 2 ») ; le trait d'union collé
+// (« Rez-de-chaussée », « Martin-Durand ») et l'apostrophe n'en séparent pas.
+const RULES_COUPURE = /[,;:()[\]|/]|\s[-–]|[-–]\s/;
+// Jeton chiffré qui est une indication à lui seul : « T3 », « F2 », « 2ème », « 1er ».
+const RULES_NUM_INDICATION = /^(?:[tf]\d{1,2}|\d{1,2}(?:er|ere|e|eme|em|me))$/;
+// Complément nettoyé : la valeur d'origine si aucun mot n'est retiré ; sinon les mots gardés (ponctuation simplifiée), ou "" si
+// ne restent que des chiffres, des lettres seules, des articles ou des mots courants (« DUPONT 080125 », « Martin 3 ») : un reste
+// sans mot d'adresse ni de lieu, accolé à un nom, est souvent une référence.
+function rulesComplNettoye(v) {
+  const t = String(v ?? "").replace(/\s+/g, " ").trim();
+  const p = t.split(/([\p{L}\p{N}]+)/u); // indices impairs : mots ; pairs : séparateurs
+  const m = [];
+  for (let i = 1; i < p.length; i += 2) m.push({ brut: p[i], w: rulesSansAccent(p[i]), avant: p[i - 1], apres: p[i + 1], coupe: RULES_COUPURE.test(p[i - 1]) });
+  const lettre = k => /^\p{L}$/u.test(k.w);
+  const chiffre = k => /\p{N}/u.test(k.w);
+  const liaison = k => RULES_ARTICLES.has(k.w) || RULES_PARTICULES.has(k.w);
+  const connu = k => chiffre(k) || lettre(k) || liaison(k) || RULES_MOTS_ADRESSE.has(k.w) || RULES_MARQUEURS_LIEU.has(k.w)
+    || RULES_NOMS_LIEUX.has(k.w) || RULES_MOTS_COURANTS.has(k.w);
+  let zone = 0, ouvreur = -1;
+  for (let i = 0; i < m.length; i++) {
+    const k = m[i], prec = i > 0 && !k.coupe ? m[i - 1] : null;
+    if (k.coupe) zone = 0;
+    if (chiffre(k)) { k.type = "num"; zone = 0; continue; }
+    if (RULES_MARQUEURS_LIEU.has(k.w)) { k.type = "lieu"; if (zone > 0) zone--; else { zone = 5; ouvreur = i; } continue; }
+    if (RULES_MOTS_ADRESSE.has(k.w) && !liaison(k)) { k.type = "adr"; zone = 0; continue; }
+    if (zone > 0 && !connu(k)) { // mot inconnu dans la zone : gardé après le marqueur, une liaison ou un inconnu gardé
+      if (prec && (i - 1 === ouvreur || prec.type === "art" || prec.type === "zone")) { k.type = "zone"; zone--; continue; }
+      zone = 0; // sinon : fin de la zone, mot traité comme hors zone (retiré)
+    }
+    if (zone > 0) zone--;
+    if (liaison(k)) {
+      if (zone > 0) { k.type = "art"; continue; } // « Domaine de la Garenne », « Rue de la République »
+      let j = i + 1;
+      while (j < m.length && !m[j].coupe && liaison(m[j])) j++;
+      if (j < m.length && !m[j].coupe && !connu(m[j])) { for (let x = i; x <= j; x++) m[x].type = "nom"; i = j; continue; }
+      k.type = "art"; continue;
+    }
+    if (RULES_NOMS_LIEUX.has(k.w)) { k.type = "dico"; continue; }
+    if (RULES_MOTS_COURANTS.has(k.w)) { k.type = "courant"; continue; }
+    if (lettre(k)) { k.type = "lettre"; continue; }
+    k.type = "nom";
+  }
+  // Lettre seule voisine d'un nom retiré : initiale (« J. Dupont », « M DUPONT », « DUPONT J. ») ou élision (« O'Neil »), retirée.
+  // Gardée si c'est une désignation sans point après un mot d'adresse, un numéro ou une autre désignation (« Bat B Martin »,
+  // « Apt 12 B Dupont », « Apt 12-B Dupont »).
+  for (let i = m.length - 1; i >= 0; i--) {
+    const k = m[i];
+    if (k.w.length !== 1 || chiffre(k) || k.type === "nom") continue;
+    const apres = i + 1 < m.length && !m[i + 1].coupe && m[i + 1].type === "nom";
+    const avant = i > 0 && !k.coupe && m[i - 1].type === "nom";
+    if (!apres && !avant) continue;
+    const designation = !/^\s*[.'’]/.test(k.apres || "") && i > 0 && !k.coupe
+      && (["adr", "num"].includes(m[i - 1].type) || (m[i - 1].type !== "nom" && m[i - 1].w.length === 1 && i > 1 && m[i - 2].type === "adr")
+        || /^[-–]$/.test(k.avant));
+    if (!designation) k.type = "nom";
+  }
+  if (!m.some(k => k.type === "nom")) return t;
+  const garde = m.filter(k => k.type !== "nom");
+  while (garde.length && garde[garde.length - 1].type === "art") garde.pop();
+  const indication = k => k.w.length >= 2 && (["adr", "lieu", "dico", "zone"].includes(k.type) || (k.type === "num" && RULES_NUM_INDICATION.test(k.w)));
+  if (!garde.some(indication)) return "";
+  // Recomposition : séparateur d'origine entre deux mots gardés voisins ; sinon, la première ponctuation rencontrée, simplifiée.
+  const gardes = new Set(garde);
+  let out = "", iPrec = -1;
+  for (let i = 0; i < m.length; i++) {
+    if (!gardes.has(m[i])) continue;
+    if (iPrec >= 0) {
+      if (iPrec === i - 1) out += m[i].avant;
+      else {
+        const c = /[,;:|/–-]/.exec(m.slice(iPrec + 1, i + 1).filter(k => k.coupe).map(k => k.avant).join(""));
+        out += !c ? " " : c[0] === "," || c[0] === ";" || c[0] === ":" ? `${c[0]} ` : ` ${c[0]} `;
+      }
+    }
+    out += m[i].brut;
+    iPrec = i;
+  }
+  if ((out.match(/\(/g) || []).length !== (out.match(/\)/g) || []).length) out = out.replace(/[()]/g, "");
+  return out.replace(/\(\s*\)/g, "").replace(/\s+/g, " ").replace(/^[\s,;:|/.–-]+|[\s,;:|/–-]+$/g, "").trim();
+}
+// Nom de personne seul ? Vrai si le filtre retire tout le complément (« DUPONT », « Jean Martin », « Le Gall », « dupont jean »).
 function rulesNomPropreSeul(t) {
-  const mots = String(t).split(/[^\p{L}\p{N}'’]+/u).flatMap(m => m.split(/['’]/)).filter(Boolean);
-  const lettres = mots.filter(m => /^\p{L}{2,}$/u.test(m));
-  if (!lettres.length) return false;
-  // Jetons d'une lettre (initiales « D. », « N. ») ignorés ; « l' » et « d' » (élision) comptent comme articles.
-  if (/(?:^|[^\p{L}])[ld]['’]\p{L}/iu.test(t)) return false; // apostrophe droite ou typographique
-  if (mots.some(m => m.length >= 2 && (RULES_MOTS_ADRESSE.has(rulesSansAccent(m)) || RULES_MOTS_LIEU.has(rulesSansAccent(m))))) return false;
-  return lettres.length === 1 || lettres.every(m => /^\p{Lu}/u.test(m)); // un mot inconnu seul (« dupont ») : masqué aussi
+  return /\p{L}{2}/u.test(String(t ?? "")) && rulesComplNettoye(t) === "";
 }
 // Référence de dossier : « 26/GDE/2041 », « 59/2024/04/1944 » (6 caractères au moins : « 3/4 », « 5/7 » restent des numéros de logement).
 const RULES_COMPL_REF = /DPE-\d|^\d+--|-LogZone$|^\d{6,}$|^(?=\S{6,}$)[^\s/]*\d[^\s/]*\/\S*\d+$/i;
@@ -330,8 +433,10 @@ function complementParts(r) {
   r = r || {};
   const out = [], vus = [];
   const add = (k, v, filtre) => {
-    const t = String(v ?? "").replace(/\s+/g, " ").trim();
-    if (!t || RULES_COMPL_VIDE.test(t) || RULES_COMPL_REF.test(t) || RULES_COMPL_NOM.test(t) || rulesNomPropreSeul(t) || (filtre && !filtre.test(t))) return;
+    const brut = String(v ?? "").replace(/\s+/g, " ").trim();
+    if (!brut || RULES_COMPL_VIDE.test(brut) || RULES_COMPL_REF.test(brut) || RULES_COMPL_NOM.test(brut)) return;
+    const t = rulesComplNettoye(brut); // noms de personne retirés mot à mot (« Appt 12 Martin » → « Appt 12 ») ; "" si tout est retiré
+    if (!t || RULES_COMPL_VIDE.test(t) || RULES_COMPL_REF.test(t) || (filtre && !filtre.test(t))) return;
     const cle = rulesMots(t);
     if (cle.trim() && vus.some(x => x.includes(cle))) return; // déjà dit par une partie précédente (mots entiers)
     const i = vus.findIndex(x => x.trim().length >= 3 && cle.includes(x)); // partie précédente plus courte reprise ici : remplacée
@@ -355,4 +460,4 @@ function periodeTexte(p) {
 }
 
 if (typeof module !== "undefined") module.exports = { RULES_EP_SEUILS, RULES_GES_SEUILS, RULES_EP_SEUILS_ALT, RULES_GES_SEUILS_ALT, rulesAltitude, rulesNum, rentalStatus, dpeValidity, etiquetteDouble, avant2026, consoCompatible, etiqCompatible, rowMatchesForm, matchInfo, scoreDpe, confidence, countCriteria, smallSurfaceNotice, wideningPlan,
-  wideningNote, gesClasseIncoherente, complementParts, rulesNomPropreSeul, periodeTexte };
+  wideningNote, gesClasseIncoherente, complementParts, rulesComplNettoye, rulesNomPropreSeul, periodeTexte };
