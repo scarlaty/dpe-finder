@@ -120,6 +120,10 @@ function invParseQuery(query) {
   const coordOk = la != null && lo != null && la >= -90 && la <= 90 && lo >= -180 && lo <= 180;
   s.lat = coordOk ? la : null; s.lon = coordOk ? lo : null;
   s.epoque = (p.get("epoque") || "").trim().slice(0, 30);
+  // Époques possibles d'après la date de construction (fiche : DPE ; extension : année de l'annonce), séparées par « | » : la
+  // fourchette de l'encadrement se limite à celles de l'arrêté qui y figurent (au moins deux, encCalculLarge), sinon toutes.
+  s.epoques = [...new Set((p.get("epoques") || "").split("|").map(e => e.trim().slice(0, 30)).filter(Boolean))].slice(0, 10);
+  if (s.epoques.length < 2) s.epoques = [];
   s.meuble = p.get("meuble") === "1";
   s.zone = (p.get("zone") || "").trim().slice(0, 12);
   // Encadrement : le plafond s'applique par défaut (loyer retenu = min(loyer estimé hors charges, plafond)) ; ignenc=1 l'ignore.
@@ -163,6 +167,7 @@ function invBuildQuery(s) {
   put("etiq", s.etiq);
   if (Number.isFinite(s.lat) && Number.isFinite(s.lon)) { put("lat", Math.round(s.lat * 1e6) / 1e6); put("lon", Math.round(s.lon * 1e6) / 1e6); }
   put("epoque", s.epoque);
+  if (Array.isArray(s.epoques) && s.epoques.length > 1) put("epoques", s.epoques.join("|"));
   if (s.meuble) put("meuble", 1);
   put("zone", s.zone);
   if (s.ignenc) put("ignenc", 1);
@@ -1065,7 +1070,7 @@ function routeInvestir(query) {
   // --- encadrement des loyers (js/encadrement.js) : bloc dédié, plafond utilisable comme loyer ---
   const enc = typeof encBloc === "function" ? encBloc($i("invEnc"), {
     insee: INV_PLM.includes(S.insee) ? "" : S.insee, lat: S.lat, lon: S.lon, surf: S.surf, type: S.type, pieces: S.pieces,
-    epoque: S.epoque, meuble: S.meuble, zone: S.zone, avecOption: true, ignorer: S.ignenc,
+    epoque: S.epoque, epoquesPossibles: S.epoques || [], meuble: S.meuble, zone: S.zone, avecOption: true, ignorer: S.ignenc,
   }, st => {
     if (!actif()) return;
     encEtat = st;
@@ -1074,7 +1079,8 @@ function routeInvestir(query) {
     sync(); refresh();
   }) : null;
   function encSync() {
-    if (enc) enc.maj({ insee: INV_PLM.includes(S.insee) ? "" : S.insee, lat: S.lat, lon: S.lon, surf: S.surf, type: S.type, pieces: S.pieces });
+    // epoquesPossibles : vidées quand la commune change (un autre bien que celui de la fiche ou de l'annonce)
+    if (enc) enc.maj({ insee: INV_PLM.includes(S.insee) ? "" : S.insee, lat: S.lat, lon: S.lon, surf: S.surf, type: S.type, pieces: S.pieces, epoquesPossibles: S.epoques || [] });
   }
   // Adresse saisie → coordonnées (géocodeur IGN de la vue Estimer), seulement dans une commune encadrée : sert à trouver la zone.
   let geoTok = 0;
@@ -1136,7 +1142,7 @@ function routeInvestir(query) {
   };
   async function choisir(c) {
     closeList(); formErreurChamp(com, null);
-    nom = c.nom; com.value = c.nom; S.insee = c.code; arrBox.hidden = true; S.lat = S.lon = null; ++geoTok;
+    nom = c.nom; com.value = c.nom; S.insee = c.code; arrBox.hidden = true; S.lat = S.lon = null; S.epoques = []; ++geoTok;
     if (INV_PLM.includes(c.code)) {
       S.insee = ""; msg.textContent = "Chargement des arrondissements…";
       try {
@@ -1155,7 +1161,7 @@ function routeInvestir(query) {
   }
   arrSel.addEventListener("change", () => {
     const o = arrSel.selectedOptions[0];
-    S.insee = arrSel.value; nom = arrSel.value ? o.textContent : ""; if (nom) com.value = nom; S.lat = S.lon = null;
+    S.insee = arrSel.value; nom = arrSel.value ? o.textContent : ""; if (nom) com.value = nom; S.lat = S.lon = null; S.epoques = [];
     sync(); load(); localiser();
   });
   async function suggere() {
@@ -1171,7 +1177,7 @@ function routeInvestir(query) {
   }
   com.addEventListener("input", () => {
     // Texte modifié : la commune précédente n'est plus valide tant qu'une proposition n'est pas choisie.
-    if (S.insee && com.value !== nom) { S.insee = ""; nom = ""; data = null; loadState = "idle"; arrBox.hidden = true; S.lat = S.lon = null; ++geoTok; $i("invAdrMsg").textContent = ""; sync(); render(); encSync(); }
+    if (S.insee && com.value !== nom) { S.insee = ""; nom = ""; data = null; loadState = "idle"; arrBox.hidden = true; S.lat = S.lon = null; S.epoques = []; ++geoTok; $i("invAdrMsg").textContent = ""; sync(); render(); encSync(); }
     clearTimeout(timer); timer = setTimeout(suggere, 250);
   });
   com.addEventListener("keydown", e => {

@@ -42,8 +42,9 @@ function mkExtrait(data) {
       const g = {};
       for (const k of ["AC", "DE", "FG", "tous"]) if (vv.groupes[k]) g[k] = stat(vv.groupes[k]);
       // modele (format v4) : écart selon l'étiquette à surface et quartier IRIS comparables ; sans lui, pas d'ajustement (estAjustementDpe).
-      const md = vv.modele && typeof vv.modele === "object" ? Object.fromEntries(["n", "nAC", "nDE", "nFG", "nAdrAC", "nAdrDE", "nAdrFG", "bAC", "bFG", "vAC", "vFG", "cAF", "pAC", "pFG"]
-        .map(k => [k, mkNb(vv.modele[k])]).concat([["zone", String(vv.modele.zone || "").slice(0, 10)]])) : null;
+      // bS, nZones et utilisable servent au contrôle du modèle inutilisable (vvModeleMotif, même règle que le site).
+      const md = vv.modele && typeof vv.modele === "object" ? Object.fromEntries(["n", "nAC", "nDE", "nFG", "nAdrAC", "nAdrDE", "nAdrFG", "bAC", "bFG", "vAC", "vFG", "cAF", "pAC", "pFG", "bS", "nZones"]
+        .map(k => [k, mkNb(vv.modele[k])]).concat([["zone", String(vv.modele.zone || "").slice(0, 10)]], vv.modele.utilisable === false ? [["utilisable", false]] : [])) : null;
       out.valeurVerte[t] = { groupes: g, ...(vv.actualise === false ? { actualise: false } : {}), ...(md ? { modele: md } : {}) };
     }
   }

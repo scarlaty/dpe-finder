@@ -238,7 +238,9 @@ function estMoteur(ventes, cible, opts = {}) {
 //    demi-largeur ajustée combine en quadrature celle de la base et celle du ratio : √(h² + (1,96 × s × centre)²).
 //  - Limite : les parts p sont celles des ventes de la source (rayon ou commune) rattachées à un DPE, pas celles des comparables de
 //    l'estimation de base ; si ces comparables ont une autre composition (quartier plus ou moins riche en passoires), l'ajustement est
-//    approché. Garde-fou supplémentaire : au moins EST_ADR_MIN adresses distinctes dans le groupe du bien et dans D–E.
+//    approché (erreur sur le log-ratio = −Δp_AC γ_AC − Δp_FG γ_FG : ≈ 1,5 % pour 10 points d'écart de parts à Lille, appartements,
+//    dans la marge d'incertitude). Non corrigé : l'étiquette des comparables n'est connue que pour ceux rapprochés d'un DPE (30 % des
+//    ventes d'appartements à Lille), et ni l'extension ni Passoires n'ont les comparables. Garde-fou supplémentaire : au moins EST_ADR_MIN adresses distinctes dans le groupe du bien et dans D–E.
 //  - Corrélation observée, pas un effet causal : l'état, l'étage, l'époque de construction et les travaux restent confondus avec
 //    l'étiquette. L'étiquette du bien est l'étiquette actuelle (après le recalcul ADEME de 2026) ; les ventes sont classées selon
 //    l'étiquette en vigueur à leur date.
@@ -253,13 +255,21 @@ function estGroupeEtiq(e) {
   return /^[A-C]$/.test(l) ? "AC" : /^[DE]$/.test(l) ? "DE" : /^[FG]$/.test(l) ? "FG" : null;
 }
 const estNb = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
-// Modèle publié ou calculé (vvModele) → forme normalisée, ou null s'il est absent ou incomplet.
+// Modèle publié ou calculé (vvModele) → forme normalisée, ou null s'il est absent ou sans vente. inutilisable : motif de
+// vvModeleMotif (js/valeurverte.js ; "" si exploitable) : un modèle inutilisable est gardé (la source a bien le format v4 : Passoires
+// ne retombe pas sur les médianes brutes) mais estAjustementDpe le refuse explicitement.
 function estModeleDe(m) {
   if (!m || typeof m !== "object") return null;
   const o = { n: estNb(m.n) || 0, nAC: estNb(m.nAC) || 0, nDE: estNb(m.nDE) || 0, nFG: estNb(m.nFG) || 0,
     nAdrAC: estNb(m.nAdrAC), nAdrDE: estNb(m.nAdrDE), nAdrFG: estNb(m.nAdrFG), bAC: estNb(m.bAC), bFG: estNb(m.bFG),
-    vAC: estNb(m.vAC), vFG: estNb(m.vFG), cAF: estNb(m.cAF) || 0, pAC: estNb(m.pAC) || 0, pFG: estNb(m.pFG) || 0, zone: String(m.zone || "") };
-  return o.n > 0 ? o : null;
+    vAC: estNb(m.vAC), vFG: estNb(m.vFG), cAF: estNb(m.cAF) || 0, pAC: estNb(m.pAC) || 0, pFG: estNb(m.pFG) || 0,
+    bS: estNb(m.bS), nZones: estNb(m.nZones), zone: String(m.zone || "") };
+  if (!(o.n > 0)) return null;
+  // Navigateur et extension : vvModeleMotif global (js/valeurverte.js, extension/lib/site.js) ; Node (tests) : module du site.
+  const motif = typeof vvModeleMotif === "function" ? vvModeleMotif
+    : typeof module !== "undefined" && typeof require === "function" ? require("./valeurverte.js").vvModeleMotif : null;
+  o.inutilisable = motif ? motif({ ...o, utilisable: m.utilisable }) : "";
+  return o;
 }
 function estGroupesDe(src, champMed, actualise, modele) {
   const out = { actualise: actualise !== false, modele: estModeleDe(modele) };
@@ -312,6 +322,7 @@ function estAjustementDpe(etiq, groupes, source = "", code = "") {
       : "Écart à surface comparable non calculable (trop peu de ventes exploitables) : pas d'ajustement." };
   const nG = m["n" + g], nRef = m.nDE;
   Object.assign(r, { nG, nRef, nTous: m.n, zone: m.zone });
+  if (m.inutilisable) return { ...r, message: `Écart selon l'étiquette non exploitable (${m.inutilisable}) : pas d'ajustement.` };
   const typo = m.zone === "iris" ? "à surface et quartier IRIS comparables" : "à surface comparable";
   // Adresses distinctes (fichiers sans ce champ : non vérifiable, seuil de ventes seul).
   const aG = m["nAdr" + g], aRef = m.nAdrDE;
@@ -360,7 +371,8 @@ function estChoisirAjustement(etiq, rayon, commune) {
   if (!g) return { ...estAjustementDpe(etiq, null), motif: "" };
   const aR = rayon && rayon.groupes ? estAjustementDpe(etiq, rayon.groupes, rayon.source, "r") : null;
   const aC = commune && commune.groupes ? estAjustementDpe(etiq, commune.groupes, commune.source, "c") : null;
-  const pourquoiR = a => a.nG != null && !(a.nG >= EST_VV_MIN && a.nRef >= EST_VV_MIN) ? "échantillon insuffisant"
+  const pourquoiR = a => /non exploitable \(/.test(a.message) ? a.message.replace(/^Écart selon l'étiquette /, "modèle ").replace(/ : pas d'ajustement\.$/, "")
+    : a.nG != null && !(a.nG >= EST_VV_MIN && a.nRef >= EST_VV_MIN) ? "échantillon insuffisant"
     : a.z != null && a.z < EST_Z95 ? "écart non significatif" : "écart non exploitable";
   if (aR && (aR.statut === "ok" || aR.contraire))
     return { ...aR, motif: `Source : ventes du rayon (écart significatif${aR.contraire ? " de sens contraire" : ""}).` };

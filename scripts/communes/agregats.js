@@ -2,7 +2,7 @@
 // Aucune entrée-sortie ni réseau : testable avec `node --test`. Les règles métier viennent du site (js/*.js).
 "use strict";
 const { toSales, quantile, normVoie, prepSales } = require("../../js/market.js");
-const { valeurVerte } = require("../../js/valeurverte.js");
+const { valeurVerte, vvModeleMotif } = require("../../js/valeurverte.js");
 const { encPip } = require("../../js/encadrement.js"); // point-dans-polygone du site (zonage de l'encadrement des loyers)
 
 // Version du format des fichiers (meta.json et <insee>.json, voir FORMAT.md). À incrémenter à chaque champ ajouté ou modifié :
@@ -244,11 +244,16 @@ function valeurVerteType(sales, dpes, irisDeVente = null) {
 }
 
 // Modèle vvModele → champs publiés (coefficients et variances arrondis à 6 chiffres significatifs, parts à 4 décimales) ; null sans modèle.
+// Modèle inutilisable (vvModeleMotif de js/valeurverte.js : aucun écart identifié, champs incohérents, élasticité à la surface
+// invraisemblable) : publié quand même, marqué « utilisable: false », pour que le site sache que le fichier est au format v4 (Passoires
+// ne retombe pas sur le rapport brut des médianes) et refuse l'ajustement avec un motif explicite.
 function modeleCompact(m) {
   if (!m) return null;
   const sig = v => v == null || !Number.isFinite(v) ? null : Number(v.toPrecision(6));
-  return { n: m.n, nAC: m.nAC, nDE: m.nDE, nFG: m.nFG, nAdrAC: m.nAdrAC, nAdrDE: m.nAdrDE, nAdrFG: m.nAdrFG, bAC: sig(m.bAC), bFG: sig(m.bFG), vAC: sig(m.vAC), vFG: sig(m.vFG), cAF: sig(m.cAF),
+  const o = { n: m.n, nAC: m.nAC, nDE: m.nDE, nFG: m.nFG, nAdrAC: m.nAdrAC, nAdrDE: m.nAdrDE, nAdrFG: m.nAdrFG, bAC: sig(m.bAC), bFG: sig(m.bFG), vAC: sig(m.vAC), vFG: sig(m.vFG), cAF: sig(m.cAF),
     pAC: Number(m.pAC.toFixed(4)), pFG: Number(m.pFG.toFixed(4)), bS: sig(m.bS), nZones: m.nZones, nAdresses: m.nAdresses, nExclus: m.nExclus, zone: m.zone };
+  if (vvModeleMotif(m)) o.utilisable = false;
+  return o;
 }
 
 // ---- IRIS (quartiers INSEE, contours IGN) ----------------------------------------------------------------------------------

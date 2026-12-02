@@ -164,7 +164,7 @@ const ExtInvestir = {
       const m2 = v => `${eiNb2(v)} €/m²`;
       if (enc.plafondBas != null)
         out.push(extH("p", null, "Plafond : ", extH("span", { class: "inv-k" }, enc.plafond != null ? `${extEur(enc.plafond)} par mois` : `${extEur(enc.plafondBas)} à ${extEur(enc.plafondHaut)} par mois`), " hors charges",
-          enc.fourchette ? ` (fourchette : ${[enc.epoqueSource === "fourchette" ? "époque de construction inconnue" : "", enc.zoneSource === "fourchette" ? "zone non déterminée" : "", enc.epoqueSource !== "fourchette" && enc.zoneSource !== "fourchette" ? "quartiers de la zone" : ""].filter(Boolean).join(", ")})` : "", "."));
+          enc.fourchette ? ` (fourchette : ${[enc.epoqueSource === "fourchette" ? (enc.epoquesRestreintes ? `époque ${enc.epoquesRestreintes.join(" ou ")}` : "époque de construction inconnue") : "", enc.zoneSource === "fourchette" ? "zone non déterminée" : "", enc.epoqueSource !== "fourchette" && enc.zoneSource !== "fourchette" ? "quartiers de la zone" : ""].filter(Boolean).join(", ")})` : "", "."));
       out.push(extH("p", { class: "h" }, `Loyer de référence majoré : ${enc.majore != null ? m2(enc.majore) : `${m2(enc.majoreBas)} à ${m2(enc.majoreHaut)}`} hors charges, ${enc.meuble ? "location meublée" : "location non meublée"}, ${enc.pieces === 4 ? "4 pièces et plus" : `${enc.pieces} pièce${enc.pieces > 1 ? "s" : ""}`}${enc.epoque ? `, construction ${enc.epoque}` : ""}. Un complément de loyer peut s'y ajouter pour des caractéristiques exceptionnelles.`));
     }
     out.push(extH("p", { class: "h" }, enc.zoneTexte || ""));
@@ -176,9 +176,10 @@ const ExtInvestir = {
       s.addEventListener("change", () => { maj(s.value); this.rerendre(vue); this.focus(id); });
       f.append(extH("label", { for: id }, lib, s));
     };
-    const libEpoque = enc.epoqueSource === "annonce" ? `Construction (année ${vue.annonce.annee} lue sur l'annonce)` : "Époque de construction";
-    select("dpef-inv-ep", libEpoque, [[RT_TOUTES, "Toutes (fourchette)"], ...enc.epoques.map(e => [e, e])], enc.epoqueSource === "fourchette" ? RT_TOUTES : enc.epoque,
-      v => { st.choix.epoque = v; });
+    const restr = enc.epoquesRestreintes; // année de l'annonce compatible avec plusieurs époques : fourchette de celles-ci
+    const libEpoque = enc.epoqueSource === "annonce" || restr ? `Construction (année ${vue.annonce.annee} lue sur l'annonce)` : "Époque de construction";
+    select("dpef-inv-ep", libEpoque, [...(restr ? [["", `${restr.join(" ou ")} (fourchette)`]] : []), [RT_TOUTES, "Toutes (fourchette)"], ...enc.epoques.map(e => [e, e])],
+      enc.epoqueSource === "fourchette" ? (restr ? "" : RT_TOUTES) : enc.epoque, v => { st.choix.epoque = v; });
     if (enc.zones.length > 1) { // la zone trouvée par la position peut être corrigée (position approximative)
       const auto = st.enc.ctx.zoneAuto;
       select("dpef-inv-zn", "Zone de l'arrêté", [["", auto ? `D'après la position (${enc.zonesNoms[auto.zone] || "zone " + auto.zone})` : "Toutes (fourchette)"],

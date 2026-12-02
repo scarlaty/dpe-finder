@@ -180,6 +180,19 @@ function pasContext(data, type) {
   out.pasDeDecote = !!(g && g.fg >= g.de);
   return out;
 }
+// Note « écart de valeur brut » de la méthode "modele" (texte sans balise, nombres seuls). Écart appliqué au prix de référence :
+// ratioDE − ratio. Si la fiche ajuste aussi un bien D–E (ratioDE ≠ 1), il vaut l'écart F–G / D–E du modèle (ratio / ratioDE =
+// exp(γ_FG)) ; sinon (ratioDE = 1, référence sans ajustement) c'est la décote de F–G par rapport à l'ensemble des ventes (pct), et
+// non l'écart F–G / D–E du modèle (pctDE), qui n'est alors pas celui appliqué.
+function pasEcartModeleTexte(ctx) {
+  const d = ctx && ctx.decote, nf = n => Number(n).toLocaleString("fr-FR");
+  if (!d || d.methode !== "modele" || ctx.gainM2 == null) return "";
+  const sansDE = d.ratioDE === 1, typo = d.zone === "iris" ? "à surface et quartier IRIS comparables" : "à surface comparable";
+  return `valeur d'un bien D–E comparable (prix de référence ${sansDE ? "sans ajustement : la fiche n'ajuste pas un bien D ou E ici"
+    : `${d.ratioDE < 1 ? "−" : "+"}${nf(Math.round(Math.abs(1 - d.ratioDE) * 1000) / 10)} %, comme la fiche d'un bien D ou E`}) − valeur avec décote = surface × ${nf(Math.round(ctx.gainM2))} €/m² `
+    + `(${sansDE ? `décote F–G de ${nf(d.pct)} % par rapport à l'ensemble des ventes, mesurée` : `écart F–G / D–E de ${nf(d.pctDE)} % mesuré`} ${typo} sur les ventes de la commune rattachées à un DPE, `
+    + `${nf(d.nFG)} F–G et ${nf(d.nDE)} D–E).`;
+}
 // Coût de travaux saisi par l'utilisateur (€/m²) : « 350 », « 1 200,5 » → nombre ; vide, négatif, non numérique ou > PAS_COUT_MAX → null.
 function pasParseCout(v) {
   const t = String(v == null ? "" : v).replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
@@ -255,7 +268,7 @@ function pasCsvColumns(rental, avecCout) {
 }
 
 if (typeof module !== "undefined") module.exports = { PAS_PAGE, PAS_CAP, PAS_SEUIL, PAS_COUT_MAX, PAS_SELECT, pasParseCout, pasNormType, pasTypeBatiment, pasBuildParams,
-  pasFetchPages, pasFrDate, pasComplement, pasKey, pasDedup, pasRefPrice, pasGroupes, pasContext, pasEnrich, pasSummary, pasSortRows, pasCsvColumns };
+  pasFetchPages, pasFrDate, pasComplement, pasKey, pasDedup, pasRefPrice, pasGroupes, pasContext, pasEcartModeleTexte, pasEnrich, pasSummary, pasSortRows, pasCsvColumns };
 
 // ---------------------------------------------------------------------------
 // Interface (navigateur uniquement)
@@ -393,8 +406,7 @@ if (typeof document !== "undefined") {
       let notes = `<p class="hint">${esc(valueNote())}</p>`;
       notes += hasGain
         ? (ctx.decote.methode === "modele"
-          ? `<p class="hint"><b>Écart de valeur brut (hors travaux)</b> = valeur d'un bien D–E comparable (prix de référence ${ctx.decote.ratioDE === 1 ? "sans ajustement : la fiche n'ajuste pas un bien D ou E ici" : `${ctx.decote.ratioDE < 1 ? "−" : "+"}${pasNf(Math.round(Math.abs(1 - ctx.decote.ratioDE) * 1000) / 10)} %, comme la fiche d'un bien D ou E`}) − valeur avec décote = surface × ${pasNf(Math.round(ctx.gainM2))} €/m² `
-            + `(écart F–G / D–E de ${pasNf(ctx.decote.pctDE)} % mesuré ${ctx.decote.zone === "iris" ? "à surface et quartier IRIS comparables" : "à surface comparable"} sur les ventes de la commune rattachées à un DPE, ${pasNf(ctx.decote.nFG)} F–G et ${pasNf(ctx.decote.nDE)} D–E). `
+          ? `<p class="hint"><b>Écart de valeur brut (hors travaux)</b> = ${pasEcartModeleTexte(ctx)} `
           : `<p class="hint"><b>Écart de valeur brut (hors travaux)</b> = valeur au prix de référence − valeur avec décote = surface × ${pasNf(Math.round(ctx.ref.prix))} €/m² × ${pasNf(ctx.decote.pct)} %. `
             + `Base (repli) : médianes de toute la commune, F–G ${pasNf(Math.round(ctx.decote.fg))} €/m² (${pasNf(ctx.decote.nFG)} ventes) contre D–E ${pasNf(Math.round(ctx.decote.de))} €/m² (${pasNf(ctx.decote.nDE)} ventes), ventes rapprochées d'un DPE. `)
           + `<b>Ce n'est pas un gain</b> : ni le coût des travaux, ni les frais, ni le délai ne sont déduits, et un bien rénové n'atteint pas forcément ${ctx.decote.methode === "modele" ? "le niveau D–E du modèle" : "la médiane D–E"} (l'écart reflète aussi d'autres différences entre ces biens : emplacement, état, taille).`

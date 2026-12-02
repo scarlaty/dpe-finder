@@ -75,8 +75,10 @@ function rtCalcul(annonce, loyerRow, hyp, opts) {
 
 // Plafond de l'encadrement. ctx : contexte renvoyé par le service worker (encContexteAvec du site, lignes réduites aux zones de la
 // commune) ; a : annonce (surface, type, pieces, annee) ; choix : { epoque, zone, meuble } saisis dans le panneau.
-// Époque : choisie (RT_TOUTES : fourchette forcée), sinon déduite de l'année de construction de l'annonce, sinon fourchette de
-// toutes les époques de l'arrêté.
+// Époque : choisie (RT_TOUTES : fourchette de toutes les époques, forcée), sinon déduite de l'année de construction de l'annonce
+// (une seule époque compatible) ; si l'année est compatible avec plusieurs époques (libellés de l'arrêté qui se chevauchent, ex.
+// « 1946-1970 » et « 1970-1990 » pour 1970), fourchette de ces seules époques (epoquesRestreintes, comme la fiche du site :
+// encCalculLarge) ; sinon fourchette de toutes les époques de l'arrêté.
 // Zone : choisie (prioritaire : la position communiquée par l'annonce peut être approximative), sinon trouvée par la position
 // (précise) de l'annonce, sinon unique dans la commune, sinon fourchette des zones.
 // → null (pas de contexte) | { statut: "hors" | "horsPerimetre", … } | { statut: "manque" | "vide" | "ok", … }.
@@ -95,12 +97,13 @@ function rtEncadrement(ctx, a, choix) {
   let epoque = "", epoqueSource = "fourchette";
   if (ch.epoque && epoques.includes(ch.epoque)) { epoque = ch.epoque; epoqueSource = "choix"; }
   else if (ch.epoque !== RT_TOUTES && possibles.length === 1) { epoque = possibles[0]; epoqueSource = "annonce"; }
+  const epoquesRestreintes = !epoque && ch.epoque !== RT_TOUTES && possibles.length > 1 ? possibles : null;
   const zoneChoisie = ch.zone && zones.includes(String(ch.zone)) ? String(ch.zone) : "";
   const ctxCalc = zoneChoisie && ctx.zoneAuto ? { ...ctx, zoneAuto: null } : ctx;
   const meuble = !!ch.meuble;
   const zonesNoms = {};
   for (const r of rows) if (r && r.zone != null && !(r.zone in zonesNoms)) zonesNoms[r.zone] = r.zone_nom || "Zone " + r.zone;
-  const base = { statut: "ok", etat: ctx.etat, territoire, arrete: arr, source: RT.encUrlSure(arr.source_url), epoques, epoque, epoqueSource,
+  const base = { statut: "ok", etat: ctx.etat, territoire, arrete: arr, source: RT.encUrlSure(arr.source_url), epoques, epoque, epoqueSource, epoquesRestreintes,
     zones, zonesNoms, zoneChoisie, meuble, pieces, piecesEstimees, type, avertissements: [] };
   const av = base.avertissements;
   if (ctx.etat === "echu") av.push(`Dernier arrêté échu le ${RT.extDateFr(arr.date_fin)}, nouvel arrêté non publié par la source : valeurs de cet arrêté à titre indicatif.`);
@@ -111,7 +114,7 @@ function rtEncadrement(ctx, a, choix) {
   if (piecesEstimees) av.push(`Nombre de pièces non lu : ${pieces === 4 ? "4 et plus" : pieces} estimé d'après la surface.`);
   if (!pieces) return { ...base, statut: "manque" };
   const calculs = [];
-  for (const e of epoque ? [epoque] : epoques) {
+  for (const e of epoque ? [epoque] : epoquesRestreintes || epoques) {
     const r = RT.encCalcul(ctxCalc, { surf: an.surface, type, pieces, epoque: e, meuble, zone: zoneChoisie });
     if (r && r.valeurs) calculs.push({ epoque: e, r });
   }
@@ -153,7 +156,7 @@ function rtLienInvestir(annonce, hyp, enc, ignorer) {
     prix: a.prix > 0 ? a.prix : null, frais: h.frais, etiq: a.dpe || "",
     // zone choisie dans le panneau : la position n'est pas transmise (le site retiendrait sinon la zone trouvée par la position)
     lat: a.geoPrecis && Number.isFinite(a.lat) && !(e && e.zoneChoisie) ? a.lat : null, lon: a.geoPrecis && Number.isFinite(a.lng) && !(e && e.zoneChoisie) ? a.lng : null,
-    epoque: e && e.epoqueSource !== "fourchette" ? e.epoque : "", zone: e ? e.zoneChoisie : "", meuble: !!(e && e.meuble), ignenc: !!ignorer,
+    epoque: e && e.epoqueSource !== "fourchette" ? e.epoque : "", epoques: e && e.epoqueSource === "fourchette" && e.epoquesRestreintes ? e.epoquesRestreintes : [], zone: e ? e.zoneChoisie : "", meuble: !!(e && e.meuble), ignenc: !!ignorer,
     apport: h.apport > 0 ? h.apport : null, taux: h.taux, duree: h.duree, charges: h.charges, taxe: h.taxe,
   };
   return RT.EXT_SITE_URL + RT.invHash(s);
