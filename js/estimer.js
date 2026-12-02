@@ -256,23 +256,26 @@ function estGroupeEtiq(e) {
 }
 const estNb = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
 // Modèle publié ou calculé (vvModele) → forme normalisée, ou null s'il est absent ou sans vente. inutilisable : motif de
-// vvModeleMotif (js/valeurverte.js ; "" si exploitable) : un modèle inutilisable est gardé (la source a bien le format v4 : Passoires
-// ne retombe pas sur les médianes brutes) mais estAjustementDpe le refuse explicitement.
-function estModeleDe(m) {
+// vvModeleDiagnostic (js/valeurverte.js ; "" si exploitable), incoherent : fichier altéré (refusé avant les seuils d'échantillon).
+// Un modèle inutilisable est gardé (la source a bien le format v4 : Passoires ne retombe pas sur les médianes brutes) mais
+// estAjustementDpe le refuse explicitement. opts.rayon : modèle des ventes du rayon (pas de critère bS, voir vvModeleDiagnostic).
+function estModeleDe(m, opts = {}) {
   if (!m || typeof m !== "object") return null;
   const o = { n: estNb(m.n) || 0, nAC: estNb(m.nAC) || 0, nDE: estNb(m.nDE) || 0, nFG: estNb(m.nFG) || 0,
     nAdrAC: estNb(m.nAdrAC), nAdrDE: estNb(m.nAdrDE), nAdrFG: estNb(m.nAdrFG), bAC: estNb(m.bAC), bFG: estNb(m.bFG),
     vAC: estNb(m.vAC), vFG: estNb(m.vFG), cAF: estNb(m.cAF) || 0, pAC: estNb(m.pAC) || 0, pFG: estNb(m.pFG) || 0,
     bS: estNb(m.bS), nZones: estNb(m.nZones), zone: String(m.zone || "") };
   if (!(o.n > 0)) return null;
-  // Navigateur et extension : vvModeleMotif global (js/valeurverte.js, extension/lib/site.js) ; Node (tests) : module du site.
-  const motif = typeof vvModeleMotif === "function" ? vvModeleMotif
-    : typeof module !== "undefined" && typeof require === "function" ? require("./valeurverte.js").vvModeleMotif : null;
-  o.inutilisable = motif ? motif({ ...o, utilisable: m.utilisable }) : "";
+  // Navigateur et extension : vvModeleDiagnostic global (js/valeurverte.js, extension/lib/site.js) ; Node (tests) : module du site.
+  const diag = typeof vvModeleDiagnostic === "function" ? vvModeleDiagnostic
+    : typeof module !== "undefined" && typeof require === "function" ? require("./valeurverte.js").vvModeleDiagnostic : null;
+  if (!diag && typeof console !== "undefined") console.warn("estModeleDe : vvModeleDiagnostic absent (js/valeurverte.js non chargé) : modèle non contrôlé.");
+  const d = diag ? diag({ ...o, utilisable: m.utilisable }, { rayon: !!opts.rayon }) : { motif: "", incoherent: false };
+  o.inutilisable = d.motif; o.incoherent = !!(d.motif && d.incoherent);
   return o;
 }
-function estGroupesDe(src, champMed, actualise, modele) {
-  const out = { actualise: actualise !== false, modele: estModeleDe(modele) };
+function estGroupesDe(src, champMed, actualise, modele, opts = {}) {
+  const out = { actualise: actualise !== false, modele: estModeleDe(modele, opts) };
   for (const g of [...Object.keys(EST_GROUPES), "tous"]) {
     const x = src && src[g];
     out[g] = x ? { n: estNb(x.n) || 0, med: estNb(champMed(x)), p25: estNb(x.p25), p75: estNb(x.p75) } : (g === "tous" ? null : { n: 0, med: null, p25: null, p75: null });
@@ -286,7 +289,7 @@ function estGroupesCommune(data, type) {
 }
 // Résultat de valeurVerte (js/valeurverte.js, ventes du rayon) → même forme, ou null.
 function estGroupesRayon(vv) {
-  return vv && vv.groupes ? estGroupesDe(vv.groupes, x => x.med, vv.actualise, vv.modele) : null;
+  return vv && vv.groupes ? estGroupesDe(vv.groupes, x => x.med, vv.actualise, vv.modele, { rayon: true }) : null;
 }
 const estPct = v => Math.abs(v) < 0.05 ? "0 %" : (v >= 0 ? "+" : "−") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %";
 // Log-écart du groupe g avec la composition moyenne (c · γ) et son erreur type √(c' V c), c = indicatrice de g − parts p.
@@ -322,7 +325,10 @@ function estAjustementDpe(etiq, groupes, source = "", code = "") {
       : "Écart à surface comparable non calculable (trop peu de ventes exploitables) : pas d'ajustement." };
   const nG = m["n" + g], nRef = m.nDE;
   Object.assign(r, { nG, nRef, nTous: m.n, zone: m.zone });
-  if (m.inutilisable) return { ...r, message: `Écart selon l'étiquette non exploitable (${m.inutilisable}) : pas d'ajustement.` };
+  // Modèle inutilisable : incohérent (fichier altéré) → refus immédiat ; sinon (aucun écart identifié, bS, utilisable: false) après
+  // les seuils d'échantillon, dont le motif (« échantillon insuffisant », « trop peu d'immeubles ») est plus parlant.
+  const refusModele = () => ({ ...r, message: `Écart selon l'étiquette non exploitable (${m.inutilisable}) : pas d'ajustement.` });
+  if (m.inutilisable && m.incoherent) return refusModele();
   const typo = m.zone === "iris" ? "à surface et quartier IRIS comparables" : "à surface comparable";
   // Adresses distinctes (fichiers sans ce champ : non vérifiable, seuil de ventes seul).
   const aG = m["nAdr" + g], aRef = m.nAdrDE;
@@ -332,6 +338,7 @@ function estAjustementDpe(etiq, groupes, source = "", code = "") {
     return { ...r, message: g === "DE"
       ? `Échantillon insuffisant (${nb(nRef)} vente${nRef > 1 ? "s" : ""} D–E rattachées à un DPE, il en faut ${EST_VV_MIN}) : pas d'ajustement.`
       : `Échantillon insuffisant (${nb(nG)} vente${nG > 1 ? "s" : ""} ${nom} et ${nb(nRef)} vente${nRef > 1 ? "s" : ""} D–E rattachées à un DPE, il en faut ${EST_VV_MIN} par groupe) : pas d'ajustement.` };
+  if (m.inutilisable) return refusModele();
   // Décision : A–C ou F–G contre D–E (coefficient γ du groupe) ; D–E contre la composition moyenne des ventes.
   const bG = g === "AC" ? m.bAC : g === "FG" ? m.bFG : null, vG = g === "AC" ? m.vAC : g === "FG" ? m.vFG : null;
   const cDE = g === "DE" ? estContraste(m, "DE") : null;

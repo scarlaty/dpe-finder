@@ -9,6 +9,9 @@ const { encPip } = require("../../js/encadrement.js"); // point-dans-polygone du
 // le contrôle mensuel (verifier-maj.js) reconstruit alors tout, même si les fichiers geo-dvf n'ont pas changé.
 // v2 (lot 6) : valeurVerte.<type>.groupes.tous. v3 (lot 9 bis) : iris et irisCouverture (prix par quartier IRIS).
 // v4 (recommandation I5) : valeurVerte.<type>.modele (écart selon l'étiquette à surface et quartier IRIS comparables).
+// Exception : un champ FACULTATIF que le client sait recalculer à partir des champs déjà publiés n'incrémente pas la version
+// (ex. valeurVerte.<type>.modele.utilisable, recalculé par vvModeleDiagnostic à la lecture) : les fichiers qui ne l'ont pas encore
+// restent lus correctement, une reconstruction complète serait inutile.
 const FORMAT_VERSION = 4;
 const MIN_N = 5;          // sous 5 ventes : médiane et quantiles à null
 const MAX_RUES = 30;

@@ -4,25 +4,30 @@
 // ---- js/valeurverte.js
 const VV_MIN_N = 20;         // au moins 20 ventes dans chaque groupe pour afficher un écart en %
 const VV_MOD_BS_MAX = 1;
-function vvModeleMotif(m) {
-  if (!m || typeof m !== "object") return "modèle absent";
+function vvModeleDiagnostic(m, opts = {}) {
+  const inc = motif => ({ motif, incoherent: true }), inex = motif => ({ motif, incoherent: false });
+  if (!m || typeof m !== "object") return inc("modèle absent");
   const x = k => m[k] == null || m[k] === "" || !Number.isFinite(Number(m[k])) ? null : Number(m[k]);
   const n = x("n");
-  if (!(n > 0)) return "aucune vente utilisée";
-  if (["nAC", "nDE", "nFG"].some(k => x(k) != null && (x(k) < 0 || x(k) > n))) return "nombres de ventes incohérents";
+  if (!(n > 0)) return inc("aucune vente utilisée");
+  if (["nAC", "nDE", "nFG"].some(k => x(k) != null && (x(k) < 0 || x(k) > n))) return inc("nombres de ventes incohérents");
   const pA = x("pAC") ?? 0, pF = x("pFG") ?? 0;
-  if (pA < 0 || pA > 1 || pF < 0 || pF > 1 || pA + pF > 1.001) return "parts des groupes incohérentes";
+  if (pA < 0 || pA > 1 || pF < 0 || pF > 1 || pA + pF > 1.001) return inc("parts des groupes incohérentes");
   const bA = x("bAC"), bF = x("bFG"), vA = x("vAC"), vF = x("vFG"), c = x("cAF");
-  if ((vA != null && vA < 0) || (vF != null && vF < 0)) return "variance négative";
+  if ((vA != null && vA < 0) || (vF != null && vF < 0)) return inc("variance négative");
   const idA = bA != null && vA > 0, idF = bF != null && vF > 0;
-  if (!idA && !idF) return "aucun écart identifié entre groupes d'étiquettes";
-  if (idA && idF && c != null && c * c > vA * vF * 1.001) return "covariance incohérente";
+  if (idA && idF && c != null && c * c > vA * vF * 1.001) return inc("covariance incohérente");
   const z = x("nZones");
-  if (z != null && (z < 1 || n - z < 6)) return "nombre de quartiers incohérent avec le nombre de ventes";
+  if (z != null && (z < 1 || n - z < 6)) return inc("nombre de quartiers incohérent avec le nombre de ventes");
+  if (!idA && !idF) return inex("aucun écart identifié entre groupes d'étiquettes");
   const s = x("bS");
-  if (s != null && Math.abs(s) > VV_MOD_BS_MAX) return `élasticité du prix au m² à la surface invraisemblable (${s < 0 ? "−" : ""}${Math.abs(s).toLocaleString("fr-FR", { maximumFractionDigits: 2 })})`;
-  if (m.utilisable === false) return "signalé non exploitable à la génération des données";
-  return "";
+  if (!opts.rayon && s != null && Math.abs(s) > VV_MOD_BS_MAX)
+    return inex(`élasticité du prix au m² à la surface invraisemblable (${s < 0 ? "−" : ""}${Math.abs(s).toLocaleString("fr-FR", { maximumFractionDigits: 2 })})`);
+  if (m.utilisable === false) return inex("signalé non exploitable à la génération des données");
+  return { motif: "", incoherent: false };
+}
+function vvModeleMotif(m, opts = {}) {
+  return vvModeleDiagnostic(m, opts).motif;
 }
 
 // ---- js/estimer.js
@@ -36,21 +41,23 @@ function estGroupeEtiq(e) {
   return /^[A-C]$/.test(l) ? "AC" : /^[DE]$/.test(l) ? "DE" : /^[FG]$/.test(l) ? "FG" : null;
 }
 const estNb = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
-function estModeleDe(m) {
+function estModeleDe(m, opts = {}) {
   if (!m || typeof m !== "object") return null;
   const o = { n: estNb(m.n) || 0, nAC: estNb(m.nAC) || 0, nDE: estNb(m.nDE) || 0, nFG: estNb(m.nFG) || 0,
     nAdrAC: estNb(m.nAdrAC), nAdrDE: estNb(m.nAdrDE), nAdrFG: estNb(m.nAdrFG), bAC: estNb(m.bAC), bFG: estNb(m.bFG),
     vAC: estNb(m.vAC), vFG: estNb(m.vFG), cAF: estNb(m.cAF) || 0, pAC: estNb(m.pAC) || 0, pFG: estNb(m.pFG) || 0,
     bS: estNb(m.bS), nZones: estNb(m.nZones), zone: String(m.zone || "") };
   if (!(o.n > 0)) return null;
-  // Navigateur et extension : vvModeleMotif global (js/valeurverte.js, extension/lib/site.js) ; Node (tests) : module du site.
-  const motif = typeof vvModeleMotif === "function" ? vvModeleMotif
-    : typeof module !== "undefined" && typeof require === "function" ? require("./valeurverte.js").vvModeleMotif : null;
-  o.inutilisable = motif ? motif({ ...o, utilisable: m.utilisable }) : "";
+  // Navigateur et extension : vvModeleDiagnostic global (js/valeurverte.js, extension/lib/site.js) ; Node (tests) : module du site.
+  const diag = typeof vvModeleDiagnostic === "function" ? vvModeleDiagnostic
+    : typeof module !== "undefined" && typeof require === "function" ? require("./valeurverte.js").vvModeleDiagnostic : null;
+  if (!diag && typeof console !== "undefined") console.warn("estModeleDe : vvModeleDiagnostic absent (js/valeurverte.js non chargé) : modèle non contrôlé.");
+  const d = diag ? diag({ ...o, utilisable: m.utilisable }, { rayon: !!opts.rayon }) : { motif: "", incoherent: false };
+  o.inutilisable = d.motif; o.incoherent = !!(d.motif && d.incoherent);
   return o;
 }
-function estGroupesDe(src, champMed, actualise, modele) {
-  const out = { actualise: actualise !== false, modele: estModeleDe(modele) };
+function estGroupesDe(src, champMed, actualise, modele, opts = {}) {
+  const out = { actualise: actualise !== false, modele: estModeleDe(modele, opts) };
   for (const g of [...Object.keys(EST_GROUPES), "tous"]) {
     const x = src && src[g];
     out[g] = x ? { n: estNb(x.n) || 0, med: estNb(champMed(x)), p25: estNb(x.p25), p75: estNb(x.p75) } : (g === "tous" ? null : { n: 0, med: null, p25: null, p75: null });
@@ -87,7 +94,10 @@ function estAjustementDpe(etiq, groupes, source = "", code = "") {
       : "Écart à surface comparable non calculable (trop peu de ventes exploitables) : pas d'ajustement." };
   const nG = m["n" + g], nRef = m.nDE;
   Object.assign(r, { nG, nRef, nTous: m.n, zone: m.zone });
-  if (m.inutilisable) return { ...r, message: `Écart selon l'étiquette non exploitable (${m.inutilisable}) : pas d'ajustement.` };
+  // Modèle inutilisable : incohérent (fichier altéré) → refus immédiat ; sinon (aucun écart identifié, bS, utilisable: false) après
+  // les seuils d'échantillon, dont le motif (« échantillon insuffisant », « trop peu d'immeubles ») est plus parlant.
+  const refusModele = () => ({ ...r, message: `Écart selon l'étiquette non exploitable (${m.inutilisable}) : pas d'ajustement.` });
+  if (m.inutilisable && m.incoherent) return refusModele();
   const typo = m.zone === "iris" ? "à surface et quartier IRIS comparables" : "à surface comparable";
   // Adresses distinctes (fichiers sans ce champ : non vérifiable, seuil de ventes seul).
   const aG = m["nAdr" + g], aRef = m.nAdrDE;
@@ -97,6 +107,7 @@ function estAjustementDpe(etiq, groupes, source = "", code = "") {
     return { ...r, message: g === "DE"
       ? `Échantillon insuffisant (${nb(nRef)} vente${nRef > 1 ? "s" : ""} D–E rattachées à un DPE, il en faut ${EST_VV_MIN}) : pas d'ajustement.`
       : `Échantillon insuffisant (${nb(nG)} vente${nG > 1 ? "s" : ""} ${nom} et ${nb(nRef)} vente${nRef > 1 ? "s" : ""} D–E rattachées à un DPE, il en faut ${EST_VV_MIN} par groupe) : pas d'ajustement.` };
+  if (m.inutilisable) return refusModele();
   // Décision : A–C ou F–G contre D–E (coefficient γ du groupe) ; D–E contre la composition moyenne des ventes.
   const bG = g === "AC" ? m.bAC : g === "FG" ? m.bFG : null, vG = g === "AC" ? m.vAC : g === "FG" ? m.vFG : null;
   const cDE = g === "DE" ? estContraste(m, "DE") : null;
@@ -163,4 +174,4 @@ function verdictCalcul(prix, surf, est) {
     ecartBorne: position === "sous" ? (p / bas - 1) * 100 : position === "dessus" ? (p / haut - 1) * 100 : 0, message: "" };
 }
 
-if (typeof module !== "undefined") module.exports = { VV_MIN_N, VV_MOD_BS_MAX, vvModeleMotif, EST_VV_MIN, EST_GROUPES, EST_Z95, EST_ADR_MIN, EST_RESERVE_CAUSALE, estGroupeEtiq, estNb, estModeleDe, estGroupesDe, estGroupesCommune, estPct, estContraste, estAjustementDpe, estAppliquerAjustement, VD_M2_MIN, vdEur, vdPct, verdictCalcul };
+if (typeof module !== "undefined") module.exports = { VV_MIN_N, VV_MOD_BS_MAX, vvModeleDiagnostic, vvModeleMotif, EST_VV_MIN, EST_GROUPES, EST_Z95, EST_ADR_MIN, EST_RESERVE_CAUSALE, estGroupeEtiq, estNb, estModeleDe, estGroupesDe, estGroupesCommune, estPct, estContraste, estAjustementDpe, estAppliquerAjustement, VD_M2_MIN, vdEur, vdPct, verdictCalcul };

@@ -279,39 +279,47 @@ function vvEcartEnsemble(m, g) {
   const cA = m.bAC == null ? 0 : (g === "AC" ? 1 : 0) - m.pAC, cF = m.bFG == null ? 0 : (g === "FG" ? 1 : 0) - m.pFG;
   return (Math.exp(cA * (m.bAC || 0) + cF * (m.bFG || 0)) - 1) * 100;
 }
-// Modèle inutilisable (constat n4 du lot « moteur de prix ») : motif court, ou "" si le modèle est exploitable. Même fonction à la
-// génération (scripts/communes/agregats.js : champ utilisable: false) et à la lecture (js/estimer.js, estModeleDe : couvre aussi les
-// fichiers publiés avant ce contrôle). Critères, à partir des seuls champs publiés :
-//  - champs incohérents : n non positif ; ventes informatives d'un groupe hors [0 ; n] ; parts hors [0 ; 1] ou de somme > 1 ;
-//    variance négative ; covariance incompatible avec les variances (cAF² > vAC × vFG) ;
-//  - aucun écart identifié : ni γ_AC ni γ_FG avec une variance finie et positive (aucune zone ne mêle les groupes d'étiquettes) ;
-//  - nZones (IRIS comparés) < 1 ou n − nZones < 6 : condition nécessaire du seuil de vvMco (n − nZones − variables ≥ 5, au moins
-//    une variable) non remplie, donc fichier altéré ;
-//  - élasticité à la surface bS hors [−VV_MOD_BS_MAX ; VV_MOD_BS_MAX] : prix total décroissant avec la surface (bS < −1) ou prix au
-//    m² croissant plus vite que la surface (bS > 1), signe d'un ajustement dégénéré (valeurs usuelles : −0,3 à +0,2) ;
-//  - modèle marqué utilisable: false à la génération.
+// Modèle inutilisable (constat n4 du lot « moteur de prix ») : diagnostic { motif (texte court, "" si exploitable), incoherent }.
+// Même fonction à la génération (scripts/communes/agregats.js : champ utilisable: false) et à la lecture (js/estimer.js,
+// estModeleDe : couvre aussi les fichiers publiés avant ce contrôle). Critères, à partir des seuls champs publiés :
+//  - incohérents (incoherent: true, fichier altéré : refus avant tout autre contrôle) : n non positif ; ventes informatives d'un
+//    groupe hors [0 ; n] ; parts hors [0 ; 1] ou de somme > 1 ; variance négative ; covariance incompatible avec les variances
+//    (cAF² > vAC × vFG) ; nZones (IRIS comparés) < 1 ou n − nZones < 6 (condition nécessaire du seuil de vvMco :
+//    n − nZones − variables ≥ 5, au moins une variable) ;
+//  - inexploitables (incoherent: false ; estAjustementDpe teste d'abord les seuils d'échantillon, dont le motif est plus parlant) :
+//    aucun écart identifié (ni γ_AC ni γ_FG avec une variance finie et positive : aucune zone ne mêle les groupes d'étiquettes) ;
+//    élasticité à la surface bS hors [−VV_MOD_BS_MAX ; VV_MOD_BS_MAX] (prix total décroissant avec la surface, ou prix au m²
+//    croissant plus vite qu'elle : ajustement dégénéré ; 380 modèles v4 publiés : −0,82 à +0,77) ; modèle marqué utilisable: false.
+// opts.rayon : modèle calculé sur les ventes du rayon (fiche) : critère bS NON appliqué. bS n'a pas d'erreur type publiée ; sur un
+// rayon de logements de surfaces voisines (studios), il est mal déterminé et peut dépasser la borne sans que γ soit faux : le refus
+// écarterait un γ_FG significatif. À l'échelle de la commune, la dispersion des surfaces rend bS mieux déterminé.
 // Les seuils d'échantillon (20 ventes, 10 adresses par groupe) et de significativité restent ceux d'estAjustementDpe : ils dépendent
 // de l'étiquette du bien, alors qu'un modèle inutilisable l'est pour toutes.
 const VV_MOD_BS_MAX = 1;
-function vvModeleMotif(m) {
-  if (!m || typeof m !== "object") return "modèle absent";
+function vvModeleDiagnostic(m, opts = {}) {
+  const inc = motif => ({ motif, incoherent: true }), inex = motif => ({ motif, incoherent: false });
+  if (!m || typeof m !== "object") return inc("modèle absent");
   const x = k => m[k] == null || m[k] === "" || !Number.isFinite(Number(m[k])) ? null : Number(m[k]);
   const n = x("n");
-  if (!(n > 0)) return "aucune vente utilisée";
-  if (["nAC", "nDE", "nFG"].some(k => x(k) != null && (x(k) < 0 || x(k) > n))) return "nombres de ventes incohérents";
+  if (!(n > 0)) return inc("aucune vente utilisée");
+  if (["nAC", "nDE", "nFG"].some(k => x(k) != null && (x(k) < 0 || x(k) > n))) return inc("nombres de ventes incohérents");
   const pA = x("pAC") ?? 0, pF = x("pFG") ?? 0;
-  if (pA < 0 || pA > 1 || pF < 0 || pF > 1 || pA + pF > 1.001) return "parts des groupes incohérentes";
+  if (pA < 0 || pA > 1 || pF < 0 || pF > 1 || pA + pF > 1.001) return inc("parts des groupes incohérentes");
   const bA = x("bAC"), bF = x("bFG"), vA = x("vAC"), vF = x("vFG"), c = x("cAF");
-  if ((vA != null && vA < 0) || (vF != null && vF < 0)) return "variance négative";
+  if ((vA != null && vA < 0) || (vF != null && vF < 0)) return inc("variance négative");
   const idA = bA != null && vA > 0, idF = bF != null && vF > 0;
-  if (!idA && !idF) return "aucun écart identifié entre groupes d'étiquettes";
-  if (idA && idF && c != null && c * c > vA * vF * 1.001) return "covariance incohérente";
+  if (idA && idF && c != null && c * c > vA * vF * 1.001) return inc("covariance incohérente");
   const z = x("nZones");
-  if (z != null && (z < 1 || n - z < 6)) return "nombre de quartiers incohérent avec le nombre de ventes";
+  if (z != null && (z < 1 || n - z < 6)) return inc("nombre de quartiers incohérent avec le nombre de ventes");
+  if (!idA && !idF) return inex("aucun écart identifié entre groupes d'étiquettes");
   const s = x("bS");
-  if (s != null && Math.abs(s) > VV_MOD_BS_MAX) return `élasticité du prix au m² à la surface invraisemblable (${s < 0 ? "−" : ""}${Math.abs(s).toLocaleString("fr-FR", { maximumFractionDigits: 2 })})`;
-  if (m.utilisable === false) return "signalé non exploitable à la génération des données";
-  return "";
+  if (!opts.rayon && s != null && Math.abs(s) > VV_MOD_BS_MAX)
+    return inex(`élasticité du prix au m² à la surface invraisemblable (${s < 0 ? "−" : ""}${Math.abs(s).toLocaleString("fr-FR", { maximumFractionDigits: 2 })})`);
+  if (m.utilisable === false) return inex("signalé non exploitable à la génération des données");
+  return { motif: "", incoherent: false };
+}
+function vvModeleMotif(m, opts = {}) {
+  return vvModeleDiagnostic(m, opts).motif;
 }
 
 function vvQuantile(arr, q) {
@@ -395,7 +403,7 @@ function renderValeurVerte({ r, ll, R, sales, typeLabel, index, el }) {
 // Écart à surface comparable (modèle vvModele du rayon) : celui qui sert à l'ajustement de l'estimation. "" sans modèle.
 function vvModeleHtml(m) {
   if (!m || !(m.n > 0)) return "";
-  const motif = vvModeleMotif(m);
+  const motif = vvModeleMotif(m, { rayon: true }); // modèle du rayon (onglet Marché) : pas de critère bS
   if (motif) return `<p>Écart <b>à surface comparable</b> : modèle non exploitable (${String(motif).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}) ; l'estimation n'est pas ajustée selon l'étiquette.</p>`;
   const pc = v => (v >= 0 ? "+" : "−") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %";
   const part = (g, nom) => {
@@ -436,4 +444,4 @@ function vvHtml(v, res, { R, tl, actualisable }) {
       <p><b>Corrélation observée, pas un effet causal</b> : l'écart reflète aussi le quartier, la surface, l'étage, l'état et l'époque du bien. Les DPE d'avant juillet 2021 relèvent d'une autre base et ne sont pas cherchés : les ventes anciennes sont moins souvent rattachées. Ce n'est <u>pas une expertise</u>.</p></details>`;
 }
 
-if (typeof module !== "undefined") module.exports = { indexDpes, resetValeurVerte, groupeEtiq, etiquetteVente, matchDpeVente, valeurVerte, vvModele, vvMco, vvEcartEnsemble, vvModeleMotif, vvModeleHtml, VV_MIN_N, VV_MOD_K, VV_MOD_BS_MAX };
+if (typeof module !== "undefined") module.exports = { indexDpes, resetValeurVerte, groupeEtiq, etiquetteVente, matchDpeVente, valeurVerte, vvModele, vvMco, vvEcartEnsemble, vvModeleMotif, vvModeleDiagnostic, vvModeleHtml, VV_MIN_N, VV_MOD_K, VV_MOD_BS_MAX };

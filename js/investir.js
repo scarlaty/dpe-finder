@@ -181,7 +181,11 @@ function invBuildQuery(s) {
   put("rev", s.rev);
   return p.toString();
 }
-const invHash = s => { const q = invBuildQuery(s); return "#/investir" + (q ? "?" + q : ""); };
+// Époques possibles après une saisie d'adresse : vidées si l'adresse change (autre bien : la date de construction transmise par la
+// fiche ou l'annonce ne vaut plus), gardées sinon. Le type de bien ne les touche pas (même immeuble, même date de construction).
+const invEpoquesApresAdresse = (epoques, avant, apres) =>
+  String(apres || "").trim() === String(avant || "").trim() ? (Array.isArray(epoques) ? epoques : []) : [];
+const invHash = s =>{ const q = invBuildQuery(s); return "#/investir" + (q ? "?" + q : ""); };
 
 // Ligne brute de la Carte des loyers → { m2, bas, haut, typpred, nbCom, nbMaille, r2, libelle, dep } ; null si inexploitable.
 function invNormLoyer(row) {
@@ -1040,7 +1044,8 @@ function routeInvestir(query) {
   // --- champs ---
   const bind = (id, fn, evt = "input") => $i(id).addEventListener(evt, () => { fn($i(id).value); sync(); });
   const refresh = () => { if (loadState === "ok") render(); };
-  bind("invAdr", v => { S.adresse = v.trim(); });
+  // Adresse modifiée : autre bien, les époques possibles transmises (date de construction du bien d'origine) ne valent plus.
+  bind("invAdr", v => { const a = v.trim(); S.epoques = invEpoquesApresAdresse(S.epoques, S.adresse, a); S.adresse = a; });
   $i("invAdr").addEventListener("change", () => { S.lat = S.lon = null; sync(); localiser(); });
   bind("invSurf", v => { const n = invPos(v); S.surf = n || null; encSync(); if (!(enc && enc.contexte())) refresh(); }); // sinon : rendu via onChange du bloc
   bind("invPrix", v => { const n = invPos(v); S.prix = n || null; refresh(); });
@@ -1209,7 +1214,7 @@ function routeInvestir(query) {
 
 if (typeof module !== "undefined") {
   module.exports = {
-    INV_RES, INV_FRAIS_DEFAUT, invVueActive, INV_MENTIONS, invNum, invResource, invDepartement, invParseQuery, invBuildQuery, invHash,
+    INV_RES, INV_FRAIS_DEFAUT, invVueActive, INV_MENTIONS, invNum, invResource, invDepartement, invParseQuery, invBuildQuery, invHash, invEpoquesApresAdresse,
     invNormLoyer, invLoyer, invFiabilite, invRendements, invRendementSurPrix, invPrixRepere, invCalcul, invAlerteLocation, invErreurs,
     invMentions, invBaremesTexte, INV_PART_RECUP, INV_LMNP, INV_REGIMES, invRepereDvf, invPlafondRef, invAmortissements, invRepereHtml, INV_FISCAL, INV_HCSF, INV_FIN_DEFAUT, INV_FIN_MENTIONS, invMensualite, invInteretsAn1, invFinancement, invLoyerHC, invCashFlow, invImpot, invRegimes, invHcsf,
     invUrlLignes, INV_TABULAR, INV_PEU_ANNONCES,

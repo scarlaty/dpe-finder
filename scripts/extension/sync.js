@@ -21,7 +21,7 @@ const LIB = path.join(RACINE, "extension", "lib");
 
 // Fichier source → noms des déclarations de premier niveau à recopier, dans l'ordre.
 const EXTRAITS = [
-  ["js/valeurverte.js", ["VV_MIN_N", "VV_MOD_BS_MAX", "vvModeleMotif"]],
+  ["js/valeurverte.js", ["VV_MIN_N", "VV_MOD_BS_MAX", "vvModeleDiagnostic", "vvModeleMotif"]],
   ["js/estimer.js", ["EST_VV_MIN", "EST_GROUPES", "EST_Z95", "EST_ADR_MIN", "EST_RESERVE_CAUSALE", "estGroupeEtiq", "estNb", "estModeleDe", "estGroupesDe",
     "estGroupesCommune", "estPct", "estContraste", "estAjustementDpe", "estAppliquerAjustement"]],
   ["js/verdict.js", ["VD_M2_MIN", "vdEur", "vdPct", "verdictCalcul"]],

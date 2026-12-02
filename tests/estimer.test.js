@@ -269,7 +269,7 @@ test("estGroupesCommune / estGroupesRayon : normalisation (tous, actualise, mode
   assert.match(estAjustementDpe("G", g, "commune", "c").message, /régénérer/);
   const v4 = { valeurVerte: { A: { ...data.valeurVerte.A, modele: { ...MOD(), bS: -0.1, nZones: 30, nExclus: 4, nAdresses: 900 } } } };
   const g4 = estGroupesCommune(v4, "A");
-  assert.deepEqual(Object.keys(g4.modele).sort(), ["bAC", "bFG", "bS", "cAF", "inutilisable", "n", "nAC", "nAdrAC", "nAdrDE", "nAdrFG", "nDE", "nFG", "nZones", "pAC", "pFG", "vAC", "vFG", "zone"]);
+  assert.deepEqual(Object.keys(g4.modele).sort(), ["bAC", "bFG", "bS", "cAF", "incoherent", "inutilisable", "n", "nAC", "nAdrAC", "nAdrDE", "nAdrFG", "nDE", "nFG", "nZones", "pAC", "pFG", "vAC", "vFG", "zone"]);
   assert.equal(g4.modele.inutilisable, ""); assert.equal(g4.modele.bS, -0.1); assert.equal(g4.modele.nZones, 30);
   assert.equal(estAjustementDpe("G", g4, "commune", "c").statut, "ok");
   assert.equal(estGroupesCommune({ valeurVerte: { A: { ...data.valeurVerte.A, modele: { n: 0 } } } }, "A").modele, null);

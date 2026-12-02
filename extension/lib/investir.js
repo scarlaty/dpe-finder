@@ -61,7 +61,7 @@ function invBuildQuery(s) {
   put("rev", s.rev);
   return p.toString();
 }
-const invHash = s => { const q = invBuildQuery(s); return "#/investir" + (q ? "?" + q : ""); };
+const invHash = s =>{ const q = invBuildQuery(s); return "#/investir" + (q ? "?" + q : ""); };
 const invUrlLignes = (resId, col, val) => `${INV_TABULAR}/${resId}/data/?${encodeURIComponent(col + "__exact")}=${encodeURIComponent(val)}&page_size=5`;
 function invNormLoyer(row) {
   if (!row) return null;

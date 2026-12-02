@@ -58,7 +58,7 @@ test("estAjustementDpe : modèle inutilisable refusé pour toutes les étiquette
   assert.equal(ref.statut, "ok");
   // Ratio inchangé par le contrôle : exp(γ_FG − p_AC γ_AC − p_FG γ_FG)
   assert.ok(Math.abs(ref.ratio - Math.exp(MOD.bFG - MOD.pAC * MOD.bAC - MOD.pFG * MOD.bFG)) < 1e-12);
-  for (const o of [{ bS: -2 }, { utilisable: false }, { bAC: null, bFG: null }]) {
+  for (const o of [{ bS: -2 }, { utilisable: false }, { bAC: null, bFG: null }, { nZones: 0 }, { pAC: 0.9, pFG: 0.2 }]) {
     const g = ES.estGroupesCommune(avec({ ...MOD, ...o }), "A");
     assert.ok(g.modele, "le modèle reste présent (format v4)");
     assert.ok(g.modele.inutilisable);
@@ -69,11 +69,58 @@ test("estAjustementDpe : modèle inutilisable refusé pour toutes les étiquette
       assert.doesNotMatch(a.message, /régénérer/);
     }
   }
-  // Rayon (vvModele calculé dans le navigateur) : même contrôle ; la commune exploitable reprend la main.
-  const rayon = { groupes: { ...ok, modele: ES.estGroupesCommune(avec({ ...MOD, bS: 3 }), "A").modele }, source: "rayon" };
+  // Rayon (vvModele calculé dans le navigateur) : même contrôle sauf bS ; la commune exploitable reprend la main.
+  const vvRayon = m => ({ actualise: true, groupes: { AC: { n: 40, med: 3600 }, DE: { n: 120, med: 3500 }, FG: { n: 40, med: 3300 }, tous: { n: 200, med: 3480 } }, modele: m });
+  const gR = ES.estGroupesRayon(vvRayon({ ...MOD, zone: "", nZones: 1 }));
+  assert.equal(gR.modele.inutilisable, "");
+  const rayon = { groupes: ES.estGroupesRayon(vvRayon({ ...MOD, zone: "", nZones: 1, bAC: null, bFG: null })), source: "rayon" };
   const ch = ES.estChoisirAjustement("F", rayon, { groupes: ok, source: "commune" });
   assert.equal(ch.statut, "ok"); assert.equal(ch.code, "c");
-  assert.match(ch.motif, /rayon : modèle non exploitable \(élasticité/); // motif du rayon repris (revue, NIT 6)
+  assert.match(ch.motif, /rayon : modèle non exploitable \(aucun écart/); // motif du rayon repris (revue, NIT 6)
+});
+
+test("revue 2 : critère bS non appliqué au modèle du rayon (studios homogènes), appliqué à la commune", () => {
+  // Rayon de studios : surfaces voisines, bS mal déterminé (−1,6) mais γ_FG significatif : l'ajustement du rayon est retenu.
+  const vv = { actualise: true, groupes: { AC: { n: 40, med: 3600 }, DE: { n: 120, med: 3500 }, FG: { n: 40, med: 3300 }, tous: { n: 200, med: 3480 } },
+    modele: { ...MOD, zone: "", nZones: 1, bS: -1.6 } };
+  const gR = ES.estGroupesRayon(vv);
+  assert.equal(gR.modele.inutilisable, "");
+  assert.equal(ES.estAjustementDpe("F", gR, "rayon", "r").statut, "ok");
+  assert.equal(VV.vvModeleMotif(vv.modele, { rayon: true }), "");
+  assert.doesNotMatch(VV.vvModeleHtml(vv.modele), /non exploitable/); // onglet Marché (modèle du rayon)
+  // Même bS dans les agrégats de la commune : refusé.
+  const gC = ES.estGroupesCommune({ valeurVerte: { A: { ...LILLE.valeurVerte.A, modele: { ...MOD, bS: -1.6 } } } }, "A");
+  assert.match(ES.estAjustementDpe("F", gC, "commune", "c").message, /non exploitable \(élasticité/);
+  // Les incohérences restent appliquées au rayon.
+  assert.match(VV.vvModeleMotif({ ...vv.modele, pAC: 1.5 }, { rayon: true }), /parts/);
+});
+
+test("revue 2 : seuils d'échantillon avant un modèle inexploitable ; incohérence d'abord", () => {
+  const avec = m => ({ ...LILLE, valeurVerte: { ...LILLE.valeurVerte, A: { ...LILLE.valeurVerte.A, modele: m } } });
+  // Aucun écart identifié et 12 ventes F–G : le motif d'échantillon prime.
+  const peu = ES.estGroupesCommune(avec({ ...MOD, nFG: 12, bAC: null, bFG: null }), "A");
+  assert.equal(peu.modele.incoherent, false); assert.ok(peu.modele.inutilisable);
+  assert.match(ES.estAjustementDpe("F", peu, "", "c").message, /Échantillon insuffisant/);
+  const peuAdr = ES.estGroupesCommune(avec({ ...MOD, nAdrFG: 4, bS: 2 }), "A");
+  assert.match(ES.estAjustementDpe("F", peuAdr, "", "c").message, /trop peu d'immeubles/);
+  // Échantillon suffisant : refus du modèle.
+  assert.match(ES.estAjustementDpe("F", ES.estGroupesCommune(avec({ ...MOD, bS: 2 }), "A"), "", "c").message, /non exploitable/);
+  // Fichier incohérent : refus immédiat, même avec un échantillon insuffisant.
+  const inc = ES.estGroupesCommune(avec({ ...MOD, nFG: 12, nZones: 0 }), "A");
+  assert.equal(inc.modele.incoherent, true);
+  assert.match(ES.estAjustementDpe("F", inc, "", "c").message, /non exploitable \(nombre de quartiers/);
+  // Diagnostic exposé
+  assert.deepEqual(VV.vvModeleDiagnostic({ ...MOD, cAF: 1 }), { motif: "covariance incohérente", incoherent: true });
+  assert.deepEqual(VV.vvModeleDiagnostic(MOD), { motif: "", incoherent: false });
+});
+
+test("revue 2 : Investir vide les époques possibles quand l'adresse change", () => {
+  const ep = ["1971-1990", "après 1990"];
+  assert.deepEqual(I.invEpoquesApresAdresse(ep, "1 rue A", "1 rue A "), ep);
+  assert.deepEqual(I.invEpoquesApresAdresse(ep, "1 rue A", "2 rue B"), []);
+  assert.deepEqual(I.invEpoquesApresAdresse(ep, "", "1 rue A"), []);
+  assert.deepEqual(I.invEpoquesApresAdresse(undefined, "x", "x"), []);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "js", "investir.js"), "utf8"), /bind\("invAdr", v => \{ const a = v\.trim\(\); S\.epoques = invEpoquesApresAdresse/);
 });
 
 test("Passoires : modèle inutilisable → pas de décote, motif de la fiche, pas de repli sur les médianes brutes", () => {
@@ -89,7 +136,7 @@ test("Affichage (commune, fiche) : modèle inutilisable signalé, coefficients n
   assert.match(C.comVvModeleHtml(bad), /non exploitable \(aucun écart identifié/);
   assert.doesNotMatch(C.comVvModeleHtml(bad), /vs D–E/);
   assert.match(C.comVvModeleHtml(MOD), /vs D–E/);
-  assert.match(VV.vvModeleHtml({ ...MOD, bS: 5 }), /non exploitable \(élasticité/);
+  assert.match(VV.vvModeleHtml({ ...MOD, nZones: 0 }), /non exploitable \(nombre de quartiers/); // rayon : pas de critère bS
   assert.match(VV.vvModeleHtml(MOD), /vs l'ensemble/);
 });
 
