@@ -41,7 +41,7 @@ Sur une annonce de vente **Leboncoin**, **SeLoger** ou **PAP** que vous consulte
   (`#/estimer?…&prix=…`, adresse à préciser), ouverts dans un nouvel onglet.
 
 Sur une **page de résultats** de recherche immobilière (Leboncoin : `/recherche` sans catégorie ou catégorie 9,
-`/c/ventes_immobilieres…`, `/cl/ventes_immobilieres…` ; SeLoger : `/classified-search`, `/list.htm`,
+`/c/ventes_immobilieres…`, `/cl/ventes_immobilieres…` ; SeLoger : `/classified-search`, `/list.htm`, `/recherche/achat/…`,
 `/immobilier/achat/…`), chaque annonce de vente affichée reçoit, sous sa carte, des **badges** discrets :
 
 - **écart à la médiane de la commune** : « −12 % vs médiane commune », « +8 % vs médiane commune » ou « données insuffisantes »,

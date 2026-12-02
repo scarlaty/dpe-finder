@@ -58,6 +58,9 @@ test("pages de résultats reconnues ; pages d'annonce, autres pages et faux doma
   assert.equal(L.lsPageListe("http://www.leboncoin.fr/recherche"), null);
   assert.equal(L.lsPageListe(SL_LISTE), "seloger");
   assert.equal(L.lsPageListe("https://www.seloger.com/list.htm?projects=2"), "seloger");
+  // Adresse des résultats depuis déc. 2026 (redirection de /immobilier/achat/immo-lille-59/) ; la location reste exclue.
+  assert.equal(L.lsPageListe("https://www.seloger.com/recherche/achat/immobilier/hauts-de-france/lille-59000/ad08fr23619"), "seloger");
+  assert.equal(L.lsPageListe("https://www.seloger.com/recherche/location/immobilier/hauts-de-france/lille-59000/ad08fr23619"), null);
   assert.equal(L.lsPageListe("https://www.seloger.com/annonce/achat/ile-de-france/paris/paris-15eme-75015/26TESTNOUV02"), null);
   assert.equal(L.lsPageListe("https://www.seloger.com/"), null);
   assert.equal(L.lsPageListe("pas une url"), null);

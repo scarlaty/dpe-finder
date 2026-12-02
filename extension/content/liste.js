@@ -49,7 +49,8 @@ function lsPageListe(url) {
   }
   if (/(^|\.)seloger\.com$/.test(u.hostname)) {
     if (lsF("slIdDepuisUrl")(url)) return null;
-    return /^\/(?:classified-search\/?$|list\.htm$|immobilier\/achat\/)/.test(u.pathname) ? "seloger" : null;
+    // /recherche/achat/… : adresse des résultats depuis déc. 2026 (redirection depuis /immobilier/achat/…).
+    return /^\/(?:classified-search\/?$|list\.htm$|immobilier\/achat\/|recherche\/achat\/)/.test(u.pathname) ? "seloger" : null;
   }
   return null;
 }
