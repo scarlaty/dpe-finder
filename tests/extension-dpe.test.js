@@ -77,9 +77,9 @@ test("requête : buildParams du site (mêmes filtres), pages de 100 lignes, cham
     const d = appel("dpeCriteres", a), u = new URL(appel("dpeUrl", d));
     assert.equal(u.origin + u.pathname, API);
     const attendu = Object.fromEntries(site.buildParams(d)), obtenu = Object.fromEntries(u.searchParams);
-    for (const k of ["size", "select"]) { delete attendu[k]; delete obtenu[k]; }
-    assert.deepEqual(obtenu, attendu, "mêmes filtres que le site");
-    assert.equal(u.searchParams.get("size"), "100");
+    delete attendu.select; delete obtenu.select;
+    assert.deepEqual(obtenu, attendu, "mêmes filtres et même taille de page que le site");
+    assert.equal(u.searchParams.get("size"), "500");
     // Seuls les critères de l'annonce : code postal, type, plages de surface, consommation, émissions, étiquettes
     for (const k of u.searchParams.keys()) assert.match(k, /^(size|select|sort|code_postal_ban_in|type_batiment_eq|surface_habitable_logement_(gte|lte)|conso_5_usages_par_m2_ep_(gte|lte)|emission_ges_5_usages_par_m2_(gte|lte)|etiquette_dpe_in|etiquette_ges_eq)$/, k);
   }
@@ -89,15 +89,43 @@ test("requête : buildParams du site (mêmes filtres), pages de 100 lignes, cham
   assert.equal(p.get("code_postal_ban_in"), "37210"); assert.equal(p.get("etiquette_dpe_in"), "B,C,D"); assert.equal(p.get("etiquette_ges_eq"), "B");
   assert.equal(p.get("conso_5_usages_par_m2_ep_gte"), "149"); assert.equal(p.get("conso_5_usages_par_m2_ep_lte"), "183.5"); // avant recalcul 2026 compris
   assert.equal(p.get("surface_habitable_logement_gte"), "56"); assert.equal(p.get("surface_habitable_logement_lte"), "60");
-  // Page suivante : seulement sur la même API
-  assert.equal(appel("dpeSuivante", API + "?after=1&size=100"), API + "?after=1&size=100");
-  for (const n of ["https://data.ademe.fr.evil.example/x?after=1", "https://evil.example/" + API, API, null, 42, "javascript:alert(1)"])
-    assert.equal(appel("dpeSuivante", n), null, String(n));
+  // Page suivante : data-fair désigne le jeu par son identifiant interne dans « next » (forme réelle relevée le 02/12/2026) ; seul
+  // le curseur « after » est repris, sur l'adresse de la 1re page (API autorisée par la CSP et l'autorisation facultative)
+  const base = appel("dpeUrl", appel("dpeCriteres", ANNONCE));
+  const reel = "https://data.ademe.fr/data-fair/api/v1/datasets/meg-83tjwtg8dyz4vv7h1dqe/lines?size=500&select=numero_dpe&after=1733961600000%2C%222337E0000001A%22";
+  const suite = new URL(appel("dpeSuivante", reel, base));
+  assert.equal(suite.origin + suite.pathname, API);
+  assert.equal(suite.searchParams.get("after"), '1733961600000,"2337E0000001A"');
+  for (const k of new URL(base).searchParams.keys()) assert.equal(suite.searchParams.get(k), new URL(base).searchParams.get(k), k); // mêmes critères
+  for (const n of ["https://data.ademe.fr.evil.example/data-fair/api/v1/datasets/x/lines?after=1", "https://evil.example/data-fair/api/v1/datasets/x/lines?after=1",
+    "https://data.ademe.fr/data-fair/api/v1/datasets/x/autre?after=1", "https://data.ademe.fr/data-fair/api/v1/datasets/x/lines?size=500", null, 42, "javascript:alert(1)"])
+    assert.equal(appel("dpeSuivante", n, base), null, String(n));
+  assert.equal(appel("dpeSuivante", reel, "https://evil.example/?x"), null);
+});
+
+test("classement : critères trop pauvres ou trop d'ex aequo → aucun DPE mis en avant ; lecture tronquée → pas de « meilleure correspondance »", () => {
+  const lots = n => Array.from({ length: n }, (_, i) => ligne({ numero_dpe: `2337E00002${String(i).padStart(2, "0")}A` }));
+  // Surface seule (annonce sans consommation ni étiquette) : 2 ex aequo suffisent
+  const pauvre = appel("dpeCriteres", { cp: "75015", type: "appartement", surface: 58 });
+  let r = appel("dpeClasser", lots(2), pauvre);
+  assert.equal(r.trop, true); assert.deepEqual(r.candidats, []); assert.equal(r.exAequo, 2);
+  // Surface seule, un DPE seul au meilleur score, lecture complète : affiché (« Probable » au plus) ; lecture tronquée : trop
+  r = appel("dpeClasser", [ligne(), ligne({ numero_dpe: "2337E0000301A", surface_habitable_logement: 59 })], pauvre);
+  assert.equal(r.trop, false); assert.equal(r.candidats[0].conf.level, "probable");
+  assert.equal(appel("dpeClasser", [ligne()], pauvre, { tronque: true }).trop, true);
+  // Critères riches : 4 ex aequo (plus que les 3 affichés) → trop ; 3 ex aequo → affichés, signalés
+  const riche = appel("dpeCriteres", ANNONCE);
+  assert.equal(appel("dpeClasser", lots(4), riche).trop, true);
+  r = appel("dpeClasser", lots(3), riche);
+  assert.equal(r.trop, false); assert.equal(r.exAequo, 3); assert.equal(r.candidats.length, 3);
+  // Lecture tronquée : candidats gardés, aucune « meilleure correspondance »
+  r = appel("dpeClasser", [ligne()], riche, { tronque: true });
+  assert.equal(r.meilleur, null); assert.equal(r.candidats[0].meilleur, false); assert.equal(r.candidats[0].conf.level, "tres-probable");
 });
 
 test("classement : aucun résultat ; correspondance unique très probable ; score et confiance identiques au site", () => {
   const d = appel("dpeCriteres", ANNONCE);
-  assert.deepEqual(appel("dpeClasser", [], d), { n: 0, ecartes: 0, meilleur: null, exAequo: 0, candidats: [] });
+  assert.deepEqual(appel("dpeClasser", [], d), { n: 0, ecartes: 0, meilleur: null, exAequo: 0, candidats: [], trop: false });
   assert.deepEqual(appel("dpeClasser", null, d).candidats, []);
   const proche = ligne({ numero_dpe: "2337E0000002B", surface_habitable_logement: 59, conso_5_usages_par_m2_ep: 181, date_etablissement_dpe: "2023-03-01" });
   const loin = ligne({ numero_dpe: "2337E0000003C", conso_5_usages_par_m2_ep: 220 }); // consommation incompatible (même avant 2026) : écarté
@@ -197,7 +225,7 @@ function sw({ accordee = true, reponses } = {}) {
   const envoyer = (msg, url = "https://www.leboncoin.fr/ad/ventes_immobilieres/3000000001", tab = { id: 3, index: 0 }) =>
     new Promise(res => ecouteurs.message(msg, { id: "ext", url, ...(tab ? { tab } : {}) }, r => res(JSON.parse(JSON.stringify(r ?? null)))));
   const ademe = () => journal.filter(x => x.url.startsWith("https://data.ademe.fr/"));
-  return { stock, journal, delais, envoyer, ademe, onglets, facultatives };
+  return { stock, journal, delais, envoyer, ademe, onglets, facultatives, ecouteurs };
 }
 const MSG = { t: "dpe", annonce: { cp: "37210", type: "appartement", surface: 58, conso: 182, dpe: "D", ges: "B" } };
 
@@ -236,23 +264,44 @@ test("service worker : une requête simple (GET, sans en-tête, sans cookie ni R
   assert.doesNotMatch(JSON.stringify(s.stock.dpeProbables), /leboncoin|3000000001|pap|249900/);
   assert.deepEqual(await s.envoyer({ t: "effacer" }, "chrome-extension://ext/popup/popup.html", null), { ok: true });
   assert.equal(s.stock.dpeProbables, undefined);
+  // Retrait de l'autorisation (menu ou navigateur) : cache effacé aussi
+  await s.envoyer(MSG, "https://www.pap.fr/annonces/x-r400000001");
+  assert.ok(s.stock.dpeProbables);
+  s.ecouteurs.permRetrait({ origins: [ORIGINE_DPE] });
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(s.stock.dpeProbables, undefined);
 });
 
-test("service worker : pages suivantes sur la même API seulement (3 au plus), espacées d'au moins 1 s ; erreur réseau non mise en cache", async () => {
+// « next » réel de data-fair : identifiant interne du jeu, curseur after
+const NEXT = k => `https://data.ademe.fr/data-fair/api/v1/datasets/meg-83tjwtg8dyz4vv7h1dqe/lines?size=500&select=numero_dpe&after=${k}`;
+
+test("service worker : pages comme le site (suivante si moins de 20 DPE gardés, 3 au plus), curseur repris sur l'API autorisée, espacées d'au moins 1 s", async () => {
   let n = 0;
-  const s = sw({ reponses: url => {
-    n++;
-    const k = n;
-    return { total: 1000, results: [ligne({ numero_dpe: `2337E000010${k}A`, surface_habitable_logement: 57 + k / 10 })], next: `${API}?after=${k}&size=100` };
+  const s = sw({ reponses: () => {
+    const k = ++n;
+    return { total: 1000, results: [ligne({ numero_dpe: `2337E000010${k}A`, surface_habitable_logement: 57 + k / 10 })], next: NEXT(k) };
   } });
   const r = await s.envoyer({ ...MSG, annonce: { ...MSG.annonce, surface: 57.5 } });
-  assert.equal(s.ademe().length, 3); assert.equal(r.tronque, true); assert.equal(r.lus, 3); assert.equal(r.total, 1000);
-  assert.deepEqual(s.ademe().slice(1).map(x => x.url), [`${API}?after=1&size=100`, `${API}?after=2&size=100`]);
-  assert.ok(s.delais.filter(ms => ms >= 1000 && ms < 15000).length >= 2, JSON.stringify(s.delais)); // pause avant chaque page suivante
-  // « next » vers un autre hôte : ignoré
-  const s2 = sw({ reponses: () => ({ total: 5, results: [ligne()], next: "https://evil.example/lines?after=1" }) });
+  const urls = s.ademe().map(x => new URL(x.url));
+  assert.equal(urls.length, 3); assert.equal(r.tronque, true); assert.equal(r.lus, 3); assert.equal(r.total, 1000);
+  assert.ok(urls.every(u => u.origin + u.pathname === API), "toujours l'adresse autorisée (CSP, autorisation), jamais celle de next");
+  assert.deepEqual(urls.map(u => u.searchParams.get("after")), [null, "1", "2"]);
+  assert.ok(urls.every(u => u.searchParams.get("code_postal_ban_in") === "37210" && u.searchParams.get("size") === "500"));
+  assert.ok(s.delais.filter(ms => ms >= 900 && ms < 15000).length >= 2, JSON.stringify(s.delais)); // pause avant chaque page suivante
+  assert.equal(r.meilleur, null); assert.match(JSON.stringify(r.candidats), /"meilleur":false/); // lecture tronquée : rien d'affirmé
+  // 20 DPE gardés dès la 1re page : pas de page suivante (fetchRows : MIN_KEPT)
+  const vingt = Array.from({ length: 20 }, (_, i) => ligne({ numero_dpe: `2337E00003${String(i).padStart(2, "0")}A`, surface_habitable_logement: 56 + i / 10 }));
+  const s1 = sw({ reponses: () => ({ total: 900, results: vingt, next: NEXT(1) }) });
+  const r1 = await s1.envoyer(MSG);
+  assert.equal(s1.ademe().length, 1); assert.equal(r1.tronque, true); assert.equal(r1.n, 20); assert.equal(r1.filtre, true);
+  // Sans filtre côté client (ni consommation ni étiquette) : une seule page, nombre = total de l'API ; surface seule et ex aequo → trop
+  const s5 = sw({ reponses: () => ({ total: 7974, results: [ligne(), ligne({ numero_dpe: "2337E0000009Z" })], next: NEXT(1) }) });
+  const r5 = await s5.envoyer({ t: "dpe", annonce: { cp: "75015", type: "appartement", surface: 58 } });
+  assert.equal(s5.ademe().length, 1); assert.equal(r5.n, 7974); assert.equal(r5.filtre, false); assert.equal(r5.trop, true); assert.deepEqual(r5.candidats, []);
+  // « next » vers un autre hôte : ignoré (total > lus : lecture tronquée signalée)
+  const s2 = sw({ reponses: () => ({ total: 5, results: [ligne()], next: "https://evil.example/data-fair/api/v1/datasets/x/lines?after=1" }) });
   const r2 = await s2.envoyer(MSG);
-  assert.equal(s2.journal.length, 1); assert.equal(r2.tronque, false);
+  assert.equal(s2.journal.length, 1); assert.equal(r2.tronque, true);
   // Erreur réseau : message, rien en cache, nouvel essai possible
   let panne = true;
   const s3 = sw({ reponses: () => panne ? new Error("Failed to fetch") : { total: 1, results: [ligne()] } });
@@ -287,7 +336,7 @@ test("câblage : manifeste, scripts, panneau, menu ; le script de contenu n'appe
   const contenu = lire("content/dpe.js");
   assert.doesNotMatch(contenu, /\bfetch\(|XMLHttpRequest|innerHTML|insertAdjacentHTML|href|target=/);
   // Seuls les critères sont transmis au service worker
-  assert.match(contenu, /criteres\(a\) \{\n\s+return \{ cp: a\.cp, type: a\.type, surface: a\.surface, conso: a\.conso, gesVal: a\.gesVal, dpe: a\.dpe, ges: a\.ges \};/);
+  assert.match(contenu, /criteres\(a\) \{\r?\n\s+return \{ cp: a\.cp, type: a\.type, surface: a\.surface, conso: a\.conso, gesVal: a\.gesVal, dpe: a\.dpe, ges: a\.ges \};/);
   assert.match(lire("content/panel.js"), /blocDpeProbables\(vue, actions\)/);
   assert.match(lire("content/detect.js"), /ExtDpe\.demarrer\(vue/); assert.match(lire("content/detect.js"), /ExtDpe\.relancer\(vue\)/);
   // bg-dpe.js : autorisation vérifiée, requêtes par bgFetchJson (contrôle de l'autorisation, sans cookie ni Referer) seulement

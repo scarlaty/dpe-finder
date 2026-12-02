@@ -4,10 +4,10 @@
 // demandé sans l'autorisation accordée dans le menu de l'extension, vérifiée à chaque message et avant chaque requête (bgFetchJson).
 //  - Requête du site (core/dpe.js, lib/recherche.js) : critères de l'annonce seulement (code postal, type, surface, consommation,
 //    émissions, étiquettes), en GET sans en-tête ajouté, sans cookie ni Referer (requête « simple », pas de preflight CORS).
-//  - Au plus DPE_PAGES_MAX pages par recherche ; requêtes vers l'ADEME sérialisées et espacées d'au moins BGD_ESPACEMENT ;
+//  - Pages comme le site (fetchRows), au plus DPE_PAGES_MAX par recherche ; requêtes vers l'ADEME sérialisées et espacées d'au moins BGD_ESPACEMENT ;
 //    une même recherche en cours n'est pas lancée deux fois (deux onglets).
 //  - Résultat réduit (3 DPE au plus, champs affichés) gardé 24 heures dans storage.local (50 recherches au plus), effacé par
-//    « Tout effacer » ; la clé est faite des critères envoyés, jamais de l'adresse ni de l'identifiant de l'annonce.
+//    « Tout effacer » ou le retrait de l'autorisation ; la clé est faite des critères envoyés, jamais de l'adresse ni de l'identifiant de l'annonce.
 // ---------------------------------------------------------------------------
 
 const BGD_CLE = "dpeProbables";        // { "<critères>": { t, d: résultat réduit } }
@@ -65,18 +65,25 @@ function bgdEffacer() {
   return bgdSerieCache(() => bgdApi.storage.local.remove(BGD_CLE));
 }
 
-// Recherche complète (pages successives, au plus DPE_PAGES_MAX) → résultat réduit de dpeClasser, plus total (API), lus, tronque.
+// Recherche comme fetchRows (js/search.js) : pages de MAX lignes, page suivante seulement si le filtre côté client en garde moins de
+// DPE_MIN_GARDES (au plus DPE_PAGES_MAX pages) → résultat réduit de dpeClasser, plus total (API), lus, tronque (DPE non lus),
+// filtre (filtre côté client appliqué) ; n = DPE compatibles (sans filtre côté client : total de l'API).
 async function bgdChercher(d) {
-  let url = dpeUrl(d), total = null;
-  const lignes = [];
+  const base = dpeUrl(d), filtre = needsClientFilter(d), lignes = [];
+  let url = base, total = null, gardes = 0, suite = null;
   for (let page = 0; page < DPE_PAGES_MAX && url; page++) {
     const j = await bgdRequete(url);
     if (!j || typeof j !== "object" || !Array.isArray(j.results)) throw new Error("réponse inattendue de l'ADEME");
     if (page === 0 && Number.isFinite(j.total)) total = j.total;
-    lignes.push(...j.results.slice(0, DPE_TAILLE));
-    url = j.results.length ? dpeSuivante(j.next) : null;
+    const res = j.results.slice(0, DPE_TAILLE);
+    lignes.push(...res);
+    gardes += filtre ? res.filter(r => r && typeof r === "object" && rowMatchesForm(r, d)).length : res.length;
+    suite = res.length ? dpeSuivante(j.next, base) : null;
+    url = filtre && gardes < DPE_MIN_GARDES ? suite : null;
   }
-  return { ...dpeClasser(lignes, d), total, lus: lignes.length, tronque: !!url };
+  const tronque = !!suite || (total != null && total > lignes.length);
+  const r = dpeClasser(lignes, d, { tronque });
+  return { ...r, n: filtre || total == null ? r.n : total, total, lus: lignes.length, tronque, filtre };
 }
 
 // Point d'entrée (bg.js). msg.annonce : critères lus sur la page (cp, type, surface, conso, gesVal, dpe, ges) ; tout autre champ
@@ -94,7 +101,8 @@ async function bgDpe(msg) {
       const gen = bgdGeneration;
       const p = bgdChercher(d).then(async r => { await bgdEcrire(k, r, gen); return r; });
       bgdEnCours.set(k, p);
-      p.then(() => bgdEnCours.delete(k), () => bgdEnCours.delete(k));
+      const oublier = () => { if (bgdEnCours.get(k) === p) bgdEnCours.delete(k); }; // pas une recherche relancée après « Tout effacer »
+      p.then(oublier, oublier);
     }
     return await bgdEnCours.get(k);
   } catch (e) {

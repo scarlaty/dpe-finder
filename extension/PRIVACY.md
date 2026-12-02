@@ -51,7 +51,7 @@ DPE Finder n'est ni affilié à ces portails ni approuvé par eux.
   écrite sur le disque.
 - DPE probables : le résultat de chaque recherche (3 DPE au plus : numéro, adresse publiée par l'ADEME, date, étiquettes, valeurs,
   niveau de confiance), rangé sous les critères envoyés (code postal, type, surface, consommation, émissions, étiquettes : la liste
-  révèle donc les critères des annonces consultées), jamais sous l'annonce ; gardé 24 heures, 50 recherches au plus.
+  révèle donc les critères des annonces consultées), jamais sous l'annonce ; utilisé 24 heures au plus (entrées plus anciennes effacées au démarrage suivant de l'extension), 50 recherches au plus ; effacé en décochant la fonction ou par « Tout effacer ».
 - Le menu de l'extension permet de supprimer une annonce, de tout effacer, d'exporter ou d'importer l'historique (fichier JSON
   sur votre ordinateur). Désinstaller l'extension efface tout.
 
@@ -97,7 +97,7 @@ son pied de page. Le bouton « Ouvrir dans Investir » fait de même (critères 
 position de l'annonce, dans le fragment de l'adresse). Le bouton « Voir la vente dans DPE Finder » ouvre l'onglet Estimer du site
 centré sur la vente DVF retenue (position publique de la vente, dans le fragment de l'adresse) ; le site interroge alors lui-même le
 cadastre et DVF autour de cette vente. Pour les DPE probables, « Voir la fiche » ouvre la fiche du DPE sur le site (numéro du DPE dans
-le fragment de l'adresse) et « Voir tous les résultats » sa recherche avec les critères de l'annonce, comme « Analyse complète ».
+le fragment de l'adresse) et « Voir tous les résultats » sa recherche avec les critères de l'annonce, comme le bouton « Retrouver le DPE de ce bien ».
 
 ## Autorisations demandées
 

@@ -14,8 +14,11 @@
 
 // Tolérances par défaut du formulaire du site (index.html : f-consoTol, f-gesTol, f-surfTol)
 const DPE_TOLERANCES = { consoTol: "1", gesTol: "1", surfTol: "2" };
-const DPE_TAILLE = 100;      // lignes par page (le site en demande 500 et les affiche toutes ; le panneau n'en montre que 3)
-const DPE_PAGES_MAX = 3;     // pages au plus par recherche (300 DPE) ; au-delà, « d'autres DPE pourraient correspondre »
+// Pages : comme fetchRows (js/search.js) : pages de MAX lignes, page suivante seulement si le filtre côté client a gardé moins de
+// DPE_MIN_GARDES lignes ; au plus DPE_PAGES_MAX pages (le site va jusqu'à 6 : le panneau, automatique, se limite à 3).
+const DPE_TAILLE = MAX;
+const DPE_MIN_GARDES = 20;   // = MIN_KEPT du site
+const DPE_PAGES_MAX = 3;
 const DPE_AFFICHES = 3;      // DPE affichés dans le panneau
 // Champs demandés : sous-ensemble de SEARCH_SELECT (js/search.js) utile au filtre, au score et à l'affichage
 const DPE_SELECT = ["numero_dpe", "adresse_ban", "complement_adresse_logement", "complement_adresse_batiment", "nom_residence",
@@ -40,9 +43,19 @@ function dpeUrl(d) {
   p.set("select", DPE_SELECT.join(","));
   return `${API}?${p}`;
 }
-// Page suivante (champ next de l'API data-fair) : suivie seulement si elle reste sur la même API ; sinon null.
-function dpeSuivante(next) {
-  return typeof next === "string" && next.length < 4000 && next.startsWith(API + "?") ? next : null;
+// Page suivante. Le champ next de data-fair désigne le jeu par son identifiant interne (…/datasets/<id>/lines?…&after=…), hors de
+// l'adresse autorisée (CSP, autorisation facultative) : seul son curseur « after » est repris, sur l'adresse de la 1re page (base),
+// et seulement si next a la forme attendue (data.ademe.fr, …/datasets/<id>/lines). Sinon null.
+function dpeSuivante(next, base) {
+  if (typeof next !== "string" || next.length > 4000 || typeof base !== "string" || !base.startsWith(API + "?")) return null;
+  let u;
+  try { u = new URL(next); } catch { return null; }
+  if (u.origin !== "https://data.ademe.fr" || !/^\/data-fair\/api\/v1\/datasets\/[\w-]{1,80}\/lines$/.test(u.pathname)) return null;
+  const after = u.searchParams.get("after");
+  if (!after || after.length > 500) return null;
+  const p = new URL(base);
+  p.searchParams.set("after", after);
+  return p.toString();
 }
 
 const dpeNb = v => { const n = typeof v === "number" ? v : rulesNum(v); return Number.isFinite(n) ? n : null; };
@@ -72,10 +85,21 @@ function dpeReduire(r, meilleur) {
   };
 }
 
-// Lignes de l'API (toutes pages lues) → { n : DPE compatibles, ecartes : lignes écartées par le filtre du site, meilleur : numéro de
-// la meilleure correspondance unique (ou null), exAequo : nombre de DPE au meilleur score s'ils sont plusieurs (0 sinon),
-// candidats : les DPE_AFFICHES premiers dans l'ordre du site }. Lignes sans numéro valide ou en double ignorées.
-function dpeClasser(lignes, d) {
+// Lignes de l'API (toutes pages lues) → { n : DPE compatibles lus, ecartes : lignes écartées par le filtre du site, meilleur : numéro
+// de la meilleure correspondance unique (ou null), exAequo : nombre de DPE au meilleur score s'ils sont plusieurs (0 sinon),
+// trop : critères insuffisants pour désigner un DPE (candidats alors vides), candidats : les DPE_AFFICHES premiers dans l'ordre du
+// site }. Lignes sans numéro valide ou en double ignorées.
+// tronque : d'autres DPE n'ont pas été lus (les plus anciens) → pas de « meilleure correspondance » affirmée.
+// trop : plus de DPE ex aequo que de DPE affichés, ou un seul critère chiffré (surface…) avec des ex aequo ou une lecture tronquée :
+// trois adresses voisines prises au hasard de leur date ne seraient pas des « DPE probables ».
+function dpeClasser(lignes, d, { tronque = false } = {}) {
+  const r = dpeClasserLignes(lignes, d);
+  if (tronque) { r.meilleur = null; r.candidats.forEach(c => { c.meilleur = false; }); }
+  r.trop = r.exAequo > DPE_AFFICHES || (countCriteria(d) < 2 && (r.exAequo >= 2 || tronque));
+  if (r.trop) r.candidats = [];
+  return r;
+}
+function dpeClasserLignes(lignes, d) {
   const filtre = needsClientFilter(d), vus = new Set(), gardes = [];
   let ecartes = 0;
   for (const r of Array.isArray(lignes) ? lignes : []) {
@@ -100,5 +124,5 @@ function dpeClasser(lignes, d) {
   return { n: gardes.length, ecartes, meilleur, exAequo: nHaut >= 2 ? nHaut : 0, candidats: tri.slice(0, DPE_AFFICHES).map(r => dpeReduire(r, meilleur)) };
 }
 
-if (typeof module !== "undefined") module.exports = { DPE_TOLERANCES, DPE_TAILLE, DPE_PAGES_MAX, DPE_AFFICHES, DPE_SELECT, dpeCriteres, dpeUrl,
+if (typeof module !== "undefined") module.exports = { DPE_TOLERANCES, DPE_TAILLE, DPE_MIN_GARDES, DPE_PAGES_MAX, DPE_AFFICHES, DPE_SELECT, dpeCriteres, dpeUrl,
   dpeSuivante, dpeReduire, dpeClasser };

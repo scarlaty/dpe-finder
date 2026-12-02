@@ -36,7 +36,7 @@ const ExtDpe = {
       else if (r.erreur === "autorisation") vue.dpe = { autorisation: true };
       else if (r.erreur === "criteres") vue.dpe = { criteres: true, message: r.message };
       else if (r.erreur) vue.dpe = { erreur: r.erreur, message: r.message || "DPE probables indisponibles.", envoye: r.erreur === "reseau" };
-      else vue.dpe = { resultat: r, envoye: true };
+      else vue.dpe = { resultat: r, envoye: !r.cache }; // résultat gardé (24 h) : rien d'envoyé cette fois
       this.rerendre(vue);
     });
   },
@@ -79,23 +79,29 @@ const ExtDpe = {
       return b;
     };
     if (!st || st.attente) { zone.append(extH("p", { class: "h" }, "Recherche dans la base ADEME des DPE…")); return out; }
+    // Fonction non activée : une ligne et un bouton (le bouton « Retrouver le DPE de ce bien », juste au-dessus, reste disponible)
     if (st.autorisation) {
-      const b = actions && extH("button", { type: "button", class: "prim", title: "Ouvre les réglages de l'extension pour autoriser l'accès à l'API de l'ADEME (data.ademe.fr)" }, "Afficher les DPE probables…");
+      const b = actions && extH("button", { type: "button", title: "Ouvre les réglages de l'extension pour autoriser l'accès à l'API de l'ADEME (data.ademe.fr) : seuls les critères de l'annonce (code postal, type, surface, consommation, émissions, étiquettes) lui sont envoyés, jamais l'annonce elle-même" }, "Afficher les DPE probables…");
       if (b) b.addEventListener("click", () => actions.autoriser("dpe"));
-      zone.append(extH("p", { class: "h" }, "Les DPE officiels de la base ADEME qui correspondent le mieux à cette annonce peuvent s'afficher ici. Fonction facultative : les critères de l'annonce (code postal, type, surface, consommation, émissions, étiquettes) sont alors envoyés à l'ADEME, jamais l'annonce elle-même."),
-        extH("div", { class: "btns" }, b, btnTous()));
+      zone.append(extH("p", { class: "h" }, "Fonction facultative : les DPE de l'ADEME les plus proches de l'annonce (critères envoyés, jamais l'annonce elle-même). ", b));
       return out;
     }
     if (st.criteres || st.erreur) {
       zone.append(extH("p", { class: "h" }, st.message));
       const r = st.erreur && actions ? extH("button", { type: "button" }, "Réessayer") : null;
-      if (r) r.addEventListener("click", () => this.relancer(vue));
-      const t = btnTous();
-      if (r || t) zone.append(extH("div", { class: "btns" }, r, t));
+      if (r) { r.addEventListener("click", () => this.relancer(vue)); zone.append(extH("div", { class: "btns" }, r)); }
       return out;
     }
     const res = st.resultat || {};
     const cands = Array.isArray(res.candidats) ? res.candidats : [];
+    const nb = Number(res.n) || 0;
+    if (res.trop) {
+      zone.append(extH("p", { class: "h" }, `${res.tronque && res.filtre ? "Au moins " : ""}${nb.toLocaleString("fr-FR")} DPE compatibles, dont ${res.exAequo >= 2 ? `${res.exAequo} au même score` : "beaucoup de semblables"} : les critères de l'annonce`
+        + `${!a.conso ? " (consommation non lue)" : ""} ne suffisent pas à désigner un DPE. Affinez la recherche sur le site (étage, année, adresse).`));
+      const t = btnTous();
+      if (t) zone.append(extH("div", { class: "btns" }, t));
+      return out;
+    }
     if (!cands.length) {
       zone.append(extH("p", { class: "h" }, "Aucun DPE de la base ADEME ne correspond aux critères de l'annonce. Causes possibles : DPE établi avant juillet 2021 (absent de la base), valeurs de l'annonce arrondies ou erronées, logement sans DPE publié."));
       const t = btnTous();
@@ -105,8 +111,8 @@ const ExtDpe = {
     for (const c of cands) zone.append(this.carte(c, res, actions));
     if (res.exAequo >= 2) zone.append(extH("p", { class: "note orange" }, `${res.exAequo} DPE ont le même score : lots semblables possibles (même immeuble, même surface). Vérifiez l'adresse, l'étage et la date avant de conclure.`));
     else if (!res.meilleur && cands[0].conf && cands[0].conf.level === "faible") zone.append(extH("p", { class: "note orange" }, "Aucune correspondance sûre : le DPE du bien peut être absent de la base ou les valeurs de l'annonce inexactes."));
-    const n = Number(res.n) || 0;
-    zone.append(extH("p", { class: "h" }, `${n} DPE compatible${n > 1 ? "s" : ""} dans la base ADEME${res.tronque ? " parmi les plus récents (d'autres peuvent correspondre)" : ""}`
+    const n = nb;
+    zone.append(extH("p", { class: "h" }, `${res.tronque && res.filtre ? "Au moins " : ""}${n.toLocaleString("fr-FR")} DPE compatible${n > 1 ? "s" : ""} dans la base ADEME${res.tronque ? ` (${Number(res.lus) || 0} DPE les plus récents lus : d'autres peuvent correspondre, pas de « meilleure correspondance » affirmée)` : ""}`
       + `${res.ecartes ? ` ; ${res.ecartes} écarté${res.ecartes > 1 ? "s" : ""} (consommation ou étiquette incompatible, même avant le recalcul 2026)` : ""}.`
       + `${!a.conso ? " Consommation non lue sur l'annonce : correspondance moins sûre." : ""}`));
     zone.append(extH("p", { class: "h" }, "Correspondance estimée à partir des valeurs de l'annonce, avec le score du site DPE Finder : pas une certitude. Seul le DPE remis par le vendeur fait foi."));

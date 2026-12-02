@@ -428,6 +428,8 @@ if (api.permissions && api.permissions.onRemoved) api.permissions.onRemoved.addL
     const pr = r.prefs && typeof r.prefs === "object" ? r.prefs : {};
     if (pr.dvf === true) { pr.dvf = false; await api.storage.local.set({ prefs: pr }); }
   }).catch(() => {});
+  // DPE probables désactivés : leur cache (critères des annonces consultées) est effacé
+  if (retirees.some(o => BG_OPT.dpe.includes(o))) bgdEffacer().catch(() => {});
   bgPrevenirAutorisations();
 });
 

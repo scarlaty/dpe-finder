@@ -14,7 +14,7 @@ Sur une annonce de vente **Leboncoin**, **SeLoger** ou **PAP** que vous consulte
   de la base ADEME « DPE Logements existants » (la même que le site) les plus proches de l'annonce, avec adresse du DPE, date,
   étiquettes, surface, consommation, émissions et niveau de confiance du site (« Très probable », « Probable », « Peu probable »,
   « meilleure correspondance », ex aequo signalés), un bouton « Voir la fiche » (`#/bien/<n°>`) et « Voir tous les résultats »
-  (`#/dpe?…`, comme le bouton « Analyse complète »). Requête et classement du site (`buildParams`, `rowMatchesForm`, `prep` →
+  (`#/dpe?…`, comme le bouton « Retrouver le DPE de ce bien »). Requête et classement du site (`buildParams`, `rowMatchesForm`, `prep` →
   `scoreDpe` / `confidence`, `srchMeilleur`) recopiés dans `lib/recherche.js` ; voir `core/dpe.js` ;
 - l'**écart du prix au m² à la médiane des ventes DVF**, toujours nommé : « −12 % vs médiane commune » (toute la commune), avec la
   moitié centrale des ventes (25 % – 75 %) et la position par rapport à elle, à partir des agrégats publiés avec le site
@@ -87,8 +87,10 @@ dans un onglet (`popup.html?onglet=1&demande=…`) ; une fois l'accès accordé,
   - DPE probables : `data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines` (API de l'ADEME, la même que le site) ; seulement
     les critères de l'annonce (code postal, type, plages de surface, de consommation et d'émissions, étiquettes), jamais son adresse sur
     le portail, son identifiant, son prix ni sa position ; GET sans en-tête ajouté (requête « simple »), sans cookie ni Referer ; une
-    recherche par annonce ouverte, 3 pages de 100 DPE au plus, requêtes sérialisées et espacées d'au moins 1 s, résultat réduit (3 DPE)
-    gardé 24 heures dans `storage.local` sous les critères (50 recherches au plus, effacé par « Tout effacer ») ;
+    recherche par annonce ouverte, pages de 500 DPE comme le site (page suivante seulement si le filtre côté client en garde moins de
+    20, 3 pages au plus ; curseur `after` de `next` repris sur l'adresse autorisée), requêtes sérialisées et espacées d'au moins 1 s,
+    résultat réduit (3 DPE) gardé 24 heures dans `storage.local` sous les critères (50 recherches au plus, effacé par « Tout effacer »
+    ou le retrait de l'autorisation) ;
   - quartier IRIS : `data.geopf.fr/wfs/ows` (WFS de la Géoplateforme, couche `STATISTICALUNITS.IRIS:contours_iris`, filtre
     `INTERSECTS(geometrie,POINT(lat lon))` sur la position arrondie à 3 décimales, propriétés code / nom / type seulement, aucune
     géométrie) ; une requête par annonce ouverte placée à la rue près dont la commune a des prix par quartier, réponses gardées en
@@ -236,6 +238,7 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
   sans DVF. Bien'ici, Logic-Immo et Figaro Immobilier ne sont pas pris en charge : voir `docs/lots/ext-portails-dvf.md`.
 - DPE probables : seulement les DPE de la base ADEME depuis juillet 2021 (un DPE plus ancien n'y est pas) ; correspondance estimée
   sur les valeurs affichées par l'annonce (arrondies, parfois erronées) avec les tolérances par défaut du site, sans élargissement
-  automatique (le site le propose via « Voir tous les résultats ») ; lots identiques d'un même immeuble signalés ex aequo ; au plus
-  300 DPE lus par recherche (les plus récents), au-delà « d'autres peuvent correspondre ».
+  automatique (le site le propose via « Voir tous les résultats ») ; lots identiques d'un même immeuble signalés ex aequo ; critères
+  trop pauvres (un seul critère chiffré avec des ex aequo, ou plus d'ex aequo que de DPE affichés) : aucun DPE mis en avant, renvoi au
+  site ; lecture tronquée (DPE plus anciens non lus) signalée, sans « meilleure correspondance » affirmée.
 - Non testé automatiquement sous Firefox (essai manuel à faire avant publication) ; non publiée sur les magasins d'extensions.

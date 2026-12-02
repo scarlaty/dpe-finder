@@ -557,7 +557,10 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
       globalThis.__dpefAdemeReel = true;
       try {
         const r = await bgdChercher(dpeCriteres({ cp: "69003", type: "appartement", surface: 32.5, conso: 531, gesVal: 21 }));
-        return { n: r.n, total: r.total, lus: r.lus, candidats: r.candidats.map(c => `${c.numero} ${c.conf ? c.conf.label : "–"} ${c.score} ${c.adresse}`) };
+        // Critères pauvres (surface + étiquette, Paris 15e) : pages suivantes (curseur de next) et « trop de DPE semblables »
+        const p = await bgdChercher(dpeCriteres({ cp: "75015", type: "appartement", surface: 30, dpe: "D" }));
+        return { n: r.n, total: r.total, lus: r.lus, candidats: r.candidats.map(c => `${c.numero} ${c.conf ? c.conf.label : "–"} ${c.score} ${c.adresse}`),
+          pauvre: { n: p.n, total: p.total, lus: p.lus, tronque: p.tronque, trop: p.trop, exAequo: p.exAequo, candidats: p.candidats.length } };
       } catch (e) { return { erreur: String(e && e.message || e) }; } finally { globalThis.__dpefAdemeReel = false; }
     }), pause(30000).then(() => ({ erreur: "délai de 30 s dépassé" }))]).catch(e => ({ erreur: String(e && e.message || e) }));
     console.log(`INFO (non bloquant) DPE probables sur le réseau réel (API ADEME) : ${JSON.stringify(reel)}`);
@@ -632,7 +635,7 @@ async function essaiSansAutorisations() {
     } else verifier(false, "bouton « Autoriser la section Investir… »");
     // DPE probables non autorisés : le bloc propose l'accès (réglages ouverts sur la fonction) et « Voir tous les résultats » ; aucune requête
     pan = await attendrePanneau(cdp, x => /Afficher les DPE probables/.test(x.texte), 15000);
-    verifier(!!pan && /DPE officiels probables/.test(pan.texte) && /jamais l'annonce elle-même/.test(pan.texte) && pan.boutons.some(x => x.texte === "Voir tous les résultats")
+    verifier(!!pan && /DPE officiels probables/.test(pan.texte) && /jamais l'annonce elle-même/.test(pan.texte)
       && !/à l'ADEME \(DPE probables\)/.test(pan.texte), "sans autorisation : DPE probables proposés (bouton), rien d'envoyé à l'ADEME", pan && (pan.texte.match(/DPE officiels probables[^]*?Prix au m²/) || [""])[0]);
     const bDpe = pan && pan.boutons.find(x => /Afficher les DPE probables/.test(x.texte));
     if (bDpe) {
