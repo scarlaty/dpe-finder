@@ -204,18 +204,31 @@ const extEur = v => Number.isFinite(v) ? Math.round(v).toLocaleString("fr-FR").r
 
 // ---- Liens vers le site DPE Finder (nouvel onglet) ----
 const EXT_SITE_URL = "https://scarlaty.github.io/dpe-finder/";
-// #/dpe : recherche du DPE (champs du formulaire de js/search.js : loc, type, surf, conso, ges, etiq, etiqGes) ; null sans code postal.
+// Critères de recherche du DPE d'une annonce (champs du formulaire de js/search.js : loc, type, surf, conso, ges, etiq, etiqGes), en
+// texte comme dans le formulaire ; null sans code postal. Seules données de l'annonce envoyées à l'ADEME (DPE probables, bg-dpe.js) :
+// jamais son adresse sur le portail, son identifiant, son prix ni sa position.
+function extCriteresRecherche(a) {
+  const cp = a && extCp(a.cp);
+  if (!cp || !/^\d{5}$/.test(cp)) return null; // code postal à 5 chiffres (buildParams : code_postal_ban_in)
+  const q = { loc: cp };
+  const type = extType(a.type), surf = extNombre(a.surface, 5, 5000), conso = extNombre(a.conso, 0, 2000), ges = extNombre(a.gesVal, 0, 600);
+  if (type) q.type = type;
+  if (surf) q.surf = String(Math.round(surf * 100) / 100);
+  if (conso) q.conso = String(Math.round(conso));
+  if (ges) q.ges = String(Math.round(ges));
+  if (extLettre(a.dpe)) q.etiq = extLettre(a.dpe);
+  if (extLettre(a.ges)) q.etiqGes = extLettre(a.ges);
+  return q;
+}
+// #/dpe : recherche du DPE avec ces critères (tolérances par défaut du formulaire) ; null sans code postal.
 function extLienRecherche(a) {
-  if (!a || !a.cp) return null;
-  const q = new URLSearchParams();
-  q.set("loc", a.cp);
-  if (a.type) q.set("type", a.type);
-  if (a.surface) q.set("surf", String(Math.round(a.surface * 100) / 100));
-  if (a.conso) q.set("conso", String(Math.round(a.conso)));
-  if (a.gesVal) q.set("ges", String(Math.round(a.gesVal)));
-  if (a.dpe) q.set("etiq", a.dpe);
-  if (a.ges) q.set("etiqGes", a.ges);
-  return EXT_SITE_URL + "#/dpe?" + q.toString();
+  const c = extCriteresRecherche(a);
+  return c ? EXT_SITE_URL + "#/dpe?" + new URLSearchParams(c).toString() : null;
+}
+// #/bien/<numéro> : fiche d'un DPE sur le site (Router.ficheHash, js/router.js) ; null si le numéro n'a pas la forme d'un numéro ADEME.
+function extLienFiche(numero) {
+  const n = String(numero ?? "").trim().toUpperCase();
+  return /^[0-9A-Z]{8,20}$/.test(n) ? EXT_SITE_URL + "#/bien/" + encodeURIComponent(n) : null;
 }
 // #/estimer : paramètres de estParseQuery (js/estimer.js) ; l'adresse précise reste à choisir sur le site. Le prix reste dans le hash
 // (jamais envoyé à un serveur : le fragment d'URL n'est pas transmis).
@@ -238,4 +251,5 @@ const extLienAutorise = u => typeof u === "string" && u.length < 2000 && u.start
 
 if (typeof module !== "undefined") module.exports = { EXT_CHAMPS, EXT_SITES, EXT_SITE_URL, extNombre, extLettre, extCp, extInsee, extType, extDate,
   extJourParis, extJours, extDateFr, extNettoyer, extDepuisTexte, extFusionner, extArrondissement, extChoisirCommune, extNorm,
-  extEmpreinteForte, extEmpreinteFaible, extPosApprox, EXT_PRECISIONS, extLibelle, extEur, extLienRecherche, extLienEstimer, extLienAutorise };
+  extEmpreinteForte, extEmpreinteFaible, extPosApprox, EXT_PRECISIONS, extLibelle, extEur, extCriteresRecherche, extLienRecherche, extLienFiche,
+  extLienEstimer, extLienAutorise };

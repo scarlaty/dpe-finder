@@ -60,6 +60,9 @@
   <li>l'<b>historique local du prix</b> : les prix que vous avez vus à chaque visite, la baisse cumulée en euros et en pourcentage ;</li>
   <li>l'<b>ancienneté</b> de l'annonce (« en ligne depuis N jours ») et les annonces <b>remontées</b> ;</li>
   <li>les <b>republications probables</b> : une annonce déjà vue avec la même empreinte DPE (étiquettes, consommation, surface, code postal) ;</li>
+  <li>si vous l'activez, les <b>DPE officiels probables</b> du bien : les 1 à 3 DPE de la base de l'ADEME les plus proches de l'annonce
+    (adresse du DPE, date, étiquettes, surface, consommation), avec un niveau de confiance (« Très probable », « Probable »…) calculé
+    comme sur ce site, un lien vers leur fiche et vers tous les résultats ;</li>
   <li>une section repliable <b>« Investir »</b> (facultative) : loyer d'annonce estimé, plafond de l'encadrement des loyers dans les
     communes encadrées, rendements brut et net, cash-flow simulé (pas un conseil) ;</li>
   <li>si vous l'activez, la <b>vente probable</b> d'une annonce suivie placée à la rue près, une fois publiée dans les données DVF
@@ -75,7 +78,8 @@ propriétaires respectifs. DPE Finder n'est ni affilié à ces portails, ni appr
 <p><b>L'extension lit la page que vous consultez ; aucune donnée n'est envoyée au portail ni à un tiers autre que les API publiques
 listées ci-dessous.</b> Elle n'interroge jamais les portails et garde son historique dans votre navigateur. Toujours : le code postal
 (à <code>geo.api.gouv.fr</code>) et le code INSEE de la commune (à ce site). Seulement si vous activez la fonction dans le menu de
-l'extension : la position arrondie (≈ 100 m) d'une annonce placée à la rue près à la Géoplateforme de l'IGN (<code>data.geopf.fr</code>,
+l'extension : les critères de l'annonce (code postal, type, surface, consommation, émissions, étiquettes) à l'API de l'ADEME
+(<code>data.ademe.fr</code>, DPE probables) ; la position arrondie (≈ 100 m) d'une annonce placée à la rue près à la Géoplateforme de l'IGN (<code>data.geopf.fr</code>,
 quartier IRIS) ; le code INSEE à <code>tabular-api.data.gouv.fr</code> et le téléchargement des fichiers publics de
 <code>loyerconforme.com</code> (section « Investir ») ; une zone d'environ 500 m autour de la position arrondie à l'IGN
 (<code>apicarto.ign.fr</code>), puis la commune et la section cadastrale à l'API DVF d'Etalab (recherche de la vente). Aucun prix,
@@ -87,6 +91,9 @@ aucun identifiant d'annonce, aucun compte, aucune mesure d'audience. Détails :
   <li><b>Prochaine version : bouton « Retrouver le DPE de ce bien »</b> (anciennement « Analyse complète dans DPE Finder ») : placé en haut du panneau,
     juste après l'annonce lue, et dans l'en-tête quand le panneau est replié ; il ouvre DPE Finder sur la recherche des DPE de
     l'ADEME avec les critères de l'annonce. Sans code postal lu, il est grisé et la raison est indiquée (panneau déplié).</li>
+  <li><b>Prochaine version : DPE officiels probables dans le panneau</b> (fonction facultative, à cocher dans le menu) : sous ce
+    bouton, les 1 à 3 DPE de la base de l'ADEME qui correspondent le mieux à l'annonce, avec leur niveau de confiance et un lien vers
+    leur fiche. Seuls les critères de l'annonce sont envoyés à l'ADEME (<code>data.ademe.fr</code>), jamais l'annonce elle-même.</li>
   <li><b>0.10.1 : badges de nouveau affichés dans les résultats de SeLoger</b>, dont l'adresse des pages de recherche a changé
     (<code>/recherche/achat/…</code>).</li>
   <li><b>Autorisations désormais facultatives</b> : la section « Investir » (<code>tabular-api.data.gouv.fr</code>,
@@ -204,8 +211,8 @@ l'extension dans <code>chrome://extensions</code>, <code>edge://extensions</code
     navigateur la considère comme une autre extension : réimportez votre historique depuis son menu.</li>
   <li><b>Firefox</b> : chargez le nouveau paquet comme indiqué plus haut (nécessaire de toute façon à chaque démarrage), puis réimportez votre historique si besoin.</li>
   <li>Si la nouvelle version demande de nouvelles autorisations, acceptez-les ou utilisez « Accorder l'accès » dans le menu de
-    l'extension. Depuis la <a href="#nouveautes">0.10.0</a>, les fonctions facultatives (section « Investir », quartier, recherche
-    de la vente) se réactivent dans la rubrique « Fonctions facultatives » du menu.</li>
+    l'extension. Depuis la <a href="#nouveautes">0.10.0</a>, les fonctions facultatives (DPE probables, section « Investir »,
+    quartier, recherche de la vente) se réactivent dans la rubrique « Fonctions facultatives » du menu.</li>
 </ul>
 
 <h2 id="desinstaller">Désinstaller</h2>

@@ -15,6 +15,7 @@
     iris: ["https://data.geopf.fr/wfs/*"],                                               // quartier IRIS de l'annonce
     investir: ["https://tabular-api.data.gouv.fr/*", "https://loyerconforme.com/*"],    // section « Investir » du panneau
     dvf: ["https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*"],              // recherche de la vente DVF
+    dpe: ["https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/*"],            // DPE officiels probables de l'annonce
   };
   const contient = async origins => { try { return await api.permissions.contains({ origins }); } catch { return false; } };
   const msg = t => { $("#msg").textContent = t; };
@@ -121,7 +122,8 @@
   // ---- Fonctions facultatives : autorisation demandée au clic (geste de l'utilisateur), retirée en décochant ----
   // permissions.request doit être appelé immédiatement dans le gestionnaire du clic (aucun await avant). Sous Firefox, le menu peut se
   // fermer pendant la demande : l'état affiché est relu à chaque ouverture (autorisation réellement accordée, préférence DVF).
-  const NOMS = { iris: "Comparaison au quartier", investir: "Section « Investir »", dvf: "Recherche des ventes DVF" };
+  const NOMS = { iris: "Comparaison au quartier", investir: "Section « Investir »", dvf: "Recherche des ventes DVF", dpe: "Recherche des DPE probables" };
+  const CASES = [["dpe", "#optDpe"], ["iris", "#optIris"], ["investir", "#optInvestir"], ["dvf", "#dvfActif"]];
   let dvfPref = false;
   const etatDe = async quoi => (await contient(OPT[quoi])) && (quoi !== "dvf" || dvfPref);
   function bascule(quoi, sel) {
@@ -143,7 +145,7 @@
       });
     });
   }
-  bascule("iris", "#optIris"); bascule("investir", "#optInvestir"); bascule("dvf", "#dvfActif");
+  for (const [quoi, sel] of CASES) bascule(quoi, sel);
   // Lot de vérifications DVF dues (le service worker limite à une fois par semaine et par annonce, trois annonces par lot, un lot
   // toutes les six heures) ; la liste est rafraîchie s'il a vérifié quelque chose.
   async function lotDvf() {
@@ -156,7 +158,7 @@
     // Case cochée mais accès refusé ou jamais accordé (menu fermé pendant la demande) : préférence remise à « désactivée », pour
     // qu'un accès accordé plus tard ailleurs ne l'active pas en silence.
     if (dvfPref && !(p && p.autorise)) { dvfPref = false; await envoyer({ t: "dvfPref", actif: false }); }
-    for (const [quoi, sel] of [["iris", "#optIris"], ["investir", "#optInvestir"], ["dvf", "#dvfActif"]]) $(sel).checked = await etatDe(quoi);
+    for (const [quoi, sel] of CASES) $(sel).checked = await etatDe(quoi);
     // Ouvert depuis le panneau (« Autoriser… ») : la fonction demandée est mise en évidence
     const demande = new URLSearchParams(location.search).get("demande");
     if (demande && OPT[demande]) {

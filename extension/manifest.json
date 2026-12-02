@@ -9,7 +9,7 @@
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "background": {
     "service_worker": "bg.js",
-    "scripts": ["core/annonce.js", "core/marche.js", "core/dvf.js", "lib/dvf.js", "store.js", "lib/investir.js", "lib/encadrement.js", "bg-investir.js", "bg.js"]
+    "scripts": ["core/annonce.js", "core/marche.js", "core/dvf.js", "lib/dvf.js", "store.js", "lib/investir.js", "lib/encadrement.js", "bg-investir.js", "lib/recherche.js", "core/dpe.js", "bg-dpe.js", "bg.js"]
   },
   "permissions": ["storage"],
   "host_permissions": [
@@ -24,7 +24,8 @@
     "https://loyerconforme.com/*",
     "https://data.geopf.fr/wfs/*",
     "https://apicarto.ign.fr/*",
-    "https://app.dvf.etalab.gouv.fr/*"
+    "https://app.dvf.etalab.gouv.fr/*",
+    "https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/*"
   ],
   "content_scripts": [
     {
@@ -47,6 +48,7 @@
         "content/liste.js",
         "content/badges.js",
         "content/investir.js",
+        "content/dpe.js",
         "content/detect.js"
       ],
       "run_at": "document_start",
@@ -59,7 +61,7 @@
     "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://geo.api.gouv.fr/ https://scarlaty.github.io/dpe-finder/ https://tabular-api.data.gouv.fr/ https://loyerconforme.com/ https://data.geopf.fr/wfs/ https://apicarto.ign.fr/ https://app.dvf.etalab.gouv.fr/"
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://geo.api.gouv.fr/ https://scarlaty.github.io/dpe-finder/ https://tabular-api.data.gouv.fr/ https://loyerconforme.com/ https://data.geopf.fr/wfs/ https://apicarto.ign.fr/ https://app.dvf.etalab.gouv.fr/ https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/"
   },
   "browser_specific_settings": {
     "gecko": {

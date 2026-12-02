@@ -10,6 +10,12 @@ Sur une annonce de vente **Leboncoin**, **SeLoger** ou **PAP** que vous consulte
 - **l'annonce lue** (prix, surface, pièces, type, DPE et GES avec leurs valeurs, commune) et la source de chaque donnée
   (données de la page, données structurées, affichage, texte de l'annonce) ; « Lecture partielle : le site a peut-être changé de
   format » si la source structurée attendue manque sur une page chargée directement (adaptateur dégradé, compteur local dans le menu) ;
+- juste dessous, si vous l'activez (fonction facultative, **désactivée par défaut**), les **DPE officiels probables** : les 1 à 3 DPE
+  de la base ADEME « DPE Logements existants » (la même que le site) les plus proches de l'annonce, avec adresse du DPE, date,
+  étiquettes, surface, consommation, émissions et niveau de confiance du site (« Très probable », « Probable », « Peu probable »,
+  « meilleure correspondance », ex aequo signalés), un bouton « Voir la fiche » (`#/bien/<n°>`) et « Voir tous les résultats »
+  (`#/dpe?…`, comme le bouton « Analyse complète »). Requête et classement du site (`buildParams`, `rowMatchesForm`, `prep` →
+  `scoreDpe` / `confidence`, `srchMeilleur`) recopiés dans `lib/recherche.js` ; voir `core/dpe.js` ;
 - l'**écart du prix au m² à la médiane des ventes DVF**, toujours nommé : « −12 % vs médiane commune » (toute la commune), avec la
   moitié centrale des ventes (25 % – 75 %) et la position par rapport à elle, à partir des agrégats publiés avec le site
   (`data/communes/…`, formats v2 à v4 ; ventes rattachées à un DPE, prix actualisés ; à défaut ventes des 24 derniers mois), ajustée
@@ -59,7 +65,7 @@ Option « Badges dans les résultats de recherche » dans le menu (activée par 
 
 Le menu de l'extension (icône) liste les annonces suivies (baisses, ancienneté), permet d'en supprimer une, de tout effacer,
 d'exporter ou d'importer l'historique (fichier JSON local), affiche le compteur local des lectures partielles et regroupe les
-**fonctions facultatives** (quartier IRIS, section « Investir », recherche de la vente) : chacune ne fonctionne qu'une fois cochée,
+**fonctions facultatives** (DPE probables, quartier IRIS, section « Investir », recherche de la vente) : chacune ne fonctionne qu'une fois cochée,
 ce qui demande au navigateur l'accès au service concerné (`permissions.request`, dans le gestionnaire du clic) ; décocher le retire
 (`permissions.remove`). Le panneau, qui ne peut pas demander d'autorisation (script de contenu), propose un bouton qui ouvre ce menu
 dans un onglet (`popup.html?onglet=1&demande=…`) ; une fois l'accès accordé, le service worker prévient les onglets des portails
@@ -78,6 +84,11 @@ dans un onglet (`popup.html?onglet=1&demande=…`) ; une fois l'accès accordé,
   (agrégats de la commune, gardés 7 jours en cache ; un extrait d'une version précédente, sans quartiers, est relu).
 - **Fonctions facultatives** (`optional_host_permissions`, accordées dans le menu, vérifiées par `permissions.contains` avant chaque
   requête ; sans autorisation, aucune requête) :
+  - DPE probables : `data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines` (API de l'ADEME, la même que le site) ; seulement
+    les critères de l'annonce (code postal, type, plages de surface, de consommation et d'émissions, étiquettes), jamais son adresse sur
+    le portail, son identifiant, son prix ni sa position ; GET sans en-tête ajouté (requête « simple »), sans cookie ni Referer ; une
+    recherche par annonce ouverte, 3 pages de 100 DPE au plus, requêtes sérialisées et espacées d'au moins 1 s, résultat réduit (3 DPE)
+    gardé 24 heures dans `storage.local` sous les critères (50 recherches au plus, effacé par « Tout effacer ») ;
   - quartier IRIS : `data.geopf.fr/wfs/ows` (WFS de la Géoplateforme, couche `STATISTICALUNITS.IRIS:contours_iris`, filtre
     `INTERSECTS(geometrie,POINT(lat lon))` sur la position arrondie à 3 décimales, propriétés code / nom / type seulement, aucune
     géométrie) ; une requête par annonce ouverte placée à la rue près dont la commune a des prix par quartier, réponses gardées en
@@ -119,6 +130,7 @@ git ; un manifeste adapté à chaque navigateur ; le paquet Chrome sert aussi à
 | `https://www.leboncoin.fr/*`, `https://www.seloger.com/*`, `https://www.pap.fr/*` | obligatoire | lire la page d'annonce affichée ; suivre la navigation interne (l'URL change sans rechargement) |
 | `https://geo.api.gouv.fr/*` | obligatoire | code postal → code INSEE de la commune |
 | `https://scarlaty.github.io/dpe-finder/*` | obligatoire | agrégats DVF de la commune publiés par le site DPE Finder |
+| `https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/*` | facultative | DPE officiels probables : critères de l'annonce → DPE de la base ADEME (même API que le site) |
 | `https://data.geopf.fr/wfs/*` | facultative | quartier IRIS de la position arrondie de l'annonce (Géoplateforme de l'IGN) |
 | `https://tabular-api.data.gouv.fr/*` | facultative | section « Investir » : loyer d'annonce de la commune (Carte des loyers ; code INSEE envoyé) |
 | `https://loyerconforme.com/*` | facultative | section « Investir » : fichiers publics de l'encadrement des loyers (aucune donnée de l'annonce envoyée) |
@@ -129,8 +141,8 @@ Les navigateurs ignorent le chemin d'une autorisation d'hôte (`/dpe-finder/*`, 
 effective vient de la CSP des pages de l'extension (`connect-src https://scarlaty.github.io/dpe-finder/ https://data.geopf.fr/wfs/ …`,
 qui s'applique aussi au service worker) et du code (adresses fixes). Pas de `tabs`, `webNavigation`, `scripting`, `<all_urls>`, ni
 ressource exposée aux pages (`web_accessible_resources`). Firefox (128 ou plus pour `optional_host_permissions` ; l'extension exige
-140) : `data_collection_permissions` déclare `websiteContent` (code postal, code INSEE, section cadastrale et position arrondie
-envoyés à des API publiques).
+140) : `data_collection_permissions` déclare `websiteContent` (code postal, code INSEE, section cadastrale, position arrondie et
+critères DPE de l'annonce envoyés à des API publiques).
 
 ## Fonctionnement
 
@@ -144,6 +156,10 @@ envoyés à des API publiques).
 | `core/renta.js` | section « Investir » : loyer, plafond d'encadrement, rendements, cash-flow, lien `#/investir` (fonctions du site recopiées dans `lib/investir.js` et `lib/encadrement.js`) |
 | `bg-investir.js` | arrière-plan de la section « Investir » : API tabulaire, fichiers Loyer Conforme, caches (filtrats du territoire seulement), zone calculée localement |
 | `content/investir.js` | section « Investir » du panneau (`<details>`, hypothèses éditables, textContent uniquement) |
+| `core/dpe.js` | DPE probables (arrière-plan) : critères (`dpeCriteres` = critères du lien « voir tous les résultats » + tolérances par défaut du formulaire), adresse de la requête (`buildParams` du site, pages de 100, champs utiles), classement (`dpeClasser` : filtre, score, confiance et meilleure correspondance du site, ex aequo, 3 premiers) |
+| `bg-dpe.js` | arrière-plan des DPE probables : autorisation, requêtes sérialisées et espacées, pages suivantes sur la même API seulement, cache 24 h |
+| `content/dpe.js` | bloc « DPE officiels probables » du panneau (sous l'annonce lue), bouton d'autorisation, liens vers la fiche et vers tous les résultats |
+| `lib/recherche.js` | **copie générée** (`sync.js`) d'extraits de `js/core.js`, `js/rules.js` et `js/search.js` (requête ADEME, filtre, score, confiance, `srchMeilleur`) ; arrière-plan seulement |
 | `content/adapters/lbc.js` | Leboncoin : `__NEXT_DATA__` (`props.pageProps.ad`), repli sur les critères `data-qa-id` |
 | `content/adapters/seloger.js` | SeLoger (ancienne et nouvelle URL) : texte du script `__UFRN_LIFECYCLE_SERVERREQUEST__` lu sans être exécuté (double `JSON.parse`) |
 | `content/adapters/pap.js` | PAP (`/annonces/…-r<id>`, pages rendues côté serveur) : JSON-LD `Product` (sku `vente-<id>` comparé à l'id de l'URL ; locations ignorées), étiquettes `.energy-indice` / `.ges-indice li.active`, date `.item-date`, plan `#carte_mappy[data-thunderforest]` (position de la rue) |
@@ -170,7 +186,10 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
 - `node --test tests/*.test.js` : adaptateurs sur fixtures réduites (`tests/fixtures/extension/`), page périmée, empreintes,
   historique (baisses, purge, import hostile), verdict, liens relus par le site, manifeste (permissions), copies de `lib/`, noms globaux ;
   `tests/extension-liste.test.js` : pages de résultats (extraction, rattachement carte ↔ annonce, données périmées, badges, option) ;
-  `tests/extension-portails-dvf.test.js` : PAP, précision des positions, vente DVF (appariement, planification, service worker simulé).
+  `tests/extension-portails-dvf.test.js` : PAP, précision des positions, vente DVF (appariement, planification, service worker simulé) ;
+  `tests/extension-dpe.test.js` : DPE probables (critères envoyés, parité de la requête et des scores avec le site, aucun résultat,
+  ex aequo, annonce sans consommation, DPE d'avant le recalcul 2026, service worker simulé : autorisation, cache, pages, débit,
+  requête simple).
 - Essai dans Chromium (Playwright, portails interceptés et servis par les fixtures, aucune requête vers eux) :
   `PLAYWRIGHT_CORE=<chemin de playwright-core> [CHROMIUM=<chrome.exe>] node scripts/extension/essai-navigateur.js [--visible]`.
   Les autorisations facultatives y sont accordées d'avance (Chromium automatisé ne valide pas la boîte de dialogue de
@@ -215,4 +234,8 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
   « correspondance probable » seulement (un bien voisin de même type et de surface proche peut être pris pour celui de l'annonce ;
   plusieurs ventes compatibles → aucune n'est retenue) ; prix DVF hors honoraires d'agence en général ; Alsace-Moselle et Mayotte
   sans DVF. Bien'ici, Logic-Immo et Figaro Immobilier ne sont pas pris en charge : voir `docs/lots/ext-portails-dvf.md`.
+- DPE probables : seulement les DPE de la base ADEME depuis juillet 2021 (un DPE plus ancien n'y est pas) ; correspondance estimée
+  sur les valeurs affichées par l'annonce (arrondies, parfois erronées) avec les tolérances par défaut du site, sans élargissement
+  automatique (le site le propose via « Voir tous les résultats ») ; lots identiques d'un même immeuble signalés ex aequo ; au plus
+  300 DPE lus par recherche (les plus récents), au-delà « d'autres peuvent correspondre ».
 - Non testé automatiquement sous Firefox (essai manuel à faire avant publication) ; non publiée sur les magasins d'extensions.

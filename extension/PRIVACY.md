@@ -5,8 +5,8 @@
 **Objectif unique de l'extension : aider à analyser l'annonce immobilière que vous consultez.** Sur les annonces de vente de
 Leboncoin, de SeLoger et de PAP que **vous ouvrez vous-même**, elle affiche une analyse du prix (écart à la médiane des ventes DVF de la
 commune et, si vous l'activez, du quartier), l'historique des prix que vous avez vus, les republications probables, et, si vous les
-activez, la section « Investir » (loyer estimé, plafond de l'encadrement des loyers, rendements et cash-flow simulés) et la vente
-probable du bien une fois publiée dans les données publiques DVF.
+activez, les DPE officiels probables du bien (base publique de l'ADEME), la section « Investir » (loyer estimé, plafond de
+l'encadrement des loyers, rendements et cash-flow simulés) et la vente probable du bien une fois publiée dans les données publiques DVF.
 
 **L'extension lit la page que vous consultez ; aucune donnée n'est envoyée au portail ni à un tiers autre que les API publiques
 listées ci-dessous.**
@@ -49,6 +49,9 @@ DPE Finder n'est ni affilié à ces portails ni approuvé par eux.
   effacé au-delà de 7 jours. Les hypothèses saisies (apport, taux, durée, charges) ne sont pas conservées.
 - Quartier IRIS : la réponse (code et nom du quartier d'une position arrondie) est gardée en mémoire une heure au plus, jamais
   écrite sur le disque.
+- DPE probables : le résultat de chaque recherche (3 DPE au plus : numéro, adresse publiée par l'ADEME, date, étiquettes, valeurs,
+  niveau de confiance), rangé sous les critères envoyés (code postal, type, surface, consommation, émissions, étiquettes : la liste
+  révèle donc les critères des annonces consultées), jamais sous l'annonce ; gardé 24 heures, 50 recherches au plus.
 - Le menu de l'extension permet de supprimer une annonce, de tout effacer, d'exporter ou d'importer l'historique (fichier JSON
   sur votre ordinateur). Désinstaller l'extension efface tout.
 
@@ -67,6 +70,7 @@ réglages du navigateur) :
 
 | Fonction | Destinataire | Donnée envoyée | Pourquoi |
 |---|---|---|---|
+| DPE officiels probables de l'annonce | `data.ademe.fr` (API de l'ADEME, base « DPE Logements existants (depuis juillet 2021) », la même que le site DPE Finder) | les critères de l'annonce : **code postal**, **type de bien**, plages de **surface**, de **consommation** et d'**émissions** autour des valeurs affichées, **étiquettes** énergie et GES ; une recherche par annonce ouverte (3 pages au plus, requêtes espacées d'au moins une seconde), refaite au plus une fois par 24 heures pour les mêmes critères | afficher dans le panneau les 1 à 3 DPE publiés les plus proches de l'annonce, classés comme sur le site |
 | Comparer au quartier (IRIS) | `data.geopf.fr` (Géoplateforme de l'IGN, service WFS public) | la **position arrondie à environ 100 m** d'une annonce placée à la rue près, dans une commune dont les prix par quartier sont publiés ; une fois par annonce ouverte | trouver le quartier IRIS de l'INSEE qui contient ce point (code et nom seulement) |
 | Section « Investir », à son ouverture (ou si vous l'avez laissée ouverte : elle se charge alors sur chaque annonce) | `tabular-api.data.gouv.fr` (API tabulaire de data.gouv.fr) | le **code INSEE** de la commune (dans l'adresse de la requête) | loyer d'annonce estimé (Carte des loyers de l'ANIL) |
 | Section « Investir » (idem) | `loyerconforme.com` (données ouvertes Loyer Conforme, ODbL) | aucune donnée de l'annonce (téléchargement de fichiers publics ; les fichiers volumineux seulement si la commune est encadrée) | encadrement des loyers : communes, arrêtés, loyers de référence, zones |
@@ -82,8 +86,9 @@ démarrage du navigateur). La comparaison (même commune, même type, surface à
 qu'une probabilité. Les ventes ne sont publiées dans DVF qu'environ 6 mois après la signature, par mises à jour semestrielles.
 
 Ces services reçoivent aussi, comme pour toute requête web, votre adresse IP ; l'extension n'envoie ni cookie ni en-tête
-`Referer`. Aucune autre donnée (prix, surface, identifiant, adresse ou position précise de l'annonce, hypothèses de financement,
-historique, compteur de lectures partielles) ne quitte votre navigateur. Il n'y a **aucun serveur propre à l'extension**, aucun compte,
+`Referer`. Aucune autre donnée (prix, identifiant, adresse sur le portail ou position précise de l'annonce, hypothèses de financement,
+historique, compteur de lectures partielles ; surface, consommation et émissions hors de la fonction « DPE probables ») ne quitte
+votre navigateur. Il n'y a **aucun serveur propre à l'extension**, aucun compte,
 aucune mesure d'audience, aucune publicité, aucune revente de données.
 
 Le bouton « Retrouver le DPE de ce bien » ouvre le site dans un nouvel onglet avec les critères de l'annonce dans le
@@ -91,7 +96,8 @@ fragment de l'adresse (après `#`), qui n'est pas transmis au serveur ; le site 
 son pied de page. Le bouton « Ouvrir dans Investir » fait de même (critères de l'annonce, hypothèses saisies et, si elle est précise,
 position de l'annonce, dans le fragment de l'adresse). Le bouton « Voir la vente dans DPE Finder » ouvre l'onglet Estimer du site
 centré sur la vente DVF retenue (position publique de la vente, dans le fragment de l'adresse) ; le site interroge alors lui-même le
-cadastre et DVF autour de cette vente.
+cadastre et DVF autour de cette vente. Pour les DPE probables, « Voir la fiche » ouvre la fiche du DPE sur le site (numéro du DPE dans
+le fragment de l'adresse) et « Voir tous les résultats » sa recherche avec les critères de l'annonce, comme « Analyse complète ».
 
 ## Autorisations demandées
 
@@ -104,13 +110,14 @@ cadastre et DVF autour de cette vente.
 
 Facultatives, demandées seulement quand vous activez la fonction (`optional_host_permissions`) :
 
+- `data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/` : DPE officiels probables.
 - `data.geopf.fr/wfs/` : comparaison au quartier IRIS.
 - `tabular-api.data.gouv.fr` et `loyerconforme.com` : section « Investir ».
 - `apicarto.ign.fr` et `app.dvf.etalab.gouv.fr` : recherche de la vente.
 
 Sans l'autorisation correspondante, l'extension ne fait aucune requête vers ces services (vérifié avant chaque requête). Sous Firefox,
 la déclaration de collecte de données indique « contenu des sites web » (`websiteContent`) : c'est l'envoi du code postal, du code
-INSEE, de la section cadastrale et de la position arrondie de l'annonce décrit ci-dessus.
+INSEE, de la section cadastrale, de la position arrondie et des critères DPE de l'annonce décrit ci-dessus.
 
 ## Contact
 

@@ -34,6 +34,8 @@ parseurs open source récents, sans reprise de leurs fichiers :
 
 | `pap-annonce.html` | **synthétique** (structure relevée sur une page publique PAP le 1er décembre 2026, aucune donnée reprise) | JSON-LD `Product` (sku `vente-400000001`, prix, surface, pièces, type, adresse avec rue fictive), étiquettes actives `.energy-indice` / `.ges-indice`, `.item-date`, plan `#carte_mappy[data-thunderforest]`, bloc fictif « annonces similaires » (autre DPE, ne doit jamais être lu) |
 
+| `ademe-dpe.json` | **synthétique** (format de réponse de l'API data-fair de l'ADEME, `dpe03existant/lines`) | 4 DPE fictifs à Vouvray (37210) pour l'annonce `lbc-annonce.html` : correspondance exacte (avec un complément nominatif à nettoyer), voisine, consommation incompatible (écartée), DPE d'avant le recalcul 2026 (valeur d'origine ≈ 181,8 kWh/m²/an) ; réponse simulée de l'essai Chromium (DPE probables) |
+
 `pap-annonce.html` est entièrement écrite pour les tests (id, prix, surface, rue, coordonnées, description et dates fictifs) : elle
 reproduit seulement la forme des éléments lus par `extension/content/adapters/pap.js`.
 

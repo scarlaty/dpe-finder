@@ -24,8 +24,8 @@ court (conditions d'utilisation des portails, droit des bases de données, citat
 
 **Aider à analyser l'annonce immobilière que vous consultez.** Toutes les fonctions portent sur l'annonce de vente ouverte par
 l'utilisateur sur Leboncoin, SeLoger ou PAP (ou sur les annonces affichées dans la page de résultats qu'il consulte) : prix comparé aux
-ventes publiques DVF, historique local des prix vus, republications probables, rendement locatif simulé, vente probable une fois
-publiée.
+ventes publiques DVF, historique local des prix vus, republications probables, DPE officiels probables du bien (base publique de
+l'ADEME), rendement locatif simulé, vente probable une fois publiée.
 
 ## Description courte (132 caractères au plus)
 
@@ -40,14 +40,16 @@ publiée.
 >   moitié centrale des ventes (25 % – 75 %), ajusté selon l'étiquette DPE ; et, en option, l'écart à la médiane du quartier (IRIS) ;
 > • l'historique des prix que vous avez vus, la baisse cumulée et l'ancienneté de l'annonce ;
 > • les republications probables (même DPE détaillé, même surface, même code postal) ;
+> • en option, les 1 à 3 DPE officiels les plus probables du bien (base publique de l'ADEME), avec un niveau de confiance et un lien
+>   vers leur fiche sur DPE Finder ;
 > • en option, une section « Investir » : loyer d'annonce estimé, plafond de l'encadrement des loyers, rendements et cash-flow simulés ;
 > • en option, la vente probable du bien une fois publiée dans DVF.
 >
 > Sur une page de résultats Leboncoin ou SeLoger, un badge sous chaque annonce donne l'écart à la médiane de la commune.
 >
 > Vie privée : l'extension lit la page que vous consultez ; aucune donnée n'est envoyée au portail ni à un tiers autre que les API
-> publiques listées dans la politique de confidentialité (API Géo de l'État et données du site DPE Finder ; en option, Géoplateforme
-> de l'IGN, data.gouv.fr, Loyer Conforme, cadastre de l'IGN, DVF d'Etalab). Historique gardé dans votre navigateur ; aucun compte,
+> publiques listées dans la politique de confidentialité (API Géo de l'État et données du site DPE Finder ; en option, ADEME,
+> Géoplateforme de l'IGN, data.gouv.fr, Loyer Conforme, cadastre de l'IGN, DVF d'Etalab). Historique gardé dans votre navigateur ; aucun compte,
 > aucune publicité, aucune mesure d'audience.
 >
 > Ce n'est pas une expertise : prix DVF hors honoraires, état du bien non pris en compte.
@@ -67,6 +69,7 @@ extensions.
 | `https://www.leboncoin.fr/*`, `https://www.seloger.com/*`, `https://www.pap.fr/*` (hôtes, script de contenu) | Lire l'annonce affichée par l'utilisateur (données déjà présentes dans la page) et afficher le panneau d'analyse ; suivre la navigation interne de ces sites (l'adresse change sans rechargement). Aucune requête n'est faite vers ces sites. |
 | `https://geo.api.gouv.fr/*` | API Géo de l'État : code postal de l'annonce → code INSEE de la commune. |
 | `https://scarlaty.github.io/dpe-finder/*` | Statistiques publiques par commune (ventes DVF) publiées par le site DPE Finder de l'auteur. Le chemin est restreint au site du projet (la CSP `connect-src` aussi). |
+| `https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/*` (facultative) | Fonction « DPE officiels probables » : critères de l'annonce affichée (code postal, type de bien, plages de surface, de consommation et d'émissions, étiquettes énergie et GES) → les 1 à 3 DPE publiés les plus proches (API publique de l'ADEME, base « DPE Logements existants », la même que le site DPE Finder ; requête et classement recopiés du site dans `lib/recherche.js`). Demandée seulement quand l'utilisateur coche la fonction (désactivée par défaut). Jamais l'adresse de l'annonce sur le portail, son identifiant ni son prix. Requêtes GET sans en-tête ajouté, sans cookie ni Referer ; 3 pages au plus par annonce, espacées d'au moins 1 s ; résultat gardé 24 h. Le navigateur ignore le chemin : la CSP `connect-src` restreint au jeu de données `dpe03existant`. |
 | `https://data.geopf.fr/wfs/*` (facultative) | Fonction « Comparer au quartier » : position arrondie (≈ 100 m) → quartier IRIS (service WFS public de l'IGN). Demandée seulement quand l'utilisateur coche la fonction. Le navigateur ignore le chemin d'une autorisation d'hôte : la CSP `connect-src https://data.geopf.fr/wfs/` restreint au service WFS. |
 | `https://tabular-api.data.gouv.fr/*` (facultative) | Section « Investir » : loyer d'annonce de la commune (Carte des loyers, data.gouv.fr ; code INSEE envoyé). Demandée seulement quand l'utilisateur coche la fonction. |
 | `https://loyerconforme.com/*` (facultative) | Section « Investir » : fichiers publics de l'encadrement des loyers (aucune donnée de l'annonce envoyée). Idem. |
@@ -86,7 +89,7 @@ Non demandés : `tabs`, `activeTab`, `scripting`, `webRequest`, `webNavigation`,
 | Localisation | Non (au sens de la position de l'utilisateur) | La position **de l'annonce** (arrondie à ≈ 100 m) est envoyée à l'IGN pour les fonctions facultatives « quartier » et « recherche de la vente » : à déclarer en « contenu du site web » ; jamais la position de l'utilisateur. |
 | Historique Web | Non | L'historique des annonces vues reste dans le navigateur (`storage.local`) ; il n'est jamais envoyé. |
 | Activité de l'utilisateur | Non | Aucune mesure d'audience, aucun clic enregistré. |
-| Contenu du site web | **Oui** | Code postal, code INSEE, section cadastrale et position arrondie de l'annonce consultée, envoyés aux API publiques listées, pour la fonctionnalité unique. |
+| Contenu du site web | **Oui** | Code postal, code INSEE, section cadastrale et position arrondie de l'annonce consultée, et (fonction facultative « DPE probables ») ses critères DPE (type, plages de surface, de consommation et d'émissions, étiquettes), envoyés aux API publiques listées, pour la fonctionnalité unique. |
 
 Attestations à cocher : données non vendues à des tiers ; non utilisées ni transférées pour des fins sans rapport avec l'objectif
 unique ; non utilisées pour déterminer la solvabilité ou accorder des prêts.
@@ -104,7 +107,7 @@ facultative déclarée à part : les fonctions facultatives envoient le même ty
   portails n'est nécessaire.
 - Fonctions facultatives : menu de l'extension → « Fonctions facultatives » ; cocher une case déclenche `permissions.request` pour les
   seuls hôtes concernés ; décocher appelle `permissions.remove`. Le service worker vérifie `permissions.contains` avant chaque requête
-  vers ces hôtes. La recherche de la vente est désactivée par défaut.
+  vers ces hôtes. La recherche de la vente et les DPE probables sont désactivés par défaut ; le panneau propose d'ouvrir le menu.
 - Le script de contenu n'effectue aucune requête réseau : tout passe par le service worker (`bg.js`), vers les seuls hôtes listés.
 - Le contenu des pages est inséré par `textContent` dans un Shadow DOM fermé (jamais `innerHTML`).
 - Les portails sont cités nommément pour désigner les sites pris en charge ; aucun logo ni élément graphique de ces sites.
@@ -116,6 +119,8 @@ facultative déclarée à part : les fonctions facultatives envoient le même ty
    d'annonceur).
 2. Même panneau avec la comparaison au quartier (« vs médiane quartier ») et la mention de la position arrondie.
 3. Historique : baisse de prix depuis la première visite, ancienneté, republication probable.
+3 bis. DPE officiels probables : un ou deux DPE avec leur niveau de confiance (adresse du DPE floutée), boutons « Voir la fiche » et
+   « Voir tous les résultats ».
 4. Section « Investir » ouverte (loyer, plafond d'encadrement, rendements, cash-flow).
 5. Page de résultats : badges « −12 % vs médiane commune » sous deux ou trois cartes (cartes floutées sauf le badge).
 6. Menu de l'extension : liste des annonces suivies et rubrique « Fonctions facultatives » (cases décochées, explications).

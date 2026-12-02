@@ -542,9 +542,10 @@ test("manifeste : permissions minimales, pas de code distant", () => {
   // Obligatoires : les portails lus, l'API Géo et les données du seul site DPE Finder (chemin restreint)
   assert.deepEqual([...manifest.host_permissions].sort(), ["https://geo.api.gouv.fr/*", "https://scarlaty.github.io/dpe-finder/*",
     "https://www.leboncoin.fr/*", "https://www.pap.fr/*", "https://www.seloger.com/*"]);
-  // Facultatives, demandées à l'usage (menu de l'extension) : Investir, quartier IRIS, recherche de la vente
+  // Facultatives, demandées à l'usage (menu de l'extension) : Investir, quartier IRIS, recherche de la vente, DPE probables (ADEME)
   assert.deepEqual([...manifest.optional_host_permissions].sort(), ["https://apicarto.ign.fr/*", "https://app.dvf.etalab.gouv.fr/*",
-    "https://data.geopf.fr/wfs/*", "https://loyerconforme.com/*", "https://tabular-api.data.gouv.fr/*"]);
+    "https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/*", "https://data.geopf.fr/wfs/*", "https://loyerconforme.com/*",
+    "https://tabular-api.data.gouv.fr/*"]);
   assert.equal(manifest.optional_permissions, undefined);
   assert.ok(!JSON.stringify(manifest).includes('"https://scarlaty.github.io/*"'));
   assert.equal(manifest.web_accessible_resources, undefined); // rien d'exposé aux pages

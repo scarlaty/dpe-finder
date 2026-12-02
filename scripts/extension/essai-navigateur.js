@@ -13,6 +13,9 @@
 // IRIS de l'annonce PAP (data.geopf.fr interrogé réellement), section « Investir », recherche de la vente ; adaptateur dégradé (page
 // sans __NEXT_DATA__) signalé et compté. Puis 2e lancement avec le manifeste réel (aucune autorisation facultative) : rien n'est
 // demandé à ces hôtes, le panneau propose l'accès et ouvre les réglages de l'extension sur la fonction demandée.
+// DPE officiels probables : l'API de l'ADEME (data.ademe.fr) est simulée dans la copie de l'extension (réponse figée
+// tests/fixtures/extension/ademe-dpe.json, journal des requêtes : adresse et options de fetch) ; une recherche sur le réseau réel est
+// faite à la fin, à titre d'information (non bloquante).
 "use strict";
 const fs = require("node:fs");
 const os = require("node:os");
@@ -37,8 +40,28 @@ function copieChrome({ accorder = true } = {}) {
   const m = manifestePour("chrome", JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")));
   if (accorder) { m.host_permissions = [...m.host_permissions, ...m.optional_host_permissions]; delete m.optional_host_permissions; }
   fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(m, null, 2));
+  // ADEME simulée dans le service worker de la copie (aucune modification de l'extension livrée)
+  const bg = path.join(dir, "bg.js");
+  fs.writeFileSync(bg, ADEME_SIMULEE(JSON.parse(fs.readFileSync(path.join(FX, "ademe-dpe.json"), "utf8"))) + fs.readFileSync(bg, "utf8"));
   return dir;
 }
+// Code ajouté en tête du service worker de la copie : toute requête vers data.ademe.fr reçoit la fixture (sauf pendant la
+// vérification sur le réseau réel, __dpefAdemeReel) ; adresse et options de fetch relevées dans __dpefAdeme.
+const ADEME_SIMULEE = fx => `// ESSAI : API de l'ADEME simulée (scripts/extension/essai-navigateur.js)
+(() => {
+  const vrai = globalThis.fetch.bind(globalThis), FX = ${JSON.stringify(fx)};
+  globalThis.__dpefAdeme = [];
+  globalThis.fetch = async (u, o) => {
+    const s = String(u);
+    if (s.startsWith("https://data.ademe.fr/") && !globalThis.__dpefAdemeReel) {
+      globalThis.__dpefAdeme.push({ url: s, headers: o && o.headers !== undefined ? JSON.stringify(o.headers) : null, method: (o && o.method) || "GET",
+        credentials: o && o.credentials, referrerPolicy: o && o.referrerPolicy });
+      return new Response(JSON.stringify(FX), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return vrai(u, o);
+  };
+})();
+`;
 
 // Pages servies à la place des portails. Variante « hostile » : ville piégée (balise et gestionnaire d'événement).
 function page(fichier, modif) {
@@ -261,6 +284,48 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
       }
     }
 
+    // 1 bis. DPE officiels probables (ADEME simulée : fixture) : bloc sous l'annonce lue, confiance, lien vers la fiche et vers tous les résultats
+    pan = await attendrePanneau(cdp1, p => /DPE officiels probables/.test(p.texte) && /Très probable/.test(p.texte), 20000);
+    const blocDpe = pan ? (pan.texte.match(/DPE officiels probables[^]*?Prix au m² et ventes DVF/) || [""])[0] : "";
+    if (process.env.DETAIL) console.log(blocDpe);
+    verifier(!!pan && /Annonce lue[^]*DPE officiels probables[^]*Prix au m² et ventes DVF/.test(pan.texte), "DPE probables : bloc placé sous l'annonce lue", pan && pan.texte.slice(0, 200));
+    verifier(/Très probable · meilleure correspondance \(score 100\/100\) 1 Rue Fictive 37210 Vouvray \(Appartement\) Etage 2 porte 21 DPE du 10\/05\/2024 · énergie D, GES B · 58 m² · 182 kWh\/m²\/an · 9 kg CO₂\/m²\/an/.test(blocDpe),
+      "DPE probables : meilleure correspondance (adresse, complément nettoyé, date, étiquettes, surface, consommation, émissions)", blocDpe.slice(0, 400));
+    verifier(!/Dupont/.test(blocDpe) && !/5 Rue Fictive/.test(blocDpe), "DPE probables : nom retiré du complément, DPE incompatible écarté");
+    verifier(/Très probable \(score 93\/100\) 7 Rue Fictive[^]*avant le recalcul 2026 \(181,8 kWh\/m²\/an, classe D\)[^]*Probable \(score 85\/100\) 3 Rue Fictive/.test(blocDpe),
+      "DPE probables : 2e et 3e candidats (scores du site), DPE d'avant le recalcul 2026 signalé", blocDpe);
+    verifier(/3 DPE compatibles dans la base ADEME ; 1 écarté/.test(blocDpe) && /pas une certitude/.test(blocDpe), "DPE probables : nombre de DPE compatibles et réserve", blocDpe.slice(-400));
+    verifier(!!pan && /critères de l'annonce \(code postal, type, surface, consommation, émissions, étiquettes\) à l'ADEME/.test(pan.texte), "DPE probables : envoi à l'ADEME déclaré au pied du panneau");
+    const jAdeme = await sw.evaluate(() => globalThis.__dpefAdeme || []);
+    const q0 = jAdeme[0] ? new URL(jAdeme[0].url) : null;
+    verifier(jAdeme.length === 1 && q0 && q0.origin + q0.pathname === "https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines"
+      && q0.searchParams.get("code_postal_ban_in") === "37210" && q0.searchParams.get("conso_5_usages_par_m2_ep_lte") === "183.5" && q0.searchParams.get("surface_habitable_logement_gte") === "56",
+      "DPE probables : une requête à l'ADEME avec les critères de l'annonce", JSON.stringify(jAdeme));
+    verifier(!!jAdeme[0] && jAdeme[0].headers === null && jAdeme[0].method === "GET" && jAdeme[0].credentials === "omit" && jAdeme[0].referrerPolicy === "no-referrer"
+      && !/leboncoin|3000000001|249900|Vouvray/.test(decodeURIComponent(jAdeme[0].url)), "DPE probables : requête simple (GET sans en-tête, sans cookie ni Referer), ni adresse ni identifiant ni prix de l'annonce", JSON.stringify(jAdeme[0]));
+    const bFiche = pan && pan.boutons.find(x => x.texte === "Voir la fiche");
+    if (bFiche) {
+      const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
+      await cliquer(cdp1, p1, bFiche.id, p => p.boutons.find(x => x.texte === "Voir la fiche")?.id);
+      const pf = await nouvelle;
+      await pf.waitForLoadState("domcontentloaded").catch(() => {});
+      verifier(pf.url() === "https://scarlaty.github.io/dpe-finder/#/bien/2337E0000001A", "DPE probables : « Voir la fiche » ouvre la fiche du site (#/bien/<n°>)", pf.url());
+      await pf.close();
+    } else verifier(false, "DPE probables : bouton « Voir la fiche »");
+    const bTous = pan && pan.boutons.find(x => x.texte === "Voir tous les résultats");
+    if (bTous) {
+      const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
+      await cliquer(cdp1, p1, bTous.id, p => p.boutons.find(x => x.texte === "Voir tous les résultats")?.id);
+      const pt = await nouvelle;
+      await pt.waitForLoadState("domcontentloaded").catch(() => {});
+      verifier(pt.url().startsWith("https://scarlaty.github.io/dpe-finder/#/dpe?loc=37210") && /conso=182/.test(pt.url()), "DPE probables : « Voir tous les résultats » ouvre la recherche du site", pt.url());
+      await pt.close();
+    } else verifier(false, "DPE probables : bouton « Voir tous les résultats »");
+    // Même annonce rechargée : résultat en cache, aucune nouvelle requête
+    await p1.reload();
+    pan = await attendrePanneau(cdp1, p => /Très probable/.test(p.texte), 15000);
+    verifier(!!pan && (await sw.evaluate(() => (globalThis.__dpefAdeme || []).length)) <= 1, "DPE probables : annonce rouverte → cache, pas de nouvelle requête");
+
     // 2. Navigation interne (SPA) : URL d'une autre annonce, __NEXT_DATA__ inchangé (périmé) ; l'affichage de la nouvelle annonce
     //    n'arrive que 2,5 s après le changement d'URL : l'ancienne annonce ne doit pas être lue sous le nouvel id.
     await p1.evaluate(() => history.pushState({}, "", "/ad/ventes_immobilieres/3999999999"));
@@ -399,7 +464,7 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     await pop.waitForFunction(() => document.querySelectorAll("#liste li").length === 5);
     verifier(true, "menu : suppression d'une annonce");
     // Fonctions facultatives : autorisations accordées pour l'essai, recherche de la vente activée à l'étape 4 ter
-    const coches = await pop.evaluate(() => ["#optIris", "#optInvestir", "#dvfActif"].map(s => document.querySelector(s).checked));
+    const coches = await pop.evaluate(() => ["#optDpe", "#optIris", "#optInvestir", "#dvfActif"].map(s => document.querySelector(s).checked));
     verifier(coches.every(Boolean), "menu : fonctions facultatives cochées (autorisations accordées, recherche de la vente activée)", JSON.stringify(coches));
     verifier(await pop.locator("#lectures").isHidden(), "menu : aucune lecture partielle comptée pour les pages normales");
 
@@ -486,6 +551,17 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
       verifier(cles2.join() === cles.join(), "commune hors encadrement : aucun filtrat téléchargé", cles2.join(", "));
     }
 
+    // DPE probables sur le réseau réel (information, non bloquant) : exemple du site (Lyon 3e, 1 DPE réel vérifié sur l'API), même
+    // requête et même classement que le panneau, sans cache.
+    const reel = await Promise.race([sw.evaluate(async () => {
+      globalThis.__dpefAdemeReel = true;
+      try {
+        const r = await bgdChercher(dpeCriteres({ cp: "69003", type: "appartement", surface: 32.5, conso: 531, gesVal: 21 }));
+        return { n: r.n, total: r.total, lus: r.lus, candidats: r.candidats.map(c => `${c.numero} ${c.conf ? c.conf.label : "–"} ${c.score} ${c.adresse}`) };
+      } catch (e) { return { erreur: String(e && e.message || e) }; } finally { globalThis.__dpefAdemeReel = false; }
+    }), pause(30000).then(() => ({ erreur: "délai de 30 s dépassé" }))]).catch(e => ({ erreur: String(e && e.message || e) }));
+    console.log(`INFO (non bloquant) DPE probables sur le réseau réel (API ADEME) : ${JSON.stringify(reel)}`);
+
     // L'interception (route.fulfill) répond à toute requête vers un portail : aucune ne sort sur le réseau.
     verifier(requetesPortails.length >= 3 && requetesPortails.every(p => p in PAGES), `requêtes vers les portails : uniquement les pages de fixtures, servies localement (${requetesPortails.length})`, requetesPortails.join(", "));
     verifier(erreurs.length === 0, "console sans erreur", erreurs.join(" | "));
@@ -532,7 +608,7 @@ async function essaiSansAutorisations() {
       return { opt, accordees: await Promise.all(opt.map(o => chrome.permissions.contains({ origins: [o] }))),
         obligatoires: await chrome.permissions.contains({ origins: chrome.runtime.getManifest().host_permissions }) };
     });
-    verifier(perms.opt.length === 5 && perms.accordees.every(x => !x) && perms.obligatoires, "installation neuve : hôtes obligatoires accordés, 5 hôtes facultatifs non accordés", JSON.stringify(perms));
+    verifier(perms.opt.length === 6 && perms.accordees.every(x => !x) && perms.obligatoires, "installation neuve : hôtes obligatoires accordés, 6 hôtes facultatifs non accordés", JSON.stringify(perms));
     // Section « Investir » laissée ouverte : elle propose l'autorisation au lieu de charger
     await sw.evaluate(async () => chrome.storage.local.set({ prefs: { investir: true } }));
     const p = await ctx.newPage();
@@ -549,11 +625,28 @@ async function essaiSansAutorisations() {
       await reg.waitForLoadState("domcontentloaded").catch(() => {});
       await reg.waitForFunction(() => document.querySelector("#fac-investir").classList.contains("demande"), null, { timeout: 5000 }).catch(() => {});
       const etat = await reg.evaluate(() => ({ demande: document.querySelector("#fac-investir").classList.contains("demande"),
-        coches: ["#optIris", "#optInvestir", "#dvfActif"].map(s => document.querySelector(s).checked), msg: document.querySelector("#msg").textContent }));
+        coches: ["#optDpe", "#optIris", "#optInvestir", "#dvfActif"].map(s => document.querySelector(s).checked), msg: document.querySelector("#msg").textContent }));
       verifier(reg.url() === `chrome-extension://${extId}/popup/popup.html?onglet=1&demande=investir` && etat.demande && etat.coches.every(c => !c),
         "« Autoriser… » : réglages ouverts sur la fonction demandée, fonctions facultatives décochées", `${reg.url()} ${JSON.stringify(etat)}`);
       await reg.close();
     } else verifier(false, "bouton « Autoriser la section Investir… »");
+    // DPE probables non autorisés : le bloc propose l'accès (réglages ouverts sur la fonction) et « Voir tous les résultats » ; aucune requête
+    pan = await attendrePanneau(cdp, x => /Afficher les DPE probables/.test(x.texte), 15000);
+    verifier(!!pan && /DPE officiels probables/.test(pan.texte) && /jamais l'annonce elle-même/.test(pan.texte) && pan.boutons.some(x => x.texte === "Voir tous les résultats")
+      && !/à l'ADEME \(DPE probables\)/.test(pan.texte), "sans autorisation : DPE probables proposés (bouton), rien d'envoyé à l'ADEME", pan && (pan.texte.match(/DPE officiels probables[^]*?Prix au m²/) || [""])[0]);
+    const bDpe = pan && pan.boutons.find(x => /Afficher les DPE probables/.test(x.texte));
+    if (bDpe) {
+      const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
+      await cliquer(cdp, p, bDpe.id, x => x.boutons.find(y => /Afficher les DPE probables/.test(y.texte))?.id);
+      const reg = await nouvelle;
+      await reg.waitForLoadState("domcontentloaded").catch(() => {});
+      await reg.waitForFunction(() => document.querySelector("#fac-dpe").classList.contains("demande"), null, { timeout: 5000 }).catch(() => {});
+      const etat = await reg.evaluate(() => ({ demande: document.querySelector("#fac-dpe").classList.contains("demande"), coche: document.querySelector("#optDpe").checked }));
+      verifier(reg.url() === `chrome-extension://${extId}/popup/popup.html?onglet=1&demande=dpe` && etat.demande && !etat.coche,
+        "« Afficher les DPE probables… » : réglages ouverts sur la fonction, case décochée", `${reg.url()} ${JSON.stringify(etat)}`);
+      await reg.close();
+    } else verifier(false, "bouton « Afficher les DPE probables… »");
+    verifier((await sw.evaluate(() => (globalThis.__dpefAdeme || []).length)) === 0, "sans autorisation : aucune requête vers l'ADEME");
     // PAP placée à la rue près : comparaison au quartier proposée, pas faite
     await p.goto("https://www.pap.fr/annonces/appartement-montreuil-93100-r400000001");
     pan = await attendrePanneau(cdp, x => /389 000 €/.test(x.texte) && /vs médiane commune|Trop peu de ventes/.test(x.texte) && !/Recherche du quartier/.test(x.texte), 30000);

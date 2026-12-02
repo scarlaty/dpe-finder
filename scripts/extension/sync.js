@@ -12,6 +12,8 @@
 // - lib/investir.js, lib/encadrement.js : extraits de même nature depuis js/investir.js et js/encadrement.js (section « Investir »
 //   du panneau : loyer estimé, rendements, cash-flow, encadrement des loyers).
 // - lib/dvf.js   : même principe, extraits de js/market.js (sections cadastrales, ventes DVF), chargés par l'arrière-plan seulement.
+// - lib/recherche.js : extraits de js/core.js, js/rules.js et js/search.js (requête ADEME, filtre, score et confiance des DPE),
+//   chargés par l'arrière-plan seulement (DPE officiels probables du panneau).
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -46,6 +48,21 @@ const COPIES = {
   "dvf.js": {
     description: "sections cadastrales autour d'un point, ventes DVF d'un seul logement",
     extraits: [["js/market.js", ["bboxCadastre", "geomBbox", "distToBbox", "sectionsFromFeatures", "DVF_ABSENT", "dvfIndisponible", "dv", "dn", "toSales", "carrezOf"]]],
+  },
+  // Arrière-plan seulement : DPE officiels probables de l'annonce (core/dpe.js, bg-dpe.js) — requête ADEME et classement du site
+  "recherche.js": {
+    description: "requête de la base ADEME des DPE (buildParams), filtre et score des correspondances, confiance, meilleure correspondance",
+    extraits: [
+      ["js/core.js", ["API", "FIELDS", "MAX"]],
+      ["js/rules.js", ["RULES_OUTREMER", "RULES_LETTRES", "rulesFmtDate", "rulesParseDate", "rulesNum", "rentalStatus", "dpeValidity",
+        "RULES_EP_SEUILS", "RULES_GES_SEUILS", "RULES_EP_SEUILS_ALT", "RULES_GES_SEUILS_ALT", "rulesAltitude", "etiquetteDouble", "rulesEpAvant",
+        "rulesPre2026", "rulesEtiqAvant", "avant2026", "consoCompatible", "etiqCompatible", "rowMatchesForm", "matchInfo", "scoreDpe",
+        "countCriteria", "confidence", "smallSurfaceNotice", "RULES_COMPL_VIDE", "RULES_COMPL_NOM", "RULES_MOTS_ADRESSE", "RULES_MARQUEURS_LIEU",
+        "RULES_NOMS_LIEUX", "RULES_MOTS_COURANTS", "RULES_ARTICLES", "RULES_PARTICULES", "rulesSansAccent", "RULES_COUPURE", "RULES_NUM_INDICATION",
+        "rulesComplNettoye", "RULES_COMPL_REF", "RULES_COMPL_BAT", "rulesMots", "complementParts"]],
+      ["js/search.js", ["SEARCH_SELECT", "numFr", "consoRange", "needsClientFilter", "SRCH_MSG_LOC", "buildParams", "SRCH_RAYONS", "SRCH_RAYON_DEF",
+        "SRCH_GEO_KEYS", "srchCoord", "srchGeoClean", "srchGeoParam", "prep", "srchMeilleur"]],
+    ],
   },
 };
 
