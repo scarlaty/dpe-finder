@@ -160,6 +160,8 @@ async function attendrePanneau(cdp, cond, ms = 15000) {
   while (Date.now() - t0 < ms) { p = await panneau(cdp); if (p && cond(p)) return p; await pause(300); }
   return p;
 }
+// Comparaison avec la commune terminée (réponse « marche » reçue, donc code INSEE déjà écrit dans l'historique par le service worker).
+const marcheFini = p => /Prix au m² et ventes DVF/.test(p.texte) && !/Chargement des ventes/.test(p.texte);
 // Le nœud « touche » (désigné par CDP) est-il le nœud « cible » ou l'un de ses descendants (traversée des racines fantômes) ?
 async function contient(cdp, cible, touche) {
   if (cible === touche) return true;
@@ -236,7 +238,7 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     const p1 = await ctx.newPage();
     const cdp1 = await ctx.newCDPSession(p1);
     await p1.goto("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000001");
-    let pan = await attendrePanneau(cdp1, p => /Prix au m² et ventes DVF/.test(p.texte) && !/Chargement des ventes/.test(p.texte));
+    let pan = await attendrePanneau(cdp1, marcheFini);
     verifier(!!pan, "panneau affiché sur l'annonce Leboncoin");
     if (pan) {
       verifier(pan.mode === "closed", "Shadow DOM fermé", pan.mode);
@@ -336,7 +338,13 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
       document.querySelector('[data-qa-id="criteria_item_square"]').textContent = "Surface habitable 120 m²";
       document.querySelector('[data-qa-id="criteria_item_real_estate_type"]').textContent = "Type de bien Maison";
     });
-    pan = await attendrePanneau(cdp1, p => /310 000 €/.test(p.texte), 12000);
+    // Plafond d'attente (rendu dès que la condition est remplie) : le script de contenu relit l'affichage jusqu'à 11,2 s après le
+    // début de l'analyse (ETAPES de content/detect.js), qui commence jusqu'à 1,4 s après le changement d'URL, puis attend la réponse
+    // « prefs » puis « vu » du service worker (avant et après la lecture). Avec 12 s comptées depuis le changement d'affichage, une
+    // lecture faite à la 4e étape (affichage retardé par la charge) ne laissait qu'environ 8 s à ces réponses : panneau resté sur
+    // « Lecture de l'annonce… », historique pas encore écrit. Atténuation seulement : sur un poste très chargé, des réponses du
+    // service worker retardées de plusieurs secondes, et une fois d'environ 60 s (5 navigateurs en parallèle), ont été observées.
+    pan = await attendrePanneau(cdp1, p => /310 000 €/.test(p.texte), 30000);
     verifier(!!pan && /310 000 €/.test(pan.texte) && /120 m²/.test(pan.texte) && /affichage/.test(pan.texte), "SPA : panneau refait pour la nouvelle annonce, lu dans l'affichage", pan && pan.texte.slice(0, 300));
     verifier(!!pan && !/remontée/.test(pan.texte) && !/26\/04\/2025/.test(pan.texte), "SPA : aucune donnée du JSON périmé (dates de l'annonce précédente)");
     const spa = await sw.evaluate(async () => (await chrome.storage.local.get("historique")).historique.annonces["lbc:3999999999"]);
@@ -360,6 +368,16 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     verifier(!!pan && /89 m²/.test(pan.texte), "SeLoger ancien format lu");
 
     // 4 bis. Pages de résultats : badges « position vs marché » et historique, sans écriture dans l'historique
+    // Avant la capture : comparaison avec la commune terminée sur les annonces ouvertes. Le service worker répond à « marche » après
+    // avoir écrit dans l'historique le code INSEE validé (réseau réel : geo.api.gouv.fr) ; sans cette attente, cette écriture des
+    // étapes 2 à 4 pouvait arriver après la capture et passer pour une écriture des pages de résultats.
+    for (const [cdp, quoi] of [[cdp1, "Leboncoin (SPA)"], [cdp3, "SeLoger nouveau format"], [cdp4, "SeLoger ancien format"]]) {
+      const p = await attendrePanneau(cdp, marcheFini, 30000);
+      verifier(!!p && marcheFini(p), `${quoi} : comparaison avec la commune terminée avant les pages de résultats`, p && p.texte.slice(0, 300));
+    }
+    // SeLoger ancien format : code INSEE validé gardé sous la clé de l'entrée (référence du JSON), pas sous l'id de l'URL
+    const slAncien = await sw.evaluate(async () => (await chrome.storage.local.get("historique")).historique.annonces["seloger:26TESTANCN01"]);
+    verifier(!!slAncien && slAncien.insee === "97411", "SeLoger ancien format : code INSEE validé gardé dans l'historique", JSON.stringify(slAncien && slAncien.insee));
     const histoAvant = JSON.stringify(await sw.evaluate(async () => (await chrome.storage.local.get("historique")).historique));
     const p5 = await ctx.newPage();
     const cdp5 = await ctx.newCDPSession(p5);
@@ -412,7 +430,15 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     verifier(sb.badges.length === 4 && sb.badges.every(b => b.idCarte !== "classified-card-26TESTLIST04"), "SeLoger, résultats : 4 cartes annotées (identifiants contradictoires et location ignorés)",
       sb.badges.map(b => b.idCarte + " " + b.href).join(", "));
     verifier(sb.badges.some(b => b.idCarte === "classified-card-26TESTLIST03" && /270000003\.htm/.test(b.href)), "SeLoger : lien ancien format rattaché par legacyId");
-    verifier(JSON.stringify(await sw.evaluate(async () => (await chrome.storage.local.get("historique")).historique)) === histoAvant, "pages de résultats : historique inchangé (lecture seule)");
+    const histoApres = JSON.stringify(await sw.evaluate(async () => (await chrome.storage.local.get("historique")).historique));
+    // En cas d'écart : annonces ajoutées, retirées ou modifiées (diagnostic)
+    const ecartHisto = () => {
+      const a = JSON.parse(histoAvant).annonces, b = JSON.parse(histoApres).annonces, diff = (x, y) => JSON.stringify(x) !== JSON.stringify(y);
+      const champs = k => Object.fromEntries(Object.keys({ ...a[k], ...b[k] }).filter(c => diff(a[k][c], b[k][c])).map(c => [c, [a[k][c], b[k][c]]]));
+      return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => diff(a[k], b[k]))
+        .map(k => `${k} : ${!a[k] ? "ajoutée" : !b[k] ? "retirée" : JSON.stringify(champs(k))}`).join(" ; ");
+    };
+    verifier(histoApres === histoAvant, "pages de résultats : historique inchangé (lecture seule)", histoApres === histoAvant ? "" : ecartHisto());
     if (process.env.CAPTURE_LISTE) await p5.screenshot({ path: process.env.CAPTURE_LISTE });
     await p5.close(); await p6.close();
 
@@ -421,7 +447,7 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     const pPap = await ctx.newPage();
     const cdpPap = await ctx.newCDPSession(pPap);
     await pPap.goto("https://www.pap.fr/annonces/appartement-montreuil-93100-r400000001");
-    pan = await attendrePanneau(cdpPap, p => /389 000 €/.test(p.texte) && /Prix au m² et ventes DVF/.test(p.texte) && !/Chargement des ventes/.test(p.texte));
+    pan = await attendrePanneau(cdpPap, p => /389 000 €/.test(p.texte) && marcheFini(p));
     verifier(!!pan && /61 m²/.test(pan.texte) && /C \(132 kWh/.test(pan.texte) && /A \(4 kg/.test(pan.texte) && /Montreuil \(93100\)/.test(pan.texte), "PAP : annonce lue (prix, surface, DPE et GES)", pan && pan.texte.slice(0, 400));
     verifier(!!pan && !/480 kWh|classe G/.test(pan.texte), "PAP : bloc « annonces similaires » ignoré");
     verifier(!!pan && /Recherche de la vente dans DVF/.test(pan.texte) && /6 mois/.test(pan.texte), "PAP : recherche de la vente DVF annoncée, délai de publication expliqué", pan && pan.texte.match(/Historique[^]*$/)?.[0]);
@@ -478,9 +504,13 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     await pDeg.reload();
     pan = await attendrePanneau(cdpDeg, p => /Lecture partielle/.test(p.texte));
     await pop.reload(); await pop.waitForSelector("#liste li");
-    await pop.waitForFunction(() => !document.querySelector("#lectures").hidden, null, { timeout: 5000 }).catch(() => {});
+    // Le menu affiche le compteur à la réponse « lectures » du service worker : plafond large (rendu dès l'affichage), un poste chargé
+    // pouvant retarder cette réponse de plusieurs secondes.
+    await pop.waitForFunction(() => !document.querySelector("#lectures").hidden, null, { timeout: 20000 }).catch(() => {});
     const lect = await pop.locator("#lectures-texte").innerText().catch(() => "");
-    verifier(/Lectures partielles .*: Leboncoin 1 \(dernière le \d\d\/\d\d\/\d{4}\)\. Compteur local, rien n'est envoyé\./.test(lect), "menu : compteur local des lectures partielles (une fois par annonce)", lect);
+    const okLect = /Lectures partielles .*: Leboncoin 1 \(dernière le \d\d\/\d\d\/\d{4}\)\. Compteur local, rien n'est envoyé\./.test(lect);
+    verifier(okLect, "menu : compteur local des lectures partielles (une fois par annonce)",
+      okLect ? "" : `menu : « ${lect} » ; stocké : ${await sw.evaluate(async () => JSON.stringify((await chrome.storage.local.get("lecturesPartielles")).lecturesPartielles)).catch(e => "illisible : " + e.message)}`);
     await pDeg.close();
     verifier(await pop.locator("#autorisation").isHidden(), "autorisations d'hôte accordées");
 

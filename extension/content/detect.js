@@ -156,7 +156,10 @@
     // DPE officiels probables (content/dpe.js) : demandés au service worker sans attendre la comparaison avec la commune.
     if (typeof ExtDpe !== "undefined") ExtDpe.demarrer(vue, { valide, rendre: () => ExtPanneau.rendre(vue, actions) });
     ExtPanneau.rendre(vue, actions);
-    const m = await envoyer({ t: "marche", annonce: { cp: a.cp, ville: a.ville, insee: inseeIndice }, cle }); // cle : code INSEE validé gardé dans l'historique
+    // cleHisto : clé de l'entrée enregistrée (code INSEE validé gardé dans l'historique). Elle peut différer de la clé de l'URL :
+    // SeLoger ancien format (id de l'URL ≠ référence du JSON, qui sert de clé).
+    const cleHisto = vue.histo && vue.histo.entree && typeof vue.histo.entree.cle === "string" ? vue.histo.entree.cle : `${a.site}:${a.id}`;
+    const m = await envoyer({ t: "marche", annonce: { cp: a.cp, ville: a.ville, insee: inseeIndice }, cle: cleHisto });
     if (!valide()) return;
     if (!m) vue.marche = { erreur: "indisponible", message: "Données de la commune indisponibles." };
     else if (m.erreur) vue.marche = m;
