@@ -108,7 +108,15 @@ const ORIGINE = "<origine>";
 const entetesEntree = (e, origine) => (e.acao ? { "access-control-allow-origin": e.acao === ORIGINE ? origine : e.acao } : {});
 // Ajout (ou remplacement, même clé exacte) d'une réponse dans le magasin en mémoire ; corps volumineux écrits dans corps/.
 // acao : en-tête Access-Control-Allow-Origin de la réponse réelle (absent : non enregistré, la réponse rejouée n'en aura pas).
-function ajouterEntree(dir, magasin, { m, u, s, t, acao, corps }) {
+// avecOrigine : la requête portait un en-tête Origin (fetch / XHR, script crossorigin). Une même URL peut aussi être demandée sans
+// Origin (image, script sans crossorigin, téléchargement Node des extraits d'encadrement), réponse souvent sans en-tête CORS : la
+// réponse à une requête AVEC Origin (celle que CORS juge) n'est jamais remplacée par une réponse sans Origin, quel que soit l'ordre
+// des requêtes à l'enregistrement. Rend l'entrée retenue.
+const avecOrigineVues = new WeakSet(); // entrées du magasin en mémoire enregistrées pour une requête avec Origin
+function ajouterEntree(dir, magasin, { m, u, s, t, acao, corps, avecOrigine = false }) {
+  const t0 = cleTexte(cleRequete(m, u));
+  const i = magasin.entrees.findIndex(x => cleTexte(cleRequete(x.m, x.u)) === t0);
+  if (i >= 0 && !avecOrigine && avecOrigineVues.has(magasin.entrees[i])) return magasin.entrees[i];
   const texte = /^text\/|json|csv|javascript|css|xml/i.test(t || "");
   let buf = corps;
   // Scripts et feuilles de style du CDN jamais modifiés : octets exacts (intégrité SRI vérifiée par le navigateur).
@@ -123,9 +131,9 @@ function ajouterEntree(dir, magasin, { m, u, s, t, acao, corps }) {
     fs.writeFileSync(path.join(dir, "corps", e.f), buf);
   } else if (texte) e.b = buf.toString("utf8");
   else { e.b = buf.toString("base64"); e.enc = "base64"; }
-  const t0 = cleTexte(cleRequete(m, u));
-  const i = magasin.entrees.findIndex(x => cleTexte(cleRequete(x.m, x.u)) === t0);
+  if (avecOrigine) avecOrigineVues.add(e);
   if (i >= 0) magasin.entrees[i] = e; else magasin.entrees.push(e);
+  return e;
 }
 // Écriture du magasin (entrées triées) et suppression des corps devenus orphelins.
 function ecrireMagasin(dir, magasin) {
@@ -137,4 +145,55 @@ function ecrireMagasin(dir, magasin) {
   if (fs.existsSync(dc)) for (const f of fs.readdirSync(dc)) if (!utiles.has(f)) fs.unlinkSync(path.join(dc, f));
 }
 
-module.exports = { cleRequete, cleTexte, chercher, reduire, enregistrementsCsv, estImageSimulee, lireMagasin, corpsEntree, entetesEntree, ORIGINE, ajouterEntree, ecrireMagasin, PNG_1PX, MAX_RESULTATS, MAX_MUTATIONS, TERRITOIRES };
+// ---------- Requêtes CORS « simples » (sans preflight) ----------
+// Une requête vers un autre domaine déclenche une requête préalable OPTIONS (preflight) si sa méthode n'est pas GET / HEAD / POST ou
+// si la page ajoute un en-tête hors de la liste « CORS-safelisted » (Fetch, § 2.2.2) : la plupart des API publiques appelées
+// (ADEME, Géoplateforme, tabular-api, Loyer Conforme…) ne répondent pas au preflight, et Playwright, quand les requêtes sont
+// interceptées, l'accepte lui-même en silence. scripts/qa/ui.js classe donc chaque requête externe avec raisonsPreflight.
+//
+// En-têtes posés par le navigateur, jamais par la page (noms interdits de Fetch, préfixes sec- et proxy-, user-agent) : ignorés.
+const ENTETES_NAVIGATEUR = new Set(["accept-charset", "accept-encoding", "access-control-request-headers", "access-control-request-method",
+  "connection", "content-length", "cookie", "cookie2", "date", "dnt", "expect", "host", "keep-alive", "origin", "referer", "set-cookie",
+  "te", "trailer", "transfer-encoding", "upgrade", "via", "user-agent"]);
+const entetePoseParNavigateur = nom => ENTETES_NAVIGATEUR.has(nom) || /^(sec|proxy)-/.test(nom);
+const OCTET_NON_SUR = /[\x00-\x08\x0a-\x1f"():<>?@[\\\]{}\x7f]/;
+const TYPES_SIMPLES = ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"];
+// Valeur d'un en-tête de la liste « CORS-safelisted » acceptée sans preflight (null : nom hors liste).
+function enteteSimple(nom, valeur) {
+  const v = String(valeur == null ? "" : valeur);
+  if (v.length > 128) return false;
+  switch (nom) {
+    case "accept": return !OCTET_NON_SUR.test(v);
+    case "accept-language": case "content-language": return /^[0-9A-Za-z *,\-.;=]*$/.test(v);
+    case "content-type": return !OCTET_NON_SUR.test(v) && TYPES_SIMPLES.includes(v.split(";")[0].trim().toLowerCase());
+    case "range": return /^bytes=\d+-\d*$/.test(v.trim());
+    default: return null;
+  }
+}
+// Raisons pour lesquelles une requête (méthode, en-têtes { nom: valeur }) déclencherait un preflight ; [] : requête simple.
+function raisonsPreflight(methode, entetes = {}) {
+  const out = [];
+  const m = String(methode || "GET").toUpperCase();
+  if (!["GET", "HEAD", "POST"].includes(m)) out.push(`méthode ${m}`);
+  let cumul = 0; // Fetch : valeurs des en-têtes « safelisted » limitées à 1024 octets au total
+  for (const [n, v] of Object.entries(entetes || {})) {
+    const nom = n.toLowerCase();
+    if (entetePoseParNavigateur(nom)) continue;
+    const s = enteteSimple(nom, v);
+    if (s === null) out.push(`en-tête ${nom}`);
+    else if (!s) out.push(`en-tête ${nom}: ${String(v).slice(0, 60)}`);
+    else cumul += String(v == null ? "" : v).length;
+  }
+  if (cumul > 1024) out.push(`en-têtes « safelisted » de ${cumul} octets (> 1024)`);
+  return out;
+}
+// Preflights attendus (aucun aujourd'hui) : { hote: RegExp, raison: RegExp, pourquoi }. Une requête non simple vers un domaine tiers
+// absent de cette liste fait échouer la suite ; une entrée de la liste jamais observée aussi (liste tenue à jour).
+const PREFLIGHTS_PREVUS = [];
+const preflightPrevu = (url, raison, prevus = PREFLIGHTS_PREVUS) => {
+  const hote = new URL(url).host;
+  return prevus.find(p => p.hote.test(hote) && p.raison.test(raison)) || null;
+};
+
+module.exports = { cleRequete, cleTexte, chercher, reduire, enregistrementsCsv, estImageSimulee, lireMagasin, corpsEntree, entetesEntree, ORIGINE, ajouterEntree, ecrireMagasin, PNG_1PX,
+  raisonsPreflight, enteteSimple, entetePoseParNavigateur, PREFLIGHTS_PREVUS, preflightPrevu, MAX_RESULTATS, MAX_MUTATIONS, TERRITOIRES };
