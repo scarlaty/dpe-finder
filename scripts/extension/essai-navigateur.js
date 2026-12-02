@@ -6,7 +6,8 @@
 // apicarto.ign.fr et app.dvf.etalab.gouv.fr (recherche de la vente DVF d'une annonce suivie fictive : quelques requêtes).
 //   PLAYWRIGHT_CORE=<chemin du module playwright-core> [CHROMIUM=<chemin de chrome.exe>] node scripts/extension/essai-navigateur.js [--visible]
 // Vérifie : panneau affiché (Shadow DOM fermé lu par CDP), données lues, historique et baisse de prix, navigation interne (SPA),
-// contenu hostile inséré comme texte, bouton vers le site, menu (liste, suppression), absence d'erreur dans la console ; pages de
+// contenu hostile inséré comme texte, bouton « Retrouver le DPE de ce bien » (visible sans défiler, et dans l'en-tête du panneau
+// replié ; CAPTURE, CAPTURE_REPLIE : captures d'écran), menu (liste, suppression), absence d'erreur dans la console ; pages de
 // résultats (Leboncoin, SeLoger) : badges marché et historique, carte ajoutée (défilement), carte réutilisée, option désactivée.
 // Autorisations facultatives (optional_host_permissions) accordées d'avance dans la copie de l'extension (voir copieChrome) : quartier
 // IRIS de l'annonce PAP (data.geopf.fr interrogé réellement), section « Investir », recherche de la vente ; adaptateur dégradé (page
@@ -58,8 +59,19 @@ const PAGES = {
   // Pages de résultats de recherche (badges)
   "/recherche": () => page("lbc-recherche.html"),
   "/classified-search": () => page("sl-recherche.html"),
+  "/recherche/achat/immobilier/ile-de-france/paris-75015/ad08fr00001": () => page("sl-recherche.html"), // adresse des résultats depuis déc. 2026
   "/annonces/appartement-montreuil-93100-r400000001": () => page("pap-annonce.html"),
 };
+// Page lente simulée (paramètre « essai-lent » de l'adresse, essai 7 bis) : ressources /__lent/… servies après LENT_MS.
+// « script » : feuille de style et script différé (retardent DOMContentLoaded ; la feuille, attendue 1,5 s au plus par detect.js avant
+// la première lecture) et image (retarde load) ; « image » : image seulement.
+const LENT_MS = 8000;
+const GIF = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+function avecLent(h, mode) {
+  if (!mode) return h;
+  if (mode === "script") h = h.replace("</head>", '<link rel="stylesheet" href="/__lent/style.css"><script defer src="/__lent/script.js"></script></head>');
+  return h.replace("</body>", '<img src="/__lent/image.gif" alt=""></body>');
+}
 // Annonce suivie fictive à Gentilly (position arrondie, 1re publication il y a plus de 4 mois) : la recherche de sa vente interroge
 // réellement apicarto.ign.fr et app.dvf.etalab.gouv.fr (données publiques ; résultat selon les ventes publiées).
 const SUIVIE_DVF = { cle: "pap:400000077", site: "pap", id: "400000077", url: "https://www.pap.fr/annonces/appartement-gentilly-94250-r400000077",
@@ -213,16 +225,41 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
       verifier(/remontée ou mise à jour le 05\/06\/2026/.test(pan.texte), "remontée signalée (index_date)");
       verifier((/[−+]?\d+ % vs médiane commune \(toute la commune de /.test(pan.texte) && /25 % à 75 % : /.test(pan.texte)) || /Trop peu de ventes|Pas de données/.test(pan.texte),
         "comparaison avec la commune : écart nommé « vs médiane commune » et moitié centrale des ventes", pan.texte.match(/Prix au m² et ventes[^]*?Historique/)?.[0]);
-      const b = pan.boutons.find(x => /Analyse complète/.test(x.texte));
-      verifier(!!b, "bouton « Analyse complète dans DPE Finder »");
+      const b = pan.boutons.find(x => x.texte === "Retrouver le DPE de ce bien");
+      verifier(!!b, "bouton « Retrouver le DPE de ce bien »");
       if (b) {
+        // Visible sans défiler : boîte du bouton comprise dans la zone visible du contenu du panneau (non défilé) et dans la fenêtre
+        const yMinMax = async id => { const { model } = await cdp1.send("DOM.getBoxModel", { backendNodeId: id }); const ys = model.border.filter((_, i) => i % 2); return [Math.min(...ys), Math.max(...ys)]; };
+        const vis = await Promise.all([yMinMax(b.id), yMinMax(pan.parId["dpef-c"])]).catch(e => e);
+        verifier(Array.isArray(vis) && vis[0][0] >= vis[1][0] && vis[0][1] <= vis[1][1] && vis[0][1] <= 900,
+          "bouton « Retrouver le DPE de ce bien » visible sans défiler le panneau", JSON.stringify(vis && vis.message || vis));
         if (process.env.CAPTURE) { await p1.screenshot({ path: process.env.CAPTURE }); console.log(pan.texte); }
         const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
-        await cliquer(cdp1, p1, b.id, p => p.boutons.find(x => /Analyse complète/.test(x.texte))?.id);
+        await cliquer(cdp1, p1, b.id, p => p.boutons.find(x => x.texte === "Retrouver le DPE de ce bien")?.id);
         const p2 = await nouvelle;
         await p2.waitForLoadState("domcontentloaded").catch(() => {});
         verifier(p2.url().startsWith("https://scarlaty.github.io/dpe-finder/#/dpe?loc=37210"), "nouvel onglet DPE Finder prérempli", p2.url());
         await p2.close();
+        // Panneau replié (préférence mémorisée) : le bouton reste dans l'en-tête ; puis redéplié pour la suite de l'essai
+        try {
+          const repl = (await panneau(cdp1)).boutons.find(x => x.texte === "▾");
+          if (repl) await cliquer(cdp1, p1, repl.id);
+          const panR = await attendrePanneau(cdp1, p => p.boutons.some(x => x.texte === "▴"), 5000);
+          verifier(!!panR && !/Annonce lue/.test(panR.texte) && panR.boutons.some(x => x.texte === "Retrouver le DPE de ce bien"),
+            "panneau replié : bouton « Retrouver le DPE de ce bien » dans l'en-tête", panR && panR.boutons.map(x => x.texte).join(" | "));
+          if (process.env.CAPTURE_REPLIE) await p1.screenshot({ path: process.env.CAPTURE_REPLIE });
+          const depl = panR && panR.boutons.find(x => x.texte === "▴");
+          if (depl) await cliquer(cdp1, p1, depl.id);
+          verifier(!!await attendrePanneau(cdp1, p => /Annonce lue/.test(p.texte), 5000), "panneau redéplié");
+        } finally {
+          // Repli mémorisé dans les préférences : remis à false quoi qu'il arrive (les étapes suivantes relisent les préférences)
+          const replie = await sw.evaluate(async () => {
+            const { prefs = {} } = await chrome.storage.local.get("prefs");
+            await chrome.storage.local.set({ prefs: { ...prefs, replie: false } });
+            return (await chrome.storage.local.get("prefs")).prefs.replie;
+          });
+          verifier(replie === false, "préférence « replié » remise à false", String(replie));
+        }
       }
     }
 
@@ -323,7 +360,7 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     // SeLoger
     const p6 = await ctx.newPage();
     const cdp6 = await ctx.newCDPSession(p6);
-    await p6.goto("https://www.seloger.com/classified-search?distributionTypes=Buy&estateTypes=Apartment");
+    await p6.goto("https://www.seloger.com/recherche/achat/immobilier/ile-de-france/paris-75015/ad08fr00001"); // ancienne adresse : tests unitaires
     const sb = await attendreBadges(cdp6, b => b.length >= 4 && b.every(x => !/comparaison…/.test(x.texte)));
     verifier(sb.badges.length === 4 && sb.badges.every(b => b.idCarte !== "classified-card-26TESTLIST04"), "SeLoger, résultats : 4 cartes annotées (identifiants contradictoires et location ignorés)",
       sb.badges.map(b => b.idCarte + " " + b.href).join(", "));
@@ -506,8 +543,11 @@ async function essaiSansAutorisations() {
   const erreurs = [];
   try {
     await ctx.route(/^https:\/\/(www\.)?(leboncoin\.fr|seloger\.com|pap\.fr)\//, route => {
-      const f = PAGES[new URL(route.request().url()).pathname];
-      if (f && route.request().resourceType() === "document") return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: f() });
+      const u = new URL(route.request().url());
+      if (u.pathname.startsWith("/__lent/")) return pause(LENT_MS).then(() => route.fulfill(u.pathname.endsWith(".js") ? { status: 200, contentType: "text/javascript", body: "" }
+        : u.pathname.endsWith(".css") ? { status: 200, contentType: "text/css", body: "" } : { status: 200, contentType: "image/gif", body: GIF })).catch(() => {}); // page fermée entre-temps
+      const f = PAGES[u.pathname];
+      if (f && route.request().resourceType() === "document") return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: avecLent(f(), u.searchParams.get("essai-lent")) });
       return route.fulfill({ status: 404, body: "" });
     });
     let [sw] = ctx.serviceWorkers();
@@ -552,6 +592,31 @@ async function essaiSansAutorisations() {
       && !/Géoplateforme \(quartier/.test(pan.texte), "sans autorisation : quartier proposé (pas de requête), recherche de la vente non annoncée", pan && pan.texte.slice(0, 900));
     const s = await sw.evaluate(async () => chrome.storage.local.get(null));
     verifier(!Object.keys(s).some(k => /^investir/.test(k)) && !s.dvfLot, "sans autorisation : ni cache Investir ni lot DVF", Object.keys(s).join(", "));
+    // 7 bis. Page lente (connexion lente, publicités) : scripts injectés à « document_start », lecture dès la fin de l'analyse HTML.
+    //  - annonce : feuille de style et script différé lents (DOMContentLoaded retardé de LENT_MS ; lecture après 1,5 s d'attente
+    //    de la feuille) et image lente (load retardé) → panneau affiché et annonce
+    //    lue avant DOMContentLoaded (à « document_idle » comme à « document_end », Chrome attend DOMContentLoaded) ;
+    //    résultats : image lente seulement (load retardé) → badges insérés avant load (2 s après DOMContentLoaded, un temps mort et 1 s sans mutation).
+    const pl = await ctx.newPage();
+    const cdpl = await ctx.newCDPSession(pl);
+    let t0 = Date.now();
+    await pl.goto("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000001?essai-lent=script", { waitUntil: "commit" });
+    const lue = x => !!x && /249 900 €/.test(x.texte) && /58 m²/.test(x.texte);
+    pan = await attendrePanneau(cdpl, lue, LENT_MS - 2000);
+    let dt = Date.now() - t0;
+    const okPan = lue(pan); // attendrePanneau rend le dernier panneau lu, même si la condition n'est pas remplie
+    let etat = await pl.evaluate(() => ({ etat: document.readyState, dcl: performance.getEntriesByType("navigation")[0].domContentLoadedEventStart }));
+    verifier(okPan && etat.etat === "interactive" && etat.dcl === 0, "page lente : panneau affiché et annonce lue avant DOMContentLoaded et load",
+      `${dt} ms, ${JSON.stringify(etat)}${okPan ? "" : ` (panneau : ${pan ? pan.texte.slice(0, 200) : "absent"})`}`);
+    if (okPan) console.log(`    (annonce lue ${dt} ms après le début de la navigation ; ressources lentes : ${LENT_MS} ms)`);
+    t0 = Date.now();
+    await pl.goto("https://www.leboncoin.fr/recherche?category=9&locations=Tours&essai-lent=image", { waitUntil: "commit" });
+    const lbl = await attendreBadges(cdpl, x => x.length >= 7, LENT_MS - 2000);
+    dt = Date.now() - t0;
+    etat = await pl.evaluate(() => document.readyState);
+    verifier(lbl.badges.length === 7 && etat !== "complete", "page lente : badges des résultats insérés avant load", `${dt} ms, ${lbl.badges.length} badges, ${etat}`);
+    if (lbl.badges.length) console.log(`    (badges insérés ${dt} ms après le début de la navigation)`);
+    await pl.close();
     verifier(erreurs.length === 0, "console sans erreur (sans autorisations)", erreurs.join(" | "));
   } catch (e) {
     verifier(false, "déroulement de l'essai sans autorisations", e.stack || String(e));

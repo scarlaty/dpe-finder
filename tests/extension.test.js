@@ -408,6 +408,105 @@ test("liens vers le site : #/estimer relu par estParseQuery, #/dpe avec les cham
   assert.equal(A.extLienAutorise("javascript:alert(1)"), false);
 });
 
+// Panneau (content/panel.js) rendu dans un DOM minimal : « Retrouver le DPE de ce bien » juste après « Annonce lue », désactivé avec
+// la raison sans code postal, et dans l'en-tête du panneau replié.
+function panneauFactice() {
+  class Node { constructor() { this.parentNode = null; } get textContent() { return ""; } }
+  class Txt extends Node { constructor(t) { super(); this.t = t; } get textContent() { return this.t; } }
+  class El extends Node {
+    constructor(tag) { super(); this.tagName = tag.toUpperCase(); this.enfants = []; this.attrs = {}; this.ecouteurs = {}; this.classes = new Set(); }
+    setAttribute(k, v) { this.attrs[k] = String(v); if (k === "class") this.classes = new Set(String(v).split(/\s+/)); }
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+    hasAttribute(k) { return k in this.attrs; }
+    append(...n) { for (const x of n) { x.parentNode = this; this.enfants.push(x); } }
+    replaceChildren(...n) { this.enfants = []; this.append(...n); }
+    get childElementCount() { return this.enfants.filter(x => x instanceof El).length; }
+    get classList() { const c = this.classes; return { toggle: (k, f) => (f ? c.add(k) : c.delete(k)), contains: k => c.has(k) }; }
+    addEventListener(t, f) { (this.ecouteurs[t] = this.ecouteurs[t] || []).push(f); }
+    click() { if (!this.hasAttribute("disabled")) for (const f of this.ecouteurs.click || []) f(); }
+    get textContent() { return this.enfants.map(x => x.textContent).join(""); }
+    attachShadow() { return new El("#shadow"); }
+    // Seul sélecteur du panneau : « .t button[aria-controls] » (focus après repli / dépli)
+    querySelector(sel) {
+      assert.equal(sel, ".t button[aria-controls]");
+      return this.tous(x => x.classes.has("t")).flatMap(t => t.tous(x => x.tagName === "BUTTON" && x.hasAttribute("aria-controls")))[0] || null;
+    }
+    focus() { panneau.focusee = this; }
+    remove() {}
+    get isConnected() { return true; }
+    tous(pred, out = []) { for (const x of this.enfants) if (x instanceof El) { if (pred(x)) out.push(x); x.tous(pred, out); } return out; }
+  }
+  const document = { createElement: t => new El(t), createTextNode: t => new Txt(t), documentElement: new El("html") };
+  const ctx = vm.createContext({ document, Node, CSSStyleSheet: class { constructor() { throw new Error("absent"); } }, URLSearchParams, Intl, Date, console });
+  for (const f of ["core/annonce.js", "content/panel.js"]) vm.runInContext(fs.readFileSync(path.join(EXT, f), "utf8"), ctx, { filename: f });
+  const panneau = vm.runInContext("ExtPanneau", ctx);
+  return panneau;
+}
+test("panneau : bouton « Retrouver le DPE de ce bien » en haut, désactivé sans code postal, dans l'en-tête replié", () => {
+  const P = panneauFactice();
+  const ouverts = [];
+  const actions = { ouvrir: u => ouverts.push(u), replier() {}, fermer() {}, relire() {}, autoriser() {} };
+  const a = { site: "lbc", id: "1", prix: 249900, surface: 58, type: "appartement", dpe: "D", conso: 182, ges: "B", gesVal: 9, cp: "37210", ville: "Vouvray", confiance: "bonne", sources: {} };
+  const libelle = "Retrouver le DPE de ce bien";
+  const bouton = () => P.boite.tous(x => x.tagName === "BUTTON" && x.textContent === libelle);
+  // Déplié : bouton principal juste après le bloc « Annonce lue », avant « Prix au m² et ventes DVF » ; « Estimer » à côté
+  P.replie = false;
+  P.rendre({ annonce: a }, actions);
+  let [b] = bouton();
+  assert.ok(b, "bouton présent");
+  assert.equal(bouton().length, 1);
+  const ordre = P.boite.enfants[1].enfants;
+  const iBtns = ordre.indexOf(b.parentNode), iMarche = ordre.findIndex(x => x.tagName === "H3" && /Prix au m²/.test(x.textContent));
+  assert.equal(ordre[0].textContent, "Annonce lue");
+  assert.ok(iBtns > 0 && iBtns < iMarche, "après « Annonce lue », avant le marché");
+  assert.ok(ordre.slice(1, iBtns).every(x => x.tagName !== "H3"), "aucune autre section avant le bouton");
+  assert.deepEqual(b.parentNode.enfants.map(x => x.textContent), [libelle, "Estimer"]);
+  assert.ok(b.classes.has("prim") && !b.hasAttribute("disabled"));
+  assert.match(b.getAttribute("title"), /nouvel onglet/); assert.match(b.getAttribute("title"), /ADEME/);
+  b.click();
+  assert.deepEqual(ouverts, [A.extLienRecherche(a)]);
+  assert.ok(ouverts[0].includes("#/dpe?loc=37210"));
+  assert.ok(!P.boite.tous(x => /Analyse complète/.test(x.textContent)).length, "ancien libellé retiré");
+  // Sans code postal : bouton désactivé, raison visible et reliée au bouton ; aucun lien ouvert au clic
+  P.rendre({ annonce: { ...a, cp: undefined } }, actions);
+  [b] = bouton();
+  assert.ok(b && b.hasAttribute("disabled"), "désactivé");
+  const raison = P.boite.tous(x => x.getAttribute("id") === b.getAttribute("aria-describedby"));
+  assert.equal(raison.length, 1);
+  assert.match(raison[0].textContent, /Code postal non lu/);
+  assert.equal(b.getAttribute("title"), raison[0].textContent);
+  b.click();
+  assert.equal(ouverts.length, 1);
+  // Replié : bouton dans l'en-tête, avant les boutons Déplier et Masquer ; contenu non rendu
+  P.replie = true;
+  P.rendre({ annonce: a }, actions);
+  [b] = bouton();
+  const t = P.boite.enfants[0];
+  assert.ok(b && b.parentNode === t, "dans l'en-tête");
+  assert.deepEqual(t.enfants.map(x => x.textContent), ["DPE Finder", libelle, "▴", "×"]);
+  assert.equal(P.boite.enfants[1].enfants.length, 0);
+  b.click();
+  assert.equal(ouverts.length, 2);
+  // Repli / dépli au clic : le focus revient sur le bouton Déplier / Replier (pas sur « Retrouver », premier bouton de l'en-tête)
+  const btnRepli = () => P.boite.enfants[0].enfants.find(x => x.getAttribute("aria-controls") === "dpef-c");
+  btnRepli().click();
+  assert.equal(P.replie, false);
+  assert.equal(P.focusee && P.focusee.textContent, "▾");
+  btnRepli().click();
+  assert.equal(P.replie, true);
+  assert.equal(P.focusee && P.focusee.textContent, "▴");
+  // Replié sans code postal : rien d'inactif dans l'en-tête (la raison est donnée panneau déplié)
+  P.rendre({ annonce: { ...a, cp: undefined } }, actions);
+  assert.equal(bouton().length, 0);
+  assert.deepEqual(P.boite.enfants[0].enfants.map(x => x.textContent), ["DPE Finder", "▴", "×"]);
+  // Annonce pas encore lue : pas de bouton (replié ou déplié)
+  P.rendre({ annonce: null }, actions);
+  assert.equal(bouton().length, 0);
+  P.replie = false;
+  P.rendre({ annonce: null, message: "Lecture de l'annonce…" }, actions);
+  assert.equal(bouton().length, 0);
+});
+
 // ---------------------------------------------------------------------------
 const manifest = JSON.parse(fs.readFileSync(path.join(EXT, "manifest.json"), "utf8"));
 
@@ -583,4 +682,49 @@ test("historique : GES différents → pas de « bien similaire » ; dates futur
     prix: [{ j: "2026-01-01", p: 300000 }, { j: "2099-01-01", p: 100000 }] });
   assert.deepEqual(e.prix, [{ j: "2026-01-01", p: 300000 }]);
   assert.equal(e.datePub, undefined); assert.equal(e.dateMaj, undefined);
+});
+
+// Scripts de contenu chargés dans un document factice encore en cours d'analyse HTML (readyState « loading ») : tout accès au DOM
+// ou à window autre que l'état et les écouteurs est relevé (le document serait incomplet : données intégrées absentes).
+function contenuPendantAnalyse(href) {
+  const ecouteurs = {}, envois = [], acces = [];
+  const etat = { readyState: "loading", visibilityState: "visible" };
+  const ecoute = { addEventListener: (t, f) => { (ecouteurs[t] = ecouteurs[t] || []).push(f); },
+    removeEventListener: (t, f) => { ecouteurs[t] = (ecouteurs[t] || []).filter(g => g !== f); } };
+  const piege = (nom, permis) => new Proxy({}, { get: (_, k) => {
+    if (k in permis) return permis[k];
+    if (etat.readyState === "loading") { acces.push(`${nom}.${String(k)}`); return undefined; }
+    return k === "querySelectorAll" || k === "getElementsByTagName" ? () => [] : k === "querySelector" || k === "getElementById" ? () => null : undefined;
+  } });
+  const doc = piege("document", new Proxy(ecoute, { has: (o, k) => k in o || k in etat, get: (o, k) => k in etat ? etat[k] : o[k] }));
+  const ctx = vm.createContext({
+    URL, URLSearchParams, Intl, console, document: doc, location: { href }, window: piege("window", { addEventListener() {} }),
+    performance: { getEntriesByType: () => [] }, setInterval: () => 0, setTimeout: () => 0, clearTimeout() {},
+    chrome: { runtime: { sendMessage: m => { envois.push(m && m.t); return new Promise(() => {}); }, onMessage: { addListener() {} } } },
+  });
+  for (const f of manifest.content_scripts[0].js) vm.runInContext(fs.readFileSync(path.join(EXT, f), "utf8"), ctx, { filename: f });
+  const declencher = t => { for (const f of [...(ecouteurs[t] || [])]) f(); };
+  return { ctx, etat, envois, acces, declencher };
+}
+
+test("injection à document_start : rien n'est lu ni affiché avant la fin de l'analyse HTML, départ à readyState « interactive »", () => {
+  assert.equal(manifest.content_scripts[0].run_at, "document_start");
+  const { ctx, etat, envois, acces, declencher } = contenuPendantAnalyse("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000001");
+  // Pendant l'analyse HTML : aucun accès au DOM ; seule la préférence de la section « Investir » est demandée (content/investir.js)
+  assert.deepEqual(acces, []); assert.deepEqual(envois, ["prefs"]);
+  etat.readyState = "interactive"; declencher("readystatechange");
+  assert.deepEqual(envois, ["prefs", "prefs"]); // analyse de l'annonce lancée (préférences lues avant le panneau « Lecture de l'annonce… »)
+  declencher("DOMContentLoaded"); etat.readyState = "complete"; declencher("readystatechange");
+  assert.deepEqual(envois, ["prefs", "prefs"]); // une seule fois
+  // Injection tardive (document déjà analysé) : départ immédiat
+  let n = 0;
+  vm.runInContext("extDomPret", ctx)(() => n++);
+  assert.equal(n, 1);
+});
+
+test("injection à document_start, page de résultats : badges sans accès au DOM avant la fin de l'analyse HTML", () => {
+  const { etat, envois, acces, declencher } = contenuPendantAnalyse("https://www.leboncoin.fr/recherche?category=9&locations=Tours");
+  assert.deepEqual(acces, []); assert.deepEqual(envois, ["prefs"]); // préférence « Investir » seulement
+  etat.readyState = "interactive"; declencher("readystatechange");
+  assert.deepEqual(acces, []); assert.deepEqual(envois, ["prefs", "prefs"]); // préférence des badges lue une fois le HTML analysé
 });

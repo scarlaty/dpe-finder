@@ -37,11 +37,13 @@ Sur une annonce de vente **Leboncoin**, **SeLoger** ou **PAP** que vous consulte
   époque de construction lue sur l'annonce, sinon fourchette ou choix ; arrêté en vigueur ou échu, statut juridique daté), rendements
   brut et net, cash-flow avant impôt avec hypothèses éditables (apport, taux, durée, charges, taxe foncière ; défauts datés du site),
   bouton **« Ouvrir dans Investir »** (`#/investir?…` prérempli). Voir [docs/lots/ext-renta-panneau.md](../docs/lots/ext-renta-panneau.md) ;
-- un bouton **« Analyse complète dans DPE Finder »** (recherche du DPE, `#/dpe?loc=…&surf=…&conso=…`) et un bouton **« Estimer »**
-  (`#/estimer?…&prix=…`, adresse à préciser), ouverts dans un nouvel onglet.
+- en haut du panneau, juste après « Annonce lue » (visibles sans défiler), un bouton **« Retrouver le DPE de ce bien »** (recherche
+  des DPE de l'ADEME avec les critères de l'annonce, `#/dpe?loc=…&surf=…&conso=…`) et, à côté, un bouton **« Estimer »**
+  (`#/estimer?…&prix=…`, adresse à préciser), ouverts dans un nouvel onglet. Panneau replié, « Retrouver le DPE de ce bien » reste
+  dans l'en-tête. Sans code postal lu sur l'annonce, il est affiché désactivé, avec la raison (panneau déplié seulement).
 
 Sur une **page de résultats** de recherche immobilière (Leboncoin : `/recherche` sans catégorie ou catégorie 9,
-`/c/ventes_immobilieres…`, `/cl/ventes_immobilieres…` ; SeLoger : `/classified-search`, `/list.htm`,
+`/c/ventes_immobilieres…`, `/cl/ventes_immobilieres…` ; SeLoger : `/classified-search`, `/list.htm`, `/recherche/achat/…`,
 `/immobilier/achat/…`), chaque annonce de vente affichée reçoit, sous sa carte, des **badges** discrets :
 
 - **écart à la médiane de la commune** : « −12 % vs médiane commune », « +8 % vs médiane commune » ou « données insuffisantes »,
@@ -152,7 +154,7 @@ envoyés à des API publiques).
 | `content/panel.js` | panneau en Shadow DOM **fermé**, contenu inséré par `textContent` uniquement (les pages ne sont pas fiables) |
 | `content/liste.js` | pages de résultats (pur) : données intégrées de la liste (Leboncoin `__NEXT_DATA__` → `searchData.ads` ; SeLoger `__UFRN_FETCHER__` → `classifiedsData`), repli sur l'affichage des cartes, rattachement carte ↔ annonce par l'id du lien, textes des badges |
 | `content/badges.js` | badges des pages de résultats : cartes (`MutationObserver`, au plus un parcours toutes les 500 ms, 300 cartes au plus), Shadow DOM fermé par carte, comparaison mutualisée par commune (12 communes au plus par page, 4 requêtes en parallèle au plus, via le message `marche`), historique par lot (message `histoListe`, lecture seule), option du menu (le service worker prévient les onglets des portails ; pas d'écoute du stockage dans les pages) |
-| `content/detect.js` | détection de l'annonce, navigation interne (message du service worker, `popstate`, `<title>`, contrôle de l'URL chaque seconde, anti-rebond), lectures répétées jusqu'à stabilisation |
+| `content/detect.js` | scripts de contenu injectés à `document_start` : départ dès la fin de l'analyse HTML (`readyState` « interactive », `extDomPret` de `panel.js`), sans attendre les scripts différés de la page (`DOMContentLoaded`) ni ses images, cadres et publicités (`load`) ; feuilles de style attendues 1,5 s au plus avant la première lecture (`innerText`) ; détection de l'annonce, navigation interne (message du service worker, `popstate`, `<title>`, contrôle de l'URL chaque seconde, anti-rebond), lectures répétées jusqu'à stabilisation |
 | `lib/parse.js`, `lib/site.js`, `lib/investir.js`, `lib/encadrement.js` | **copies générées** des modules purs du site (`js/parse.js`, extraits de `js/estimer.js`, `js/verdict.js`, `js/valeurverte.js`, `js/investir.js`, `js/encadrement.js`) : ne pas modifier, lancer `node scripts/extension/sync.js` après un changement de `js/` (un test échoue sinon) |
 | `popup/` | menu de l'extension (ouvert aussi dans un onglet : import sous Firefox, `?demande=` depuis le panneau) : historique, fonctions facultatives et leurs autorisations, compteur des lectures partielles |
 
@@ -199,8 +201,15 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
   liste sur plus de 12 communes : les suivantes sont « données insuffisantes ». Pas de DPE dans la plupart des listes : comparaison
   sans ajustement, et « vue sous une autre annonce » en pratique impossible (consommation et émissions absentes des listes).
   SeLoger après navigation interne : une carte au lien ancien format (n° legacy) et à l'id nouveau format, absente des données
-  intégrées, n'est pas annotée (identifiants non vérifiables). Badges insérés dans les cartes des portails (après le chargement de
-  la page) : non vérifié sur les vraies pages (hydratation React, mise en page) — essai manuel à faire avant publication. Pas de
+  intégrées, n'est pas annotée (identifiants non vérifiables). Badges insérés dans les cartes des portails, au premier des deux : 800 ms
+  après le chargement de la page (`load`), ou, page lente, 2 s après `DOMContentLoaded` puis au premier temps mort du fil principal
+  (`requestIdleCallback`, 3 s au plus) suivant 1 s sans ajout ni retrait de nœud — hydratation supposée terminée : non vérifié sur
+  les vraies pages (hydratation React, mise en page) — essai manuel à faire avant publication (connexion lente émulée, console de
+  la page sans erreur d'hydratation). Injection à `document_start` : panneau ajouté à `<html>` avant l'exécution des scripts de la
+  page (sans risque pour Leboncoin, racine `#__next` ; SeLoger à vérifier) ; environ 240 Ko de scripts évalués avant l'analyse de
+  chaque page des portails (+25 à 50 ms sur `domInteractive` mesurés sous Chromium de bureau). L'essai navigateur
+  (`scripts/extension/essai-navigateur.js`) n'utilise que Chromium : Firefox (`document_start`, `readystatechange`,
+  `requestIdleCallback` dans un script de contenu) reste à essayer à la main. Pas de
   badges sur les pages de résultats de PAP (non prises en charge).
 - Vente DVF : seulement pour les annonces placées à la rue près (Leboncoin avec adresse, PAP ; pas SeLoger, placé au quartier) ;
   « correspondance probable » seulement (un bien voisin de même type et de surface proche peut être pris pour celui de l'annonce ;
