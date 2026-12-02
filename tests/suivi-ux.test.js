@@ -202,7 +202,7 @@ test("onglet Marché : une seule fourchette visible en mode simple, les autres r
   assert.match(lire("js/verdict.js"), /mkMajEstimation\(/);
 });
 
-test("verdict : ajustement et repères repliés sur la fiche seulement (vue Estimer inchangée)", () => {
+test("verdict : ajustement et repères repliés seulement sur demande (option replier : fiche et vue Estimer)", () => {
   const calc = EST.estCalcul([1, 2, 3, 4, 5].map(i => ({ poids: 1, m2Now: 3000 + 100 * i })), 60);
   const GR = { AC: { n: 100, med: 4500, p25: 4000, p75: 5000 }, DE: { n: 500, med: 4100, p25: 3600, p75: 4600 }, FG: { n: 80, med: 3700, p25: 3200, p75: 4200 },
     tous: { n: 680, med: 4150, p25: 3650, p75: 4650 }, modele: { n: 680, nAC: 100, nDE: 500, nFG: 80, bAC: 0.08, bFG: -0.1, vAC: 0.0004, vFG: 0.0009,
@@ -210,9 +210,9 @@ test("verdict : ajustement et repères repliés sur la fiche seulement (vue Esti
   const adj = EST.estChoisirAjustement("F", null, { groupes: GR, source: "agrégats" });
   assert.equal(adj.statut, "ok");
   const plat = VD.verdictAjustementHtml(adj, calc, { appliquer: true, idChk: "x" });
-  // Vue Estimer : ordre d'origine (source, case, estimation ajustée, écart brut, méthode)
+  // Sans replier : ordre d'origine (source, case, estimation ajustée, écart brut, méthode)
   assert.ok(plat.indexOf("vdsrc") < plat.indexOf('id="x"') && plat.indexOf('id="x"') < plat.indexOf("vdadjkpi") && plat.indexOf("vdadjkpi") < plat.indexOf("vdbrut"));
-  assert.ok(!/<details/.test(plat), "Estimer : rien de replié");
+  assert.ok(!/<details/.test(plat), "sans replier : rien de replié");
   // Sous Node, mdetHtml n'est pas global : replier sans module retombe sur l'affichage complet
   assert.equal(VD.verdictAjustementHtml(adj, calc, { appliquer: true, idChk: "x", replier: true }), plat);
   globalThis.mdetHtml = G.mdetHtml;
