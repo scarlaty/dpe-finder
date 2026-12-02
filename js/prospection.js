@@ -39,7 +39,7 @@ function proNormLoc(v) {
   }
   return out.join(",");
 }
-// Étiquettes : lettres A à G uniques, dans l'ordre alphabétique (accepte « F,G », « FG », un tableau).
+// Étiquettes : lettres A à G uniques, dans l'ordre alphabétique (accepte « F,G », « FG », un tableau) ; [] = toutes (aucun filtre).
 function proNormEtiq(v) {
   const s = (Array.isArray(v) ? v.join("") : String(v ?? "")).toUpperCase();
   const l = [...PRO_LETTRES].filter(x => s.includes(x));
@@ -265,7 +265,9 @@ function proCreateStore(storage) {
       const raw = storage.getItem(PRO_KEY);
       if (raw == null) return [];
       const v = JSON.parse(raw);
-      return Array.isArray(v) ? v.map(proCleanSaved).filter(Boolean).slice(0, PRO_SAVED_MAX) : null;
+      // Dédoublonnage par hash : deux entrées anciennes (« A…G » et « sans filtre ») ont désormais le même hash ; la première est gardée.
+      const vus = new Set();
+      return Array.isArray(v) ? v.map(proCleanSaved).filter(s => s && !vus.has(s.hash) && vus.add(s.hash)).slice(0, PRO_SAVED_MAX) : null;
     } catch { return null; }
   };
   const first = read();
@@ -474,6 +476,7 @@ if (typeof document !== "undefined") {
     const st = proFormState(), err = proValidateLoc(st.loc);
     if (err) { formErreurs(form, [{ champ: "proLoc", message: err }], { resume: "proLocErr" }); return; }
     const hash = proBuildHash(st);
+    proSetEtiq(st.etiq); // cases resynchronisées (aucune case cochée → les 7) quel que soit le chemin ci-dessous
     if (location.hash === hash) proRun(st, hash); // même lien : le routeur ne se déclenche pas, on relance la recherche
     else location.hash = hash;
   }

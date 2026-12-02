@@ -161,6 +161,15 @@ test("nom par défaut", () => {
   assert.equal(P.proDefaultName({ loc: "69" }), "69 · 30 jours");
 });
 
+test("stockage : entrées anciennes « A…G » et « sans filtre » dédoublonnées à la lecture (même hash)", () => {
+  const st = fakeStorage();
+  st.setItem(P.PRO_KEY, JSON.stringify([
+    { id: "p1", name: "Toutes", d: { loc: "69003", jours: 30, etiq: [..."ABCDEFG"] }, seen: "2026-11-01" },
+    { id: "p2", name: "Sans filtre", d: { loc: "69003", jours: 30 }, seen: "2026-11-02" },
+    { id: "p3", name: "Passoires", d: { loc: "69003", jours: 30, etiq: ["F", "G"] }, seen: "2026-11-02" }]));
+  assert.deepEqual(P.proCreateStore(st).list().map(s => s.id), ["p1", "p3"]);
+});
+
 test("stockage : ajout, doublon, renommage, consultation, suppression", () => {
   const st = fakeStorage();
   const s = P.proCreateStore(st);
