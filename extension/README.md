@@ -37,8 +37,10 @@ Sur une annonce de vente **Leboncoin**, **SeLoger** ou **PAP** que vous consulte
   époque de construction lue sur l'annonce, sinon fourchette ou choix ; arrêté en vigueur ou échu, statut juridique daté), rendements
   brut et net, cash-flow avant impôt avec hypothèses éditables (apport, taux, durée, charges, taxe foncière ; défauts datés du site),
   bouton **« Ouvrir dans Investir »** (`#/investir?…` prérempli). Voir [docs/lots/ext-renta-panneau.md](../docs/lots/ext-renta-panneau.md) ;
-- un bouton **« Analyse complète dans DPE Finder »** (recherche du DPE, `#/dpe?loc=…&surf=…&conso=…`) et un bouton **« Estimer »**
-  (`#/estimer?…&prix=…`, adresse à préciser), ouverts dans un nouvel onglet.
+- en haut du panneau, juste après « Annonce lue » (visibles sans défiler), un bouton **« Retrouver le DPE de ce bien »** (recherche
+  des DPE de l'ADEME avec les critères de l'annonce, `#/dpe?loc=…&surf=…&conso=…`) et, à côté, un bouton **« Estimer »**
+  (`#/estimer?…&prix=…`, adresse à préciser), ouverts dans un nouvel onglet. Panneau replié, « Retrouver le DPE de ce bien » reste
+  dans l'en-tête. Sans code postal lu sur l'annonce, il est affiché désactivé, avec la raison (panneau déplié seulement).
 
 Sur une **page de résultats** de recherche immobilière (Leboncoin : `/recherche` sans catégorie ou catégorie 9,
 `/c/ventes_immobilieres…`, `/cl/ventes_immobilieres…` ; SeLoger : `/classified-search`, `/list.htm`, `/recherche/achat/…`,
