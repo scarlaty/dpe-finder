@@ -17,6 +17,10 @@
 // (un correctif du site n'est pas bloqué par un tiers, et le navigateur se replie sur la source).
 // Code 3 : source injoignable (réseau, HTTP, corps interrompu) — site publié sans extraits. Code 1 : autre erreur (bogue du script).
 // Un millésime dont le nombre de lignes diffère de nb_loyers (arretes.csv) n'est pas précalculé (le navigateur fait la même vérification).
+// Zonage sans aucune unité dans zonages.geojson (Grenoble) : listé dans `zonages_absents` du fichier de territoire ; le navigateur le
+// tient alors pour vide sans relire zonages.geojson (1,6 Mo) à la source. Des géométries publiées depuis par la source sont prises
+// en compte à la génération suivante (mensuelle, ou à chaque publication du site), comme toute correction de valeurs.
+// Date de référence (choix des millésimes) : jour civil à Paris (Europe/Paris), indépendant du fuseau du poste ; genere_le en UTC.
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -68,10 +72,28 @@ function arretesRetenus(arretes, territoire, date) {
 // Même lecture qu'encNum (js/encadrement.js, non exportée) : virgule décimale tolérée, null si illisible.
 const nombre = v => { if (v == null || v === "") return null; const x = Number(String(v).replace(",", ".")); return Number.isFinite(x) ? x : null; };
 const empreinte = s => crypto.createHash("sha256").update(s).digest("hex").slice(0, 12);
+// Jour civil à Paris (AAAA-MM-JJ) d'un instant, quel que soit le fuseau du poste (runner en UTC, poste de développement…).
+const FORMAT_PARIS = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" });
+function jourParis(instant = new Date()) {
+  const p = Object.fromEntries(FORMAT_PARIS.formatToParts(instant).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+// Date de référence : chaîne AAAA-MM-JJ telle quelle, instant (Date) ramené au jour civil à Paris ; autre valeur → erreur (pas de
+// repli silencieux sur l'horloge du poste).
+function jourReference(date) {
+  if (date instanceof Date && Number.isFinite(date.getTime())) return jourParis(date);
+  const m = typeof date === "string" ? date.match(/^(\d{4})-(\d{2})-(\d{2})$/) : null;
+  if (m) { // jour qui existe (2026-02-31 refusé)
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    if (d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]) return date;
+  }
+  throw new Error(`date de référence invalide : ${date} (attendu AAAA-MM-JJ)`);
+}
 
 // Construction (pure) des extraits. textes : { "communes.csv", "arretes.csv", "loyers-reference.csv", "zonages.geojson" } (texte brut).
-// → { index, fichiers: { "<territoire>.json": texte } }.
+// date : AAAA-MM-JJ ou instant (jour civil à Paris). → { index, fichiers: { "<territoire>.json": texte } }.
 function construire(textes, { date = new Date(), genereLe = new Date().toISOString(), limites = LIMITES } = {}) {
+  date = jourReference(date);
   for (const nom of Object.keys(ENTETES)) verifierEntete(nom, textes[nom]);
   const communes = E.encParseCsv(textes["communes.csv"]);
   const arretes = E.encParseCsv(textes["arretes.csv"]);
@@ -85,7 +107,7 @@ function construire(textes, { date = new Date(), genereLe = new Date().toISOStri
   const connus = new Set(communes.map(c => c.territoire));
   const inconnus = territoires.filter(t => !connus.has(t));
   if (inconnus.length) throw new GardeFou(`arretes.csv : territoires absents de communes.csv (${inconnus.join(", ")})`);
-  const index = { format: FORMAT, genere_le: genereLe, date_reference: E.encIso(date), source: PAGE_SOURCE, attribution: E.ENC_ATTRIBUTION,
+  const index = { format: FORMAT, genere_le: genereLe, date_reference: date, source: PAGE_SOURCE, attribution: E.ENC_ATTRIBUTION,
     licence: "ODbL-1.0", licence_url: "https://opendatacommons.org/licenses/odbl/1-0/", notice: "NOTICE.txt", territoires: {} };
   const fichiers = {};
   let total = 0;
@@ -113,6 +135,9 @@ function construire(textes, { date = new Date(), genereLe = new Date().toISOStri
       if (a.zonage && !Object.hasOwn(doc.zonages, a.zonage)) doc.zonages[a.zonage] = E.encFiltrerZonage(geo, t, a.zonage);
     }
     if (!millesimes.length) continue;
+    // Zonages sans unité à la source : déclarés comme tels (le navigateur ne relit pas zonages.geojson pour les trouver vides).
+    const absents = Object.keys(doc.zonages).filter(z => !doc.zonages[z].length).sort();
+    if (absents.length) doc.zonages_absents = absents;
     const texte = JSON.stringify(doc);
     const octets = Buffer.byteLength(texte);
     if (octets > limites.octetsParFichier) throw new GardeFou(`${t}.json : ${(octets / 1048576).toFixed(2)} Mo (limite ${limites.octetsParFichier / 1048576} Mo)`);
@@ -141,11 +166,12 @@ Les contenus individuels (valeurs des arrêtés) relèvent de leurs auteurs ; se
 Transformation appliquée (aucune valeur modifiée) :
 - loyers-reference.csv : lignes du territoire et des millésimes retenus, colonnes ${E.ENC_COLS.join(", ")} ;
 - zonages.geojson : unités (propriétés et géométries inchangées) des zonages des arrêtés retenus ;
-- millésimes retenus : l'arrêté applicable au ${index.date_reference} et ceux qui ne sont pas terminés.
+- millésimes retenus : l'arrêté applicable au ${index.date_reference} (jour civil à Paris) et ceux qui ne sont pas terminés ;
+- zonage sans aucune unité dans zonages.geojson : liste vide, déclarée dans « zonages_absents ».
 Code de la transformation : scripts/encadrement/extraits.js du dépôt https://github.com/scarlaty/dpe-finder
 (fonctions encFiltrerLoyers et encFiltrerZonage de js/encadrement.js).
 
-Généré le ${index.genere_le}. Fichiers : index.json (liste), <territoire>.json (extrait par territoire).
+Généré le ${index.genere_le} (UTC). Fichiers : index.json (liste), <territoire>.json (extrait par territoire).
 `;
 }
 
@@ -168,8 +194,15 @@ async function telecharger(nom) {
 async function principal(argv) {
   const sortie = argv[0];
   if (!sortie) throw new Error("usage : node scripts/encadrement/extraits.js <sortie> [--source <dossier>] [--date AAAA-MM-JJ]");
-  const opt = k => { const i = argv.indexOf(k); return i > 0 ? argv[i + 1] : null; };
-  const dossier = opt("--source"), date = opt("--date") || E.encIso(new Date());
+  // Option présente sans valeur (fin de ligne ou option suivante) : erreur, pas de valeur par défaut silencieuse.
+  const opt = k => {
+    const i = argv.indexOf(k);
+    if (i <= 0) return null;
+    const v = argv[i + 1];
+    if (v == null || v === "" || v.startsWith("--")) throw new Error(`${k} sans valeur`);
+    return v;
+  };
+  const dossier = opt("--source"), d = opt("--date"), date = d == null ? jourParis(new Date()) : jourReference(d);
   const noms = [...Object.keys(ENTETES), "zonages.geojson"];
   const textes = {};
   for (const n of noms) textes[n] = dossier ? fs.readFileSync(path.join(dossier, n), "utf8") : await telecharger(n);
@@ -191,4 +224,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { ENTETES, LIMITES, FORMAT, verifierEntete, verifierZonages, arretesRetenus, construire, notice, ecrire, principal, GardeFou, SourceInjoignable };
+module.exports = { ENTETES, LIMITES, FORMAT, jourParis, verifierEntete, verifierZonages, arretesRetenus, construire, notice, ecrire, principal, GardeFou, SourceInjoignable };

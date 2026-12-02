@@ -258,14 +258,25 @@ function piedDateMaj(meta) {
   return ` Agrégats par commune (DVF × DPE) mis à jour le ${m[3]}/${m[2]}/${m[1]}${per ? ` (ventes ${per})` : ""}.`
     + " L'onglet Marché d'une fiche interroge l'API DVF en direct : sa période (indiquée dans l'onglet) peut être plus récente.";
 }
+// meta.json lu UNE fois par page, partagé par le pied de page (piedInit) et la sonde de fraîcheur (fraicheurInit, js/fraicheur.js) :
+// promesse mémorisée de l'objet, ou de null (fichier absent, réponse d'erreur, contenu illisible). Erreur réseau (hors ligne,
+// file://) : null aussi, mais non mémorisé (un appel ultérieur réessaie ; les appels déjà en cours partagent ce null).
+let metaCommunesP = null;
+function metaCommunes() {
+  if (!metaCommunesP) {
+    const p = Promise.resolve().then(() => fetch("data/communes/meta.json", { cache:"no-cache" })).then(
+      res => res && res.ok ? res.json().catch(() => null) : null, // réponse définitive (même en erreur) : mémorisée
+      () => { if (metaCommunesP === p) metaCommunesP = null; return null; });
+    metaCommunesP = p;
+  }
+  return metaCommunesP;
+}
 // Période : periodeTexte (js/rules.js), fonction unique partagée avec la vue Commune.
 async function piedInit() {
   const el = document.getElementById("piedMaj");
   if (!el) return;
-  try {
-    const res = await fetch("data/communes/meta.json", { cache:"no-cache" });
-    if (res.ok) el.textContent = piedDateMaj(await res.json());
-  } catch { /* hors ligne, file:// ou fichier absent */ }
+  const meta = await metaCommunes();
+  if (meta) el.textContent = piedDateMaj(meta);
 }
 // Scripts en fin de body : DOMContentLoaded suffit (inutile d'attendre tuiles et CDN du « load »).
 // Lien d'évitement : le hash sert au routeur, le lien est donc géré ici (focus sur le titre de la vue affichée, sinon sur <main>).
@@ -288,4 +299,4 @@ document.addEventListener("DOMContentLoaded", () => {
   $(".skip")?.addEventListener("click", skipToContent);
   $("#showForm")?.addEventListener("click", ficheMontrerFormulaire);
 });
-if (typeof module !== "undefined") module.exports = { pageTitle, piedDateMaj, TABS, ROUTES, OUTILS_PRO, lienPassoires, tabsHtml };
+if (typeof module !== "undefined") module.exports = { pageTitle, piedDateMaj, metaCommunes, piedInit, TABS, ROUTES, OUTILS_PRO, lienPassoires, tabsHtml };

@@ -68,16 +68,23 @@ function fraicheurTexte(diag) {
   return diag && diag.alertes && diag.alertes.length ? diag.alertes.map(a => a.message).join(" ") : "";
 }
 
+// meta.json : lecture partagée avec le pied de page (metaCommunes, js/router.js, chargé avant : une seule requête par page) ;
+// fetchFn (essais) ou fetch direct à défaut de metaCommunes.
+async function fraicheurMeta(fetchFn) {
+  if (!fetchFn && typeof metaCommunes === "function") return metaCommunes();
+  const f = fetchFn || (typeof fetch === "function" ? fetch : null);
+  if (!f) return undefined;
+  try {
+    const res = await f("data/communes/meta.json", { cache: "no-cache" });
+    return res && res.ok ? await res.json() : null;
+  } catch { return null; /* hors ligne, file:// ou fichier absent */ }
+}
+
 // DOM : avertissement affiché en tête du pied de page (#pied), une seule fois. fetchFn injectable pour les essais.
 async function fraicheurInit(fetchFn, maintenant) {
   if (typeof document === "undefined") return null;
-  const f = fetchFn || (typeof fetch === "function" ? fetch : null);
-  if (!f) return null;
-  let meta = null;
-  try {
-    const res = await f("data/communes/meta.json", { cache: "no-cache" });
-    if (res && res.ok) meta = await res.json();
-  } catch { meta = null; /* hors ligne, file:// ou fichier absent */ }
+  const meta = await fraicheurMeta(fetchFn);
+  if (meta === undefined) return null; // ni metaCommunes ni fetch
   const diag = fraicheurDiagnostic(meta, maintenant || new Date());
   const txt = fraicheurTexte(diag);
   const pied = document.getElementById("pied");
@@ -97,5 +104,5 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { fraicheurInit(); });
   else fraicheurInit();
 }
-if (typeof module !== "undefined") module.exports = { fraicheurDiagnostic, fraicheurTexte, fraicheurInit, fraicheurJour,
+if (typeof module !== "undefined") module.exports = { fraicheurDiagnostic, fraicheurTexte, fraicheurInit, fraicheurMeta, fraicheurJour,
   FRAICHEUR_VERSION_ATTENDUE, FRAICHEUR_MAX_JOURS, FRAICHEUR_MAX_JOURS_GENERE };

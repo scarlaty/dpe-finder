@@ -13,6 +13,15 @@ function verifierBaisse(nouveau, ancien, { forcer = false, seuil = 0.10, partiel
     return { ok: false, message: "données produites sans les contours IRIS (--no-iris) : publication refusée ; relancez sans --no-iris" };
   if (partiel && ancienAttendu && !ancien)
     return { ok: false, message: "exécution partielle refusée : meta.json de l'archive précédente absent ou illisible ; relancez sans départements (reconstruction complète)" };
+  // Aucun meta précédent fourni (pas d'archive précédente) : rien à fusionner ; l'archive ne contiendrait que ces départements,
+  // signés comme complets (source des parties nouvelles) : le contrôle mensuel suivant ne reconstruirait jamais les autres.
+  // `forcer` : accepté, mais publié SANS signature (retirerSource) → reconstruction complète au contrôle suivant.
+  if (partiel && !ancien) {
+    const msg = "exécution partielle sans meta.json précédent (aucune archive précédente fournie) : rien avec quoi fusionner";
+    return forcer
+      ? { ok: n > 0, retirerSource: true, message: msg + " ; accepté (forcer), publié sans signature des sources : reconstruction complète au prochain contrôle mensuel" }
+      : { ok: false, message: msg + " ; relancez sans départements (reconstruction complète), ou avec « forcer »" };
+  }
   if (partiel && ancien && nouveau && ancien.v !== nouveau.v)
     return { ok: false, message: `exécution partielle refusée : format v${ancien.v ?? "?"} dans l'archive, v${nouveau.v ?? "?"} produit ; relancez sans départements (reconstruction complète)` };
   if (!ancien || !(Number(ancien.communes) > 0)) return { ok: n > 0, message: n > 0 ? "pas d'archive précédente exploitable" : "aucune commune produite" };
@@ -31,7 +40,12 @@ if (require.main === module) {
   const forcer = args.includes("--forcer"), partiel = args.includes("--partiel");
   const [fn, fa] = args.filter(a => !a.startsWith("--"));
   const lire = f => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
-  const r = verifierBaisse(lire(fn), fa ? lire(fa) : null, { forcer, partiel, ancienAttendu: !!fa });
+  const nouveau = lire(fn);
+  const r = verifierBaisse(nouveau, fa ? lire(fa) : null, { forcer, partiel, ancienAttendu: !!fa });
+  if (r.ok && r.retirerSource && nouveau) { // meta.json publié sans signature : verifier-maj.js décidera une reconstruction complète
+    delete nouveau.source;
+    fs.writeFileSync(fn, JSON.stringify(nouveau));
+  }
   console.log((r.ok ? "OK : " : "ÉCHEC : ") + r.message);
   process.exit(r.ok ? 0 : 1);
 }

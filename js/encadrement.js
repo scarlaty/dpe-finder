@@ -423,7 +423,8 @@ function encFiltrerZonage(g, territoire, zonage) {
 // Lus en priorité : le navigateur évite loyers-reference.csv (6 Mo) et zonages.geojson (1,6 Mo). Repli sur la source Loyer Conforme
 // si l'extrait est absent (file://, site servi sans données, millésime non précalculé), illisible, trop vieux (plus de 45 jours :
 // rafraîchissement mensuel arrêté) ou incohérent avec la source (nombre de lignes ≠ nb_loyers d'arretes.csv, lu en direct : millésime
-// complété ou republié depuis la génération). Un zonage vide dans l'extrait (Grenoble) est relu à la source, comme avant.
+// complété ou republié depuis la génération). Un zonage sans unité à la source (Grenoble) est déclaré dans `zonages_absents` de
+// l'extrait : tenu pour vide sans relire zonages.geojson ; vide sans être déclaré (extrait antérieur) : relu à la source, comme avant.
 const ENC_LOCAL = "data/encadrement/";
 const ENC_LOCAL_FORMAT = 1;
 const ENC_LOCAL_DELAI_INDEX = 5000;
@@ -443,10 +444,14 @@ function encExtraitLoyers(doc, millesime, nbLoyers) {
   if (encNum(nbLoyers) !== l.length) return null;
   return l.map(r => Object.fromEntries(ENC_COLS.map((k, i) => [k, r[i] == null ? "" : String(r[i])])));
 }
-// Unités d'un zonage d'un extrait ; null si le zonage n'y est pas ou s'il est vide (relu à la source : géométries ajoutées depuis).
+// Unités d'un zonage d'un extrait ; [] si l'extrait le déclare sans unité à la source (zonages_absents) ; null s'il n'y est pas, ou
+// s'il est vide sans être déclaré (extrait antérieur : relu à la source). Compromis accepté : des géométries publiées par la source
+// après la génération ne sont vues qu'à la génération suivante (mensuelle ou à la publication du site), comme pour un zonage non vide.
 function encExtraitZonage(doc, zonage) {
   const z = doc && encPropre(doc.zonages, String(zonage)) ? doc.zonages[String(zonage)] : null;
-  return Array.isArray(z) && z.length ? z : null;
+  if (!Array.isArray(z)) return null;
+  if (z.length) return z;
+  return Array.isArray(doc.zonages_absents) && doc.zonages_absents.includes(String(zonage)) ? [] : null;
 }
 // URL (relative à la page) de l'extrait d'un territoire d'après l'index ; null si absent, suspect ou index de plus de 45 jours.
 function encExtraitUrl(index, territoire, today) {
@@ -488,7 +493,7 @@ const encLoyers = (territoire, millesime) => encMemo(`loyers|${territoire}|${mil
 // Unités du zonage (géométries) d'un territoire : extrait publié avec le site, sinon la source.
 const encZonage = (territoire, zonage) => encMemo(`zonage|${territoire}|${zonage}`, () => encFiltrat(encCacheCle("zonage", territoire, zonage), async () =>
   encExtraitZonage(await encLocalOuNull(territoire), zonage)
-  || encFiltrerZonage(JSON.parse(await encGrosZonages()), territoire, zonage), ENC_TTL_VIDE)); // aucune géométrie (Grenoble) : marqueur d'un jour, pour ne pas analyser 1,6 Mo à chaque session
+  || encFiltrerZonage(JSON.parse(await encGrosZonages()), territoire, zonage), ENC_TTL_VIDE)); // aucune géométrie (Grenoble ; extrait déclarant le zonage absent, ou source) : marqueur d'un jour
 
 // Contexte d'encadrement d'une commune : { hors: true } hors territoire encadré, sinon
 // { commune, arrete, etat, rows, zones, zoneAuto, zonageErr }. lon/lat facultatifs (point-dans-polygone).

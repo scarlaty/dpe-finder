@@ -241,6 +241,8 @@ if (typeof document !== "undefined" && document.addEventListener) {
       if (ta) { ta.scrollIntoView({ block: "center" }); ta.focus({ preventScroll: true }); }
     } else if (t === "rechercher") {
       const form = document.getElementById("f");
+      // Soumission interceptée par js/search.js seulement une fois son gestionnaire branché (sinon : rechargement avec ?loc=…).
+      if (!recherchePrete()) return;
       if (form && form.requestSubmit) form.requestSubmit(); else document.getElementById("go")?.click();
     } else if (t === "ouvrir") {
       const tr = document.querySelector("#res tbody tr[data-num]"); // première ligne affichée (tri par probabilité par défaut)
@@ -263,7 +265,23 @@ if (typeof document !== "undefined" && document.addEventListener) {
     setTimeout(parcoursMaj, 0); // après route() (js/router.js), qui met la vue à jour
   });
   document.addEventListener("DOMContentLoaded", () => { modeDetailleAppliquer(); setTimeout(parcoursMaj, 0); });
+  // Tous les scripts exécutés (ou en échec) : sans soumission branchée, le bouton grisé reçoit une explication.
+  window.addEventListener("load", () => chargementVerifier(document, recherchePrete()));
+}
+
+// Soumission du formulaire de recherche branchée par js/search.js (drapeau posé à la réactivation du bouton #go).
+function recherchePrete() { return typeof window !== "undefined" && window.srchPret === true; }
+const CHARGEMENT_INCOMPLET = "Le site n'a pas pu se charger complètement ; rechargez la page.";
+// Au « load » : si js/search.js n'a pas atteint la réactivation du bouton (script en échec, ex. CDN bloqué → proj4 absent), le
+// résumé du formulaire (#f-resume) l'explique (role="alert"). → true si le message est affiché.
+function chargementVerifier(doc, pret) {
+  if (pret || !doc) return false;
+  const go = doc.getElementById("go"), r = doc.getElementById("f-resume");
+  if (!go || !go.disabled || !r) return false;
+  r.setAttribute("role", "alert");
+  r.textContent = CHARGEMENT_INCOMPLET;
+  return true;
 }
 
 if (typeof module !== "undefined") module.exports = { GLOSSAIRE, glossBtn, MODE_DETAIL_CLE, modeDetailleLire, mdetHtml, parcoursEtat, parcoursHtml,
-  parcoursLienInvestir, PARCOURS_ETAPES };
+  parcoursLienInvestir, PARCOURS_ETAPES, chargementVerifier, CHARGEMENT_INCOMPLET };

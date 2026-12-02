@@ -425,6 +425,50 @@ test("fusion : un département d'une partie remplace l'ancien (pas de mélange),
   assert.deepEqual(m.departements, ["01", "69"]);
 });
 
+test("fusion --base (exécution partielle) : signature de l'archive précédente telle quelle, jamais celle des parties nouvelles", () => {
+  const meta = (genere, source) => ({ v: 1, genere, periode: { debut: "2021-01-01", fin: "2025-12-31" }, communes: 0, departements: [], ...(source ? { source } : {}) });
+  const parties = (sourceAncienne, metaAncienne = true) => {
+    const racine = tmp();
+    ecrire(path.join(racine, "ancien", "communes", "01", "01001.json"), "{}");
+    if (metaAncienne) ecrire(path.join(racine, "ancien", "communes", "meta.json"), meta("2026-06-01", sourceAncienne));
+    ecrire(path.join(racine, "nouveau", "communes", "69", "69001.json"), "{}");
+    ecrire(path.join(racine, "nouveau", "communes", "meta.json"), meta("2026-12-01", { v: "nouvelle" }));
+    return racine;
+  };
+  const lire = out => JSON.parse(fs.readFileSync(path.join(out, "meta.json"), "utf8"));
+  // Archive précédente signée : sa signature (geo-dvf modifié depuis → le contrôle suivant reconstruira les départements anciens)
+  let out = path.join(tmp(), "communes");
+  fusion(parties({ v: "ancienne" }), out, { base: "ancien" });
+  assert.deepEqual(lire(out).source, { v: "ancienne" });
+  assert.equal(lire(out).genere, "2026-12-01");
+  // Archive précédente sans signature, ou meta illisible : aucune signature (avant : celle des parties nouvelles était reprise)
+  for (const racine of [parties(null), parties(null, false)]) {
+    out = path.join(tmp(), "communes");
+    fusion(racine, out, { base: "ancien" });
+    assert.equal(lire(out).source, undefined);
+    assert.deepEqual(lire(out).departements, ["01", "69"]);
+    const { decider } = require("../scripts/communes/verifier-maj.js");
+    assert.deepEqual(decider(lire(out), { v: "nouvelle" }), { changed: true, raison: "meta sans signature" }, "reconstruction complète au contrôle suivant");
+  }
+  // Pas même la signature d'un meta.json déjà présent dans <out>
+  out = path.join(tmp(), "communes");
+  ecrire(path.join(out, "meta.json"), meta("2026-01-01", { v: "autre" }));
+  fusion(parties(null), out, { base: "ancien" });
+  assert.equal(lire(out).source, undefined);
+  // Sans --base (exécution complète) : comportement inchangé, première signature rencontrée
+  out = path.join(tmp(), "communes");
+  fusion(parties(null), out);
+  assert.deepEqual(lire(out).source, { v: "nouvelle" });
+  // Partie de base inconnue : erreur explicite
+  assert.throws(() => fusion(parties(null), path.join(tmp(), "communes"), { base: "precedent" }), /partie de base absente : precedent/);
+});
+
+test("workflow : l'exécution partielle fusionne avec --base ancien", () => {
+  const wf = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "donnees-communes.yml"), "utf8");
+  assert.match(wf, /mv fusion-prec\/communes parties-final\/ancien\/communes/);
+  assert.match(wf, /node scripts\/communes\/fusion\.js parties-final data\/communes --base ancien/);
+});
+
 test("version du format : v2 (groupe « tous »), reconstruction complète si elle change, partiel refusé", () => {
   const { decider } = require("../scripts/communes/verifier-maj.js");
   assert.equal(A.FORMAT_VERSION, 4);
@@ -453,6 +497,16 @@ test("version du format : v2 (groupe « tous »), reconstruction complète si el
   assert.equal(verifierBaisse({ v: 2, communes: 31500 }, null, { partiel: true, ancienAttendu: true, forcer: true }).ok, false);
   assert.equal(verifierBaisse({ v: 2, communes: 31500 }, null, { ancienAttendu: true }).ok, true);
   assert.equal(verifierBaisse({ v: 2, communes: 31500 }, { v: 2, communes: 31500 }, { partiel: true, ancienAttendu: true }).ok, true);
+  // Pas d'archive précédente (première publication) : partiel refusé ; forcé : accepté mais publié sans signature ; complet accepté.
+  const sans = verifierBaisse({ v: 2, communes: 300 }, null, { partiel: true });
+  assert.equal(sans.ok, false);
+  assert.match(sans.message, /sans meta\.json précédent \(aucune archive précédente fournie\).*relancez sans départements.*forcer/);
+  const force = verifierBaisse({ v: 2, communes: 300 }, null, { partiel: true, forcer: true });
+  assert.equal(force.ok, true); assert.equal(force.retirerSource, true);
+  assert.match(force.message, /publié sans signature des sources/);
+  assert.equal(verifierBaisse({ v: 2, communes: 0 }, null, { partiel: true, forcer: true }).ok, false); // rien produit
+  assert.equal(verifierBaisse({ v: 2, communes: 300 }, null).ok, true);
+  assert.equal(verifierBaisse({ v: 2, communes: 300 }, null).retirerSource, undefined);
   // CLI : 2e chemin illisible → partiel refusé (code 1), complet accepté (code 0).
   const { spawnSync } = require("node:child_process");
   const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "garde-"));
@@ -461,6 +515,17 @@ test("version du format : v2 (groupe « tous »), reconstruction complète si el
   const cli = args => spawnSync(process.execPath, [path.join(__dirname, "..", "scripts", "communes", "garde.js"), nouveau, path.join(dir, "absent.json"), ...args]).status;
   assert.equal(cli(["--partiel"]), 1);
   assert.equal(cli([]), 0);
+  // CLI sans archive précédente (pas de 2e chemin) : partiel refusé ; forcé → accepté, `source` retirée du meta.json publié
+  fs.writeFileSync(nouveau, JSON.stringify({ v: 2, communes: 300, source: { annees: [2025] } }));
+  const garde = path.join(__dirname, "..", "scripts", "communes", "garde.js");
+  assert.equal(spawnSync(process.execPath, [garde, nouveau, "--partiel"]).status, 1);
+  assert.deepEqual(JSON.parse(fs.readFileSync(nouveau, "utf8")).source, { annees: [2025] }, "refus : meta intact");
+  assert.equal(spawnSync(process.execPath, [garde, nouveau, "--partiel", "--forcer"]).status, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(nouveau, "utf8")), { v: 2, communes: 300 });
+  // Le workflow documente ce cas dans l'aide des entrées deps et forcer
+  const wf = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "donnees-communes.yml"), "utf8");
+  assert.match(wf, /sans archive précédente : refusé, sauf « forcer » \(publié sans signature des sources/);
+  assert.match(wf, /Re-run failed jobs/);
 });
 
 test("verifierBaisse : baisse de plus de 10 % refusée sauf forcer", () => {

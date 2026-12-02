@@ -41,10 +41,18 @@ const lire = f => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch
 if (require.main === module) {
   const [cmd, a, b] = process.argv.slice(2);
   if (cmd === "marquer" && a) {
-    const meta = lire(a);
-    const m = marquer(meta, b || aujourdhui());
-    fs.writeFileSync(a, JSON.stringify(m));
-    console.log(`meta.json : verifie = ${m.verifie} (genere ${m.genere})`);
+    // Fichier absent ou illisible, date invalide, écriture impossible : message d'une ligne (annotation ::error:: dans Actions)
+    // et code 1, sans pile d'exception ; l'étape du workflow échoue.
+    try {
+      const meta = lire(a);
+      if (!meta) throw new Error(`${a} absent ou illisible`);
+      const m = marquer(meta, b || aujourdhui());
+      fs.writeFileSync(a, JSON.stringify(m));
+      console.log(`meta.json : verifie = ${m.verifie} (genere ${m.genere})`);
+    } catch (e) {
+      console.error(`::error::verifie.js marquer : ${e.message}`);
+      process.exitCode = 1;
+    }
   } else if (cmd === "reporter" && a && b) {
     const site = lire(a), m = reporter(site, lire(b));
     if (m && site && m !== site) { fs.writeFileSync(a, JSON.stringify(m)); console.log(`meta.json du site : verifie = ${m.verifie}`); }
