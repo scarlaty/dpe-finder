@@ -422,6 +422,32 @@ function estEnTeteHtml(profil, dateStr, p) {
     </dl>`;
 }
 
+// Carte « Estimation du bien » (mode simple / détaillé, js/glossaire.js, comme la carte de l'onglet Marché de la fiche) : une seule
+// fourchette visible, celle de l'estimation retenue (ajustée selon l'étiquette si l'ajustement est appliqué, sinon la base) ;
+// estimation de base, prix au m² et sa fourchette 25–75 %, nombre effectif et indice repliés dans « Détails de l'estimation »
+// (ouverts d'office en mode détaillé). c : estCalcul ; aj : estAppliquerAjustement ou null ; o : { R, etiq, idxTxt (texte brut) }.
+// Formats eur / eurK de js/market.js ; mdetHtml absent : détails affichés tels quels.
+function estCarteHtml(c, aj, o = {}) {
+  const fe = v => typeof eur === "function" ? eur(v) : `${estNum(v)} €`, fk = v => typeof eurK === "function" ? eurK(v) : fe(v);
+  const det = (k, r, h) => typeof mdetHtml === "function" ? mdetHtml(k, r, h) : h;
+  const R = estEsc(String(o.R ?? "")), n = c ? c.n : 0;
+  const nEff = c && Number.isFinite(c.nEff) ? c.nEff.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "–";
+  const pied = `${n} comparable${n > 1 ? "s" : ""} retenu${n > 1 ? "s" : ""} dans le calcul (nombre effectif ${nEff}) · rayon ${R} m${o.idxTxt ? `<br>${estEsc(o.idxTxt)}` : ""}`;
+  if (!c || c.valeur == null)
+    return `<div class="kpis kpis-1"><div class="kpi est" id="estKpi"><div class="k">Estimation du bien</div><div class="v">–</div>
+      <div class="s">Estimation impossible.</div>${det("est-estim", "Détails de l'estimation", `<div class="s">${pied}</div>`)}</div></div>`;
+  const v = aj && aj.valeur != null ? aj : c, ajustee = v !== c;
+  // Fourchette élargie seulement si l'ajustement porte une incertitude (sinon simple homothétie de la fourchette de base)
+  const elargie = ajustee && c.valeur > 0 && v.bas != null && v.haut != null && c.bas != null && c.haut != null
+    && (v.haut - v.bas) > (c.haut - c.bas) * v.valeur / c.valeur + 1;
+  const base = ajustee ? `Estimation de base, avant ajustement selon l'étiquette : ≈ ${fk(c.valeur)} (fourchette ${fk(c.bas)} – ${fk(c.haut)}).<br>` : "";
+  const m2 = c.m2Med != null ? `Prix au m² estimé : ${fe(c.m2Med)} (fourchette 25–75 % : ${fe(c.m2Bas)} – ${fe(c.m2Haut)}).<br>` : "";
+  return `<div class="kpis kpis-1"><div class="kpi est" id="estKpi"><div class="k">Estimation du bien${ajustee ? `, ajustée selon l'étiquette ${estEsc(o.etiq || "")}` : ""}</div>
+    <div class="v">≈ ${fk(v.valeur)}</div>
+    <div class="s">Fourchette : ${fk(v.bas)} – ${fk(v.haut)} · ${fe(v.m2Med)}/m²${elargie ? " (élargie de l'incertitude de l'ajustement)" : ""}<br>D'après ${n} vente${n > 1 ? "s" : ""} voisine${n > 1 ? "s" : ""} (rayon ${R} m).${n < 5 ? " <b>Peu de ventes : estimation fragile.</b>" : ""}</div>
+    ${det("est-estim", "Détails de l'estimation", `<div class="s">${base}${m2}${pied}</div>`)}</div></div>`;
+}
+
 // ---------------------------------------------------------------------------
 // Partie navigateur
 // ---------------------------------------------------------------------------
@@ -460,6 +486,8 @@ function estSkeleton() {
     <div id="estMsg" class="estnp" role="status"></div>
     <div id="estOut" hidden>
       <div id="estPrintHead" class="estprint"></div>
+      <div class="mkmode estnp"><button type="button" class="sec mdet-bascule" aria-pressed="false" aria-describedby="estModeAide">Mode détaillé</button>
+        <span id="estModeAide" class="hint">Déplie tous les détails statistiques (choix mémorisé).</span></div>
       <div id="estSummary" role="status" aria-live="polite"></div>
       <div id="estAdj" class="vdadj"></div>
       <section id="estReperes" class="vdcard vdreperes" aria-label="Prix du quartier et de la commune" hidden></section>
@@ -485,6 +513,7 @@ function estSkeleton() {
       </details>
       <p class="estmention"><b>Avis de valeur indicatif fondé sur les ventes DVF ; ce n'est pas une expertise.</b></p>
     </div>`;
+  if (typeof modeDetailleAppliquer === "function") modeDetailleAppliquer(); // bouton « Mode détaillé » créé après DOMContentLoaded
   const $e = id => document.getElementById(id);
   $e("estForm").addEventListener("submit", estSubmit);
   $e("estAdr").addEventListener("input", estOnInput);
@@ -690,6 +719,7 @@ async function estRun(p) {
   const key = [p.lat.toFixed(5), p.lon.toFixed(5), p.R, p.type, p.insee].join("|");
   let data = EstS.data && EstS.data.key === key ? EstS.data : null;
   if (!data) {
+    if (typeof mdetChoix !== "undefined") mdetChoix.clear(); // nouveau bien : blocs « Détails » selon le mode (simple ou détaillé)
     out.hidden = true;
     estSetMsg(`Recherche des ventes DVF dans un rayon de ${p.R} m…`);
     const ll = [p.lat, p.lon], typeLabel = p.type === "M" ? "Maison" : "Appartement";
@@ -794,7 +824,7 @@ function estRender(p, data) {
   tb.querySelectorAll(".estchk").forEach(c => { const s = parId.get(c.dataset.id); c.checked = s ? estRetenue(s) : !EstS.excl.has(c.dataset.id); });
   const rep = document.getElementById("estReperes"), tk = EstS.token;
   if (rep && typeof verdictReperes === "function")
-    verdictReperes({ insee: p.insee, ll: [p.lat, p.lon], type: p.type, el: rep, actif: () => tk === EstS.token && EstS.data === data })
+    verdictReperes({ insee: p.insee, ll: [p.lat, p.lon], type: p.type, el: rep, actif: () => tk === EstS.token && EstS.data === data, replier: true })
       .catch(err => { console.error("#estReperes", err); rep.innerHTML = ""; rep.hidden = true; });
   if (!EstS.map) estMapInit(); // avant estRefresh : il dessine les ventes sur la carte (sinon carte vide au premier rendu)
   estRefresh();
@@ -813,18 +843,12 @@ function estRefresh() {
   if (data.failed) warns.push(`${data.failed} section${data.failed > 1 ? "s" : ""} cadastrale${data.failed > 1 ? "s" : ""} sur ${data.total} non lue${data.failed > 1 ? "s" : ""} dans DVF : résultats partiels.`);
   if (data.truncated) warns.push(`Zone très dense : seules les ${MAX_SECTIONS} sections cadastrales les plus proches ont été lues (ventes les plus éloignées absentes).`);
   if (data.regErr) warns.push(`Région de la commune indisponible (geo.api.gouv.fr) : indice choisi d'après le code INSEE seul (${data.idx.zone}).`);
+  // Ajustement d'abord : la carte principale affiche l'estimation retenue (ajustée ou de base), comme l'onglet Marché de la fiche.
+  const ajuste = estRefreshAdj();
   document.getElementById("estSummary").innerHTML = `
     ${warns.length ? `<div class="note orange estwarn">${warns.map(estEsc).join("<br>")}</div>` : ""}
-    <div class="kpis">
-      <div class="kpi est"><div class="k">Estimation du bien</div><div class="v">${c.valeur != null ? "≈ " + eurK(c.valeur) : "–"}</div>
-        <div class="s">${c.valeur != null ? `Fourchette : ${eurK(c.bas)} – ${eurK(c.haut)}` : "Estimation impossible."}</div></div>
-      <div class="kpi"><div class="k">Prix au m² estimé</div><div class="v">${c.m2Med != null ? eur(c.m2Med) : "–"}</div>
-        <div class="s">${c.m2Med != null ? `Fourchette 25–75 % : ${eur(c.m2Bas)} – ${eur(c.m2Haut)}` : ""}</div></div>
-      <div class="kpi"><div class="k">Comparables retenus</div><div class="v">${c.n}</div>
-        <div class="s">Nombre effectif : ${c.nEff.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} · rayon ${p.R} m<br>${estEsc(idxTxt)}</div></div>
-    </div>
+    ${estCarteHtml(c, ajuste, { R: p.R, etiq: p.etiq, idxTxt })}
     <p class="hint estcount">Le tableau montre les ${Math.min(EstS.comps.length, EST_MAX_COMPARABLES)} comparables de plus fort poids sur ${EstS.comps.length} pondérés${EstS.shown.length > Math.min(EstS.comps.length, EST_MAX_COMPARABLES) ? `, plus ${EstS.shown.length - EST_MAX_COMPARABLES} vente${EstS.shown.length - EST_MAX_COMPARABLES > 1 ? "s" : ""} atypique${EstS.shown.length - EST_MAX_COMPARABLES > 1 ? "s" : ""} de rang plus lointain (à recocher au besoin ; ${EST_ATYP_LIGNES_MAX} au plus)` : ""} (${c.n} retenus dans le calcul) ; l'export CSV les contient tous.</p>`;
-  const ajuste = estRefreshAdj();
   estRefreshVerdict(ajuste);
   document.getElementById("estInvest").href = estLienInvestir(p, (ajuste || c).valeur);
   const parId = new Map(EstS.comps.map(s => [String(s.id), s]));
@@ -853,7 +877,7 @@ function estRefreshAdj() {
   const focus = document.activeElement && document.activeElement.id === "estAdjChk";
   const adj = a.adj.groupe ? a.adj : { ...a.adj, message: a.adj.message + " Choisissez l'étiquette dans le formulaire pour en tenir compte." };
   box.innerHTML = verdictAjustementHtml(adj, c, { appliquer: p.adj !== false, idChk: "estAdjChk",
-    boutonRayon: !!a.rayonDispo && !!adj.groupe });
+    boutonRayon: !!a.rayonDispo && !!adj.groupe, replier: true }); // estimation ajustée reprise par la carte principale (estCarteHtml)
   if (focus) document.getElementById("estAdjChk")?.focus();
   return p.adj !== false ? estAppliquerAjustement(c, adj) : null;
 }
@@ -933,6 +957,6 @@ function routeEstimer(query) {
 }
 
 if (typeof module !== "undefined") module.exports = { estParseQuery, estBuildHash, estPoids, estQuantilePondere, estCalcul, estLienInvestir,
-  estArrondiMille, estEnTeteHtml, estDepartement, estLirePrix, estMoteur, estGroupeEtiq, estGroupesCommune, estGroupesRayon, estAjustementDpe,
+  estArrondiMille, estEnTeteHtml, estCarteHtml, estDepartement, estLirePrix, estMoteur, estGroupeEtiq, estGroupesCommune, estGroupesRayon, estAjustementDpe,
   estChoisirAjustement, estAppliquerAjustement, estModeleDe, estContraste, estErreurs, estPlafonnerPoids, estPartMax, estBornesAtypiques, estLignesAffichees, estMotifEcart, EST_POIDS_MAX, EST_ATYP_MIN, EST_RAYONS, EST_MAX_COMPARABLES, EST_VV_MIN, EST_NOTE_ETIQ,
   EST_RESERVE_CAUSALE };
