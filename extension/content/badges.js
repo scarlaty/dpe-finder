@@ -233,7 +233,7 @@
     for (let i = 0; i < lot.length; i += 100) historique(lot.slice(i, i + 100));
   }
   // Au plus un parcours toutes les 500 ms ; nos propres insertions (hôtes) ne relancent pas de parcours.
-  let pret = false, attentePosee = false; // pret : hydratation terminée, en principe (voir demarrer) : insertions autorisées
+  let pret = false, attentePosee = false, derniereMutation = 0; // pret : hydratation terminée, en principe (voir demarrer) : insertions autorisées
   function planifier() {
     if (!actif || !pret || minuterie) return;
     minuterie = setTimeout(() => { minuterie = null; scanner(); }, Math.max(150, 500 - (Date.now() - dernierScan)));
@@ -248,6 +248,7 @@
         if (m.type === "childList") {
           const tous = [...m.addedNodes, ...m.removedNodes];
           if (tous.length && tous.every(notreNoeud)) continue;
+          if (tous.length) derniereMutation = Date.now();
         }
         planifier();
         return;
@@ -258,17 +259,25 @@
     // avec ses scripts différés (avant DOMContentLoaded) et occupe le fil principal jusqu'à son terme. Au plus tôt des deux :
     //  - 800 ms après load (page rapide) ;
     //  - page lente (publicités, cadres, images : load tardif) : 2 s après DOMContentLoaded, puis au premier temps mort du fil
-    //    principal (requestIdleCallback, 3 s au plus).
-    if (pret) { planifier(); return; }
+    //    principal (requestIdleCallback, 3 s au plus) survenant après CALME ms sans ajout ni retrait de nœud dans la page (fragments
+    //    chargés à la demande et rendus après coup : on attend qu'ils soient en place).
+    if (pret) return; // verifier planifie le parcours
     if (attentePosee) return;
     attentePosee = true;
+    derniereMutation = Date.now();
     const premier = () => { if (pret) return; pret = true; if (actif) planifier(); };
     if (document.readyState === "complete") { setTimeout(premier, 800); return; }
     window.addEventListener("load", () => setTimeout(premier, 800), { once: true });
-    const temps = () => setTimeout(() => {
-      if (typeof requestIdleCallback === "function") requestIdleCallback(premier, { timeout: 3000 }); else premier();
-    }, 2000);
-    if (dclPasse()) temps(); else document.addEventListener("DOMContentLoaded", temps, { once: true });
+    const CALME = 1000;
+    const calme = () => {
+      if (pret) return;
+      const reste = CALME - (Date.now() - derniereMutation);
+      if (reste > 0) { setTimeout(temps, reste); return; }
+      premier();
+    };
+    const temps = () => { if (typeof requestIdleCallback === "function") requestIdleCallback(calme, { timeout: 3000 }); else calme(); };
+    const apresDcl = () => setTimeout(temps, 2000);
+    if (dclPasse()) apresDcl(); else document.addEventListener("DOMContentLoaded", apresDcl, { once: true });
   }
   // DOMContentLoaded déjà passé ? (readyState reste « interactive » entre la fin de l'analyse HTML et load)
   function dclPasse() {

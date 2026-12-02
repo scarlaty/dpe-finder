@@ -85,6 +85,15 @@
     else vue.quartier = { resultat: mkVerdictIris(a, c, q.code, q.insee, r), envoye };
   }
 
+  // Attend que les feuilles de style du document soient chargées (link.sheet renseigné), au plus FEUILLES_MAX ms (feuille en
+  // erreur ou alternative : délai maximal, puis lecture comme avant).
+  const FEUILLES_MAX = 1500;
+  async function feuillesChargees() {
+    const fin = Date.now() + FEUILLES_MAX;
+    const enAttente = () => [...document.querySelectorAll('link[rel~="stylesheet" i]')].some(l => !l.sheet && !l.disabled);
+    while (enAttente() && Date.now() < fin) await new Promise(r => setTimeout(r, 100));
+  }
+
   const cleDe = u => { const i = extIdentifier(u); return i ? i.site + ":" + i.id : null; };
   async function analyser() {
     const url = urlVue = location.href;
@@ -107,6 +116,10 @@
     ExtPanneau.replie = !!(prefs && prefs.replie);
     const vue = { annonce: null, message: "Lecture de l'annonce…" };
     ExtPanneau.rendre(vue, actions);
+    // innerText dépend des styles : à l'état « interactive », des feuilles de style peuvent être encore en chargement (connexion
+    // lente) ; on les attend (FEUILLES_MAX au plus) avant la première lecture, qui forcerait sinon une mise en page sans styles.
+    await feuillesChargees();
+    if (!valide()) return;
     // Lecture, répétée tant que prix et surface manquent ou que l'affichage est encore celui de l'annonce précédente (navigation
     // interne : les données intégrées sont alors ignorées et l'annonce est lue dans l'affichage).
     let lu = null, sig = null;
