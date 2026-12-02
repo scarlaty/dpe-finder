@@ -137,6 +137,9 @@ test("SeLoger : état __UFRN_FETCHER__ (double JSON.parse), id et legacyId, loca
   assert.equal(r[3], null); // carte 26TESTLIST01, lien vers 26TESTLIST02 : contradictoire
   assert.deepEqual([r[4].source, r[4].valeurs.prix, r[4].valeurs.surface, r[4].valeurs.type, r[4].valeurs.cp], ["dom", 230000, 45, "appartement", "69003"]);
   assert.equal(r[5], null); // location
+  // Même rattachement sur l'adresse des résultats depuis déc. 2026 (structure des cartes relevée sur la page réelle le 02/12/2026)
+  const SL_RECH = "https://www.seloger.com/recherche/achat/immobilier/ile-de-france/paris-75015/ad08fr00001";
+  assert.deepEqual(cartes.map(c => L.lsRattacher("seloger", c, json, SL_RECH)).map(x => x && x.cle), r.map(x => x && x.cle));
   // Id partagé par deux annonces (données incohérentes) : ignoré ; forme compressée (chaîne) : non lue
   const lit = o => `window["__UFRN_FETCHER__"]=JSON.parse(${JSON.stringify(JSON.stringify(o))});`;
   const deux = L.lsSlAnnonces(lit({ data: { "classified-serp-data": { classifiedsData: {

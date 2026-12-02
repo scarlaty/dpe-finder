@@ -1,6 +1,6 @@
 # Politique de confidentialité — extension DPE Finder
 
-*Version du 1er décembre 2026 (extension 0.10.0). Page publiée : https://scarlaty.github.io/dpe-finder/confidentialite.html*
+*Version du 1er décembre 2026 (extension 0.10.1). Page publiée : https://scarlaty.github.io/dpe-finder/confidentialite.html*
 
 **Objectif unique de l'extension : aider à analyser l'annonce immobilière que vous consultez.** Sur les annonces de vente de
 Leboncoin, de SeLoger et de PAP que **vous ouvrez vous-même**, elle affiche une analyse du prix (écart à la médiane des ventes DVF de la

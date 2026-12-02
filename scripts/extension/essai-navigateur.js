@@ -58,6 +58,7 @@ const PAGES = {
   // Pages de résultats de recherche (badges)
   "/recherche": () => page("lbc-recherche.html"),
   "/classified-search": () => page("sl-recherche.html"),
+  "/recherche/achat/immobilier/ile-de-france/paris-75015/ad08fr00001": () => page("sl-recherche.html"), // adresse des résultats depuis déc. 2026
   "/annonces/appartement-montreuil-93100-r400000001": () => page("pap-annonce.html"),
 };
 // Annonce suivie fictive à Gentilly (position arrondie, 1re publication il y a plus de 4 mois) : la recherche de sa vente interroge
@@ -305,7 +306,7 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     // SeLoger
     const p6 = await ctx.newPage();
     const cdp6 = await ctx.newCDPSession(p6);
-    await p6.goto("https://www.seloger.com/classified-search?distributionTypes=Buy&estateTypes=Apartment");
+    await p6.goto("https://www.seloger.com/recherche/achat/immobilier/ile-de-france/paris-75015/ad08fr00001"); // ancienne adresse : tests unitaires
     const sb = await attendreBadges(cdp6, b => b.length >= 4 && b.every(x => !/comparaison…/.test(x.texte)));
     verifier(sb.badges.length === 4 && sb.badges.every(b => b.idCarte !== "classified-card-26TESTLIST04"), "SeLoger, résultats : 4 cartes annotées (identifiants contradictoires et location ignorés)",
       sb.badges.map(b => b.idCarte + " " + b.href).join(", "));
