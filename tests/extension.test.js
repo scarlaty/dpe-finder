@@ -669,3 +669,48 @@ test("historique : GES différents → pas de « bien similaire » ; dates futur
   assert.deepEqual(e.prix, [{ j: "2026-01-01", p: 300000 }]);
   assert.equal(e.datePub, undefined); assert.equal(e.dateMaj, undefined);
 });
+
+// Scripts de contenu chargés dans un document factice encore en cours d'analyse HTML (readyState « loading ») : tout accès au DOM
+// ou à window autre que l'état et les écouteurs est relevé (le document serait incomplet : données intégrées absentes).
+function contenuPendantAnalyse(href) {
+  const ecouteurs = {}, envois = [], acces = [];
+  const etat = { readyState: "loading", visibilityState: "visible" };
+  const ecoute = { addEventListener: (t, f) => { (ecouteurs[t] = ecouteurs[t] || []).push(f); },
+    removeEventListener: (t, f) => { ecouteurs[t] = (ecouteurs[t] || []).filter(g => g !== f); } };
+  const piege = (nom, permis) => new Proxy({}, { get: (_, k) => {
+    if (k in permis) return permis[k];
+    if (etat.readyState === "loading") { acces.push(`${nom}.${String(k)}`); return undefined; }
+    return k === "querySelectorAll" || k === "getElementsByTagName" ? () => [] : k === "querySelector" || k === "getElementById" ? () => null : undefined;
+  } });
+  const doc = piege("document", new Proxy(ecoute, { has: (o, k) => k in o || k in etat, get: (o, k) => k in etat ? etat[k] : o[k] }));
+  const ctx = vm.createContext({
+    URL, URLSearchParams, Intl, console, document: doc, location: { href }, window: piege("window", { addEventListener() {} }),
+    performance: { getEntriesByType: () => [] }, setInterval: () => 0, setTimeout: () => 0, clearTimeout() {},
+    chrome: { runtime: { sendMessage: m => { envois.push(m && m.t); return new Promise(() => {}); }, onMessage: { addListener() {} } } },
+  });
+  for (const f of manifest.content_scripts[0].js) vm.runInContext(fs.readFileSync(path.join(EXT, f), "utf8"), ctx, { filename: f });
+  const declencher = t => { for (const f of [...(ecouteurs[t] || [])]) f(); };
+  return { ctx, etat, envois, acces, declencher };
+}
+
+test("injection à document_start : rien n'est lu ni affiché avant la fin de l'analyse HTML, départ à readyState « interactive »", () => {
+  assert.equal(manifest.content_scripts[0].run_at, "document_start");
+  const { ctx, etat, envois, acces, declencher } = contenuPendantAnalyse("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000001");
+  // Pendant l'analyse HTML : aucun accès au DOM ; seule la préférence de la section « Investir » est demandée (content/investir.js)
+  assert.deepEqual(acces, []); assert.deepEqual(envois, ["prefs"]);
+  etat.readyState = "interactive"; declencher("readystatechange");
+  assert.deepEqual(envois, ["prefs", "prefs"]); // analyse de l'annonce lancée (préférences lues avant le panneau « Lecture de l'annonce… »)
+  declencher("DOMContentLoaded"); etat.readyState = "complete"; declencher("readystatechange");
+  assert.deepEqual(envois, ["prefs", "prefs"]); // une seule fois
+  // Injection tardive (document déjà analysé) : départ immédiat
+  let n = 0;
+  vm.runInContext("extDomPret", ctx)(() => n++);
+  assert.equal(n, 1);
+});
+
+test("injection à document_start, page de résultats : badges sans accès au DOM avant la fin de l'analyse HTML", () => {
+  const { etat, envois, acces, declencher } = contenuPendantAnalyse("https://www.leboncoin.fr/recherche?category=9&locations=Tours");
+  assert.deepEqual(acces, []); assert.deepEqual(envois, ["prefs"]); // préférence « Investir » seulement
+  etat.readyState = "interactive"; declencher("readystatechange");
+  assert.deepEqual(acces, []); assert.deepEqual(envois, ["prefs", "prefs"]); // préférence des badges lue une fois le HTML analysé
+});
