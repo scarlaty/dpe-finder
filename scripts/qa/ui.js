@@ -399,6 +399,16 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       await attendre(page, () => { const o = document.getElementById("estOut"); return o && !o.hidden && /\d[\d  ]* €/.test(o.innerText); });
       const t = await texte(page, "#estOut");
       verifier(/€\/m²|€ ?\/ ?m²/.test(t), "Estimer : prix au m² et estimation affichés", t.slice(0, 300));
+      // Lien de l'extension, annonce « énergie D, GES E » : étiquette réelle E retenue, lettre affichée rappelée sous le champ
+      q.set("etiq", "D"); q.set("etiqGes", "E");
+      await page.goto(base + "index.html#/estimer?" + q);
+      await attendre(page, () => document.getElementById("estEtiq")?.value === "E" && !document.getElementById("estEtiqNote").hidden);
+      const note = await texte(page, "#estEtiqNote");
+      verifier(/^Annonce : D affichée, E réelle \(GES E\)\./.test(note), "Estimer : étiquette D/E normalisée en E, lettre affichée visible", note);
+      await attendre(page, () => /etiq=D&etiqGes=E/.test(location.hash) || !document.getElementById("estOut").hidden);
+      await page.selectOption("#estEtiq", "B");
+      await attendre(page, () => document.getElementById("estEtiqNote").hidden);
+      verifier(await page.isHidden("#estEtiqNote"), "Estimer : étiquette choisie à la main, correction de l'annonce retirée");
     });
 
     // 5. Investir à Lille : encadrement des loyers (plafond, zone d'après la position) et rendement.
@@ -413,6 +423,14 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       verifier(vues.has("/data/encadrement/index.json") && vues.has("/data/encadrement/lille.json"), "Investir : extrait d'encadrement du site lu (index.json, lille.json)");
       verifier(![...vues].some(u => /loyers-reference\.csv|zonages\.geojson/.test(u)), "Investir : gros fichiers de Loyer Conforme non téléchargés",
         [...vues].filter(u => /loyerconforme/.test(u)).join(" | "));
+      // Lien de l'extension, annonce « énergie D, GES E » : étiquette E, alerte de location (2034) avec la correction signalée
+      q.set("etiq", "D"); q.set("etiqGes", "E");
+      await page.goto(base + "index.html#/investir?" + q);
+      await attendre(page, () => /Étiquette E/.test(document.getElementById("invOut")?.innerText || ""));
+      const al = await texte(page, "#invOut .inv-alert"), note = await texte(page, "#invEtiqNote");
+      verifier(await page.$eval("#invEtiq", e => e.value) === "E" && /^Annonce : D affichée, E réelle \(GES E\)/.test(note), "Investir : étiquette D/E normalisée en E, lettre affichée visible", note);
+      verifier(/^Étiquette E \(D affichée, E réelle \(GES E\)\) :/.test(al) && /2034/.test(al), "Investir : alerte de location sur E (2034), correction signalée", al);
+      verifier(/etiq=D&etiqGes=E/.test(await page.evaluate(() => location.hash)), "Investir : lettre affichée et classe GES gardées dans l'adresse");
     });
 
     // 6. Commune : Lille.

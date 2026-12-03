@@ -17,6 +17,8 @@ Sur une annonce de vente **Leboncoin**, **SeLoger** ou **PAP** que vous consulte
   (`#/dpe?…`, comme le bouton « Retrouver le DPE de ce bien »). Requête et classement du site (`buildParams`, `rowMatchesForm`, `prep` →
   `scoreDpe` / `confidence`, `srchMeilleur`) recopiés dans `lib/recherche.js` ; voir `core/dpe.js`. Étiquette énergie meilleure que
   la classe GES (« énergie D, GES E », incohérent depuis juillet 2021) : recherche sur la classe GES, incohérence signalée dans le bloc ;
+  l'étiquette lue est normalisée une fois à la lecture (`extNettoyer`, fonction `etiquetteAnnonce` de `js/rules.js`) : étiquette réelle E
+  pour la comparaison au marché, les badges et le lien Investir, lettre affichée D gardée et montrée (« D affichée, E réelle (GES E) ») ;
 - l'**écart du prix au m² à la médiane des ventes DVF**, toujours nommé : « −12 % vs médiane commune » (toute la commune), avec la
   moitié centrale des ventes (25 % – 75 %) et la position par rapport à elle, à partir des agrégats publiés avec le site
   (`data/communes/…`, formats v2 à v4 ; ventes rattachées à un DPE, prix actualisés ; à défaut ventes des 24 derniers mois), ajustée

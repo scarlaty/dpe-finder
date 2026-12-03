@@ -494,6 +494,11 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     const jInc = (await sw.evaluate(() => globalThis.__dpefAdeme || [])).slice(nAdemeAvant).map(x => new URL(x.url));
     verifier(jInc.length === 1 && jInc[0].searchParams.get("etiquette_dpe_in") === "E" && jInc[0].searchParams.get("etiquette_ges_eq") === "E"
       && jInc[0].searchParams.get("code_postal_ban_in") === "59000", "DPE probables : requête ADEME en étiquette E (et GES E), pas B,C,D", jInc.map(u => u.search).join(" | "));
+    // Sans consommation chiffrée : D = classe de consommation, plage 148 – 250 kWh/m²/an (recalcul 2026 compris), annoncée dans le bloc
+    verifier(jInc.length === 1 && jInc[0].searchParams.get("conso_5_usages_par_m2_ep_gte") === "148" && jInc[0].searchParams.get("conso_5_usages_par_m2_ep_lte") === "250"
+      && /recherche limitée à 148 – 250 kWh\/m²\/an \(classe D/.test(blocInc), "DPE probables : consommation limitée à la plage de la classe D affichée", jInc.map(u => u.search).join(" | "));
+    // Annonce lue : étiquette normalisée à la lecture (E réelle), lettre affichée par l'annonce visible
+    verifier(pan && /D affichée, E réelle \(GES E\)/.test(pan.texte) && /soit E\./.test(pan.texte), "panneau : « D affichée, E réelle (GES E) » dans l'annonce lue", pan ? pan.texte.slice(0, 500) : "");
     await pInc.close();
     // Annonce retirée de l'historique : les étapes suivantes comptent les annonces enregistrées (menu : 6 annonces)
     // (écriture sérialisée du service worker, copie en mémoire comprise : bgSerie, bgCharger, bgSauver)

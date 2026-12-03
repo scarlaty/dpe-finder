@@ -18,6 +18,8 @@ function mkF(nom) {
     case "estGroupesCommune": return estGroupesCommune;
     case "estAppliquerAjustement": return estAppliquerAjustement;
     case "verdictCalcul": return verdictCalcul;
+    case "estCorrectionAjustement": return estCorrectionAjustement;
+    case "etiquetteAnnonce": return typeof etiquetteAnnonce === "function" ? etiquetteAnnonce : null;
     case "EST_RESERVE_CAUSALE": return typeof EST_RESERVE_CAUSALE !== "undefined" ? EST_RESERVE_CAUSALE : null;
   }
   return null;
@@ -61,6 +63,14 @@ function mkExtrait(data) {
   }
   return out;
 }
+// Étiquette corrigée à la lecture de l'annonce (extNettoyer : « D affichée, E réelle (GES E) ») qui change le groupe de l'ajustement
+// (A–C, D–E, F–G) : phrase à placer devant le message de l'ajustement ; "" sinon (correction sans effet sur l'ajustement).
+// Même phrase que l'onglet Estimer du site (estCorrectionAjustement).
+function mkCorrectionEtiq(a) {
+  if (!a || !a.dpeAnnonce || !a.dpe || a.dpeAnnonce === a.dpe) return "";
+  const f = mkF("etiquetteAnnonce"), et = typeof f === "function" ? f(a.dpeAnnonce, a.ges) : null;
+  return et && et.etiq === a.dpe ? mkF("estCorrectionAjustement")(et) : "";
+}
 const mkNb = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
 
 // annonce : modèle ; commune : mkExtrait. → { statut: "ok" | "aberrant" | "impossible", message, ref, ajuste, adj, verdict, mentions }
@@ -92,6 +102,8 @@ function mkVerdict(annonce, commune) {
     adj = mkF("estAjustementDpe")(a.dpe, mkF("estGroupesCommune")(commune, T), "agrégats de la commune", "c");
     if (adj.statut === "ok") mentions.push(`Ajustement selon l'étiquette : ${mkF("EST_RESERVE_CAUSALE") || "corrélation observée, pas un effet causal."}`);
     if (adj.statut === "ok") ajuste = mkF("estAppliquerAjustement")({ m2Med: ref.m2Med, m2Bas: ref.m2Bas, m2Haut: ref.m2Haut, valeur: null, bas: null, haut: null }, adj);
+    const corr = mkCorrectionEtiq(a);
+    if (corr && adj.statut === "ok") adj = { ...adj, correction: corr, message: `${corr} ${adj.message}` }; // ajustement appliqué seulement
   }
   const m = ajuste && ajuste.m2Med > 0 ? ajuste : ref;
   const s = a.surface;
@@ -147,5 +159,5 @@ function mkVerdictIris(annonce, commune, code, codeInsee, base) {
   return { statut: "ok", iris: { c: z.c, nom: z.nom, t: z.t }, ref, ajuste, verdict, mentions };
 }
 
-if (typeof module !== "undefined") module.exports = { mkExtrait, mkVerdict, mkVerdictIris, mkEcartTexte, MK_POSITIONS, MK_N_FAIBLE, MK_IRIS_FAIBLE,
+if (typeof module !== "undefined") module.exports = { mkCorrectionEtiq, mkExtrait, mkVerdict, mkVerdictIris, mkEcartTexte, MK_POSITIONS, MK_N_FAIBLE, MK_IRIS_FAIBLE,
   MK_EXTRAIT_V, MK_CODE_IRIS };

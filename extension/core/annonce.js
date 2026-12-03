@@ -3,7 +3,8 @@
 // Logique pure (aucun accès au DOM ni au stockage) : chargée par les scripts de contenu, le service worker et les tests Node.
 // Noms préfixés ext / EXT : les scripts de contenu partagent une même portée globale avec lib/parse.js et lib/site.js.
 //
-// Modèle : { site, id, url, prix, surface, pieces, type ("appartement" | "maison" | null), dpe, ges (lettres A–G), conso (kWh/m²/an),
+// Modèle : { site, id, url, prix, surface, pieces, type ("appartement" | "maison" | null), dpe, ges (lettres A–G), dpeAnnonce (lettre
+//   énergie affichée par l'annonce, seulement quand elle diffère de dpe : voir extNettoyer), conso (kWh/m²/an),
 //   gesVal (kg CO2/m²/an), cp, ville, insee, lat, lng, geoPrecis (true : coordonnées de la rue ou de l'adresse, pas du centre de la
 //   commune ou du quartier), precPos ("rue" | "quartier" | "commune" : précision de la position, recherche de la vente DVF),
 //   annee (année de construction), datePub, dateMaj ("AAAA-MM-JJ"), oldPrice, description (jamais stockée),
@@ -73,7 +74,33 @@ function extDateFr(j, court = false) {
   return m ? (court ? `${m[3]}/${m[2]}` : `${m[3]}/${m[2]}/${m[1]}`) : "";
 }
 
+// Étiquette de l'annonce normalisée : etiquetteAnnonce de js/rules.js (recopiée dans lib/site.js pour les scripts de contenu et dans
+// lib/recherche.js pour l'arrière-plan) → { etiq, affichee, ges, corrigee, libelle, note } ; null si la fonction n'est pas chargée.
+function extEtiquette(dpe, ges) {
+  let f = typeof etiquetteAnnonce === "function" ? etiquetteAnnonce : null;
+  if (!f && typeof module !== "undefined" && typeof require === "function") { try { f = require("../lib/site.js").etiquetteAnnonce; } catch { f = null; } }
+  return f ? f(dpe, ges) : null;
+}
+// « D affichée, E réelle (GES E) » pour un modèle dont l'étiquette a été corrigée, sinon "".
+function extEtiqLibelle(a) {
+  if (!a || !a.dpeAnnonce || a.dpeAnnonce === a.dpe) return "";
+  const n = extEtiquette(a.dpeAnnonce, a.ges);
+  return n && n.corrigee && n.etiq === a.dpe ? n.libelle : "";
+}
+// Lettre énergie affichée par l'annonce (critères de recherche du DPE, empreintes, historique) : dpeAnnonce s'il mène encore à dpe
+// avec la classe GES (sinon dpe a été changé : dpeAnnonce périmé, ignoré), sinon dpe.
+function extDpeAffiche(a) {
+  if (!a) return null;
+  const aff = extLettre(a.dpeAnnonce), dpe = extLettre(a.dpe);
+  if (aff && aff !== dpe) { const n = extEtiquette(aff, a.ges); if (n && n.corrigee && n.etiq === dpe) return aff; }
+  return dpe;
+}
+
 // Nettoie un objet partiel (sortie d'un adaptateur) : types, bornes, longueurs. Champs invalides retirés.
+// Étiquette DPE normalisée ici, une fois pour toutes (etiquetteAnnonce, js/rules.js) : depuis juillet 2021, l'étiquette est la plus
+// mauvaise des classes énergie et GES. Annonce « énergie D, GES E » → dpe "E" (étiquette réelle : comparaison au marché, ajustement,
+// lien Investir…) et dpeAnnonce "D" (lettre affichée, montrée à l'utilisateur) ; rien ne change si les lettres sont cohérentes ou si
+// l'une manque. Idempotent : un modèle déjà normalisé est relu à partir de dpeAnnonce.
 function extNettoyer(a) {
   const o = {};
   if (!a || typeof a !== "object") return o;
@@ -83,8 +110,10 @@ function extNettoyer(a) {
   put("pieces", extNombre(a.pieces, 0, 50));
   if (o.pieces != null) o.pieces = Math.round(o.pieces);
   put("type", extType(a.type));
-  put("dpe", extLettre(a.dpe));
-  put("ges", extLettre(a.ges));
+  const dpeLu = extDpeAffiche(a), ges = extLettre(a.ges), et = dpeLu && ges ? extEtiquette(dpeLu, ges) : null;
+  put("dpe", et && et.corrigee ? et.etiq : dpeLu);
+  if (et && et.corrigee) o.dpeAnnonce = dpeLu;
+  put("ges", ges);
   put("conso", extNombre(a.conso, 0, 2000));
   put("gesVal", extNombre(a.gesVal, 0, 600));
   put("cp", extCp(a.cp));
@@ -122,10 +151,13 @@ function extFusionner(base, parts) {
     .sort((a, b) => (EXT_RANG_SOURCE[a.source] ?? 9) - (EXT_RANG_SOURCE[b.source] ?? 9));
   for (const k of EXT_CHAMPS) {
     for (const p of tri) {
-      const v = extNettoyer(p.valeurs)[k];
+      const n = extNettoyer(p.valeurs), v = k === "dpe" ? extDpeAffiche(n) : n[k]; // étiquette : lettre affichée, normalisée ci-dessous
       if (v != null) { out[k] = v; out.sources[k] = p.source; break; }
     }
   }
+  // Étiquette énergie et classe GES peuvent venir de sources différentes : normalisation sur les valeurs retenues (extNettoyer).
+  const et = out.dpe && out.ges ? extEtiquette(out.dpe, out.ges) : null;
+  if (et && et.corrigee) { out.dpeAnnonce = out.dpe; out.dpe = et.etiq; }
   // lat / lng vont ensemble (nettoyés ensemble) ; la précision n'est retenue que si elle vient de la même source que les coordonnées
   if ((out.lat == null) !== (out.lng == null)) { delete out.lat; delete out.lng; }
   if (out.geoPrecis && (out.lat == null || out.sources.geoPrecis !== out.sources.lat)) { delete out.geoPrecis; delete out.sources.geoPrecis; }
@@ -173,15 +205,18 @@ function extChoisirCommune(communes, { cp, ville, indice } = {}) {
 // tous les portails ; à défaut code INSEE).
 // Faible : étiquette énergie + commune (+ type), la surface est comparée à ±1 m² au moment de la recherche. null si incomplète.
 function extCommuneCle(a) { return a.cp || (a.insee ? "i" + a.insee : null); }
+// Étiquette : lettre affichée par l'annonce (extDpeAffiche), comme avant la normalisation de l'étiquette : empreintes inchangées.
 function extEmpreinteForte(a) {
-  if (!a || !a.dpe || !a.ges || !(a.conso > 0) || !(a.gesVal > 0) || !(a.surface > 0)) return null;
+  const dpe = extDpeAffiche(a);
+  if (!a || !dpe || !a.ges || !(a.conso > 0) || !(a.gesVal > 0) || !(a.surface > 0)) return null;
   const c = extCommuneCle(a);
-  return c ? `F|${a.dpe}${a.ges}|${Math.round(a.conso)}|${Math.round(a.gesVal)}|${Math.round(a.surface)}|${c}` : null;
+  return c ? `F|${dpe}${a.ges}|${Math.round(a.conso)}|${Math.round(a.gesVal)}|${Math.round(a.surface)}|${c}` : null;
 }
 function extEmpreinteFaible(a) {
-  if (!a || !a.dpe || !(a.surface > 0)) return null;
+  const dpe = extDpeAffiche(a);
+  if (!a || !dpe || !(a.surface > 0)) return null;
   const c = extCommuneCle(a);
-  return c ? `f|${a.dpe}|${a.type || "?"}|${c}` : null;
+  return c ? `f|${dpe}|${a.type || "?"}|${c}` : null;
 }
 
 // Position approximative transmise au service worker et conservée (écart annonce / vente DVF) : seulement si le portail la donne à
@@ -205,7 +240,8 @@ const extEur = v => Number.isFinite(v) ? Math.round(v).toLocaleString("fr-FR").r
 // ---- Liens vers le site DPE Finder (nouvel onglet) ----
 const EXT_SITE_URL = "https://scarlaty.github.io/dpe-finder/";
 // Critères de recherche du DPE d'une annonce (champs du formulaire de js/search.js : loc, type, surf, conso, ges, etiq, etiqGes), en
-// texte comme dans le formulaire ; null sans code postal. Seules données de l'annonce envoyées à l'ADEME (DPE probables, bg-dpe.js) :
+// texte comme dans le formulaire ; null sans code postal. Étiquettes telles qu'affichées par l'annonce (extDpeAffiche) : la recherche
+// applique elle-même la règle du double seuil (etiqRecherche) et signale l'incohérence. Seules données de l'annonce envoyées à l'ADEME (DPE probables, bg-dpe.js) :
 // jamais son adresse sur le portail, son identifiant, son prix ni sa position.
 function extCriteresRecherche(a) {
   const cp = a && extCp(a.cp);
@@ -216,7 +252,7 @@ function extCriteresRecherche(a) {
   if (surf) q.surf = String(Math.round(surf * 100) / 100);
   if (conso) q.conso = String(Math.round(conso));
   if (ges) q.ges = String(Math.round(ges));
-  if (extLettre(a.dpe)) q.etiq = extLettre(a.dpe);
+  if (extDpeAffiche(a)) q.etiq = extDpeAffiche(a);
   if (extLettre(a.ges)) q.etiqGes = extLettre(a.ges);
   return q;
 }
@@ -231,7 +267,8 @@ function extLienFiche(numero) {
   return /^[0-9A-Z]{8,20}$/.test(n) ? EXT_SITE_URL + "#/bien/" + encodeURIComponent(n) : null;
 }
 // #/estimer : paramètres de estParseQuery (js/estimer.js) ; l'adresse précise reste à choisir sur le site. Le prix reste dans le hash
-// (jamais envoyé à un serveur : le fragment d'URL n'est pas transmis).
+// (jamais envoyé à un serveur : le fragment d'URL n'est pas transmis). Étiquette corrigée : lettre affichée + classe GES (etiq, etiqGes),
+// normalisées à la lecture par le site (etiquetteAnnonce), qui montre les deux.
 function extLienEstimer(a) {
   if (!a) return null;
   const q = new URLSearchParams();
@@ -242,7 +279,9 @@ function extLienEstimer(a) {
   if (a.surface >= 9 && a.surface <= 5000) q.set("surf", String(Math.round(a.surface * 100) / 100));
   if (a.pieces >= 1 && a.pieces <= 20) q.set("pieces", String(a.pieces));
   q.set("R", "300");
-  if (a.dpe) q.set("etiq", a.dpe);
+  const lib = extEtiqLibelle(a);
+  if (a.dpe) q.set("etiq", lib ? a.dpeAnnonce : a.dpe);
+  if (lib) q.set("etiqGes", a.ges);
   if (a.prix) q.set("prix", String(Math.round(a.prix)));
   return EXT_SITE_URL + "#/estimer?" + q.toString();
 }
@@ -250,6 +289,6 @@ function extLienEstimer(a) {
 const extLienAutorise = u => typeof u === "string" && u.length < 2000 && u.startsWith(EXT_SITE_URL);
 
 if (typeof module !== "undefined") module.exports = { EXT_CHAMPS, EXT_SITES, EXT_SITE_URL, extNombre, extLettre, extCp, extInsee, extType, extDate,
-  extJourParis, extJours, extDateFr, extNettoyer, extDepuisTexte, extFusionner, extArrondissement, extChoisirCommune, extNorm,
+  extJourParis, extJours, extDateFr, extNettoyer, extEtiquette, extEtiqLibelle, extDpeAffiche, extDepuisTexte, extFusionner, extArrondissement, extChoisirCommune, extNorm,
   extEmpreinteForte, extEmpreinteFaible, extPosApprox, EXT_PRECISIONS, extLibelle, extEur, extCriteresRecherche, extLienRecherche, extLienFiche,
   extLienEstimer, extLienAutorise };

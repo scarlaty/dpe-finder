@@ -20,8 +20,9 @@ const ExtDpe = {
     return new Promise(res => { try { api.runtime.sendMessage(msg).then(res, () => res(null)); } catch { res(null); } });
   },
   // Critères transmis au service worker : rien d'autre de l'annonce (ni adresse sur le portail, ni identifiant, ni prix, ni position).
+  // Étiquette affichée par l'annonce (dpeAnnonce quand extNettoyer l'a corrigée) : la recherche applique elle-même le double seuil.
   criteres(a) {
-    return { cp: a.cp, type: a.type, surface: a.surface, conso: a.conso, gesVal: a.gesVal, dpe: a.dpe, ges: a.ges };
+    return { cp: a.cp, type: a.type, surface: a.surface, conso: a.conso, gesVal: a.gesVal, dpe: a.dpeAnnonce || a.dpe, ges: a.ges };
   },
   // Appelé une fois l'annonce lue et enregistrée.
   demarrer(vue, ops) {

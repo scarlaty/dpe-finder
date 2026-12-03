@@ -39,6 +39,9 @@ function buildParams(d) {
   if (numFr(d.conso) != null) {
     const [lo, hi] = consoRange(numFr(d.conso), numFr(d.consoTol));
     p.set("conso_5_usages_par_m2_ep_gte", lo); p.set("conso_5_usages_par_m2_ep_lte", hi);
+  } else { // annonce « énergie D, GES E » sans consommation chiffrée : D = classe de consommation (consoClasseAnnonce, js/rules.js)
+    const cc = consoClasseAnnonce(d);
+    if (cc) { if (cc.gte != null) p.set("conso_5_usages_par_m2_ep_gte", cc.gte); p.set("conso_5_usages_par_m2_ep_lte", cc.lte); }
   }
   range("emission_ges_5_usages_par_m2", numFr(d.ges), numFr(d.gesTol));
   range("surface_habitable_logement", numFr(d.surf), numFr(d.surfTol));
@@ -507,8 +510,8 @@ function updateStatus() {
     text = `${n} DPE correspondent — ${shown} affichés. Ajoutez des critères pour affiner.`;
     if (S.next) actions.push([`Charger plus (${n - shown} restants)`, loadMore]);
   } else text = `${n} DPE trouvé${n > 1 ? "s" : ""}.`;
-  const inc = S.d && !S.d.numero ? etiquettesIncoherentes(S.d.etiq, S.d.etiqGes) : null; // recherche faite sur la classe GES
-  setStatus(S.note + (inc ? inc.message + " " : "") + text, actions);
+  const inc = S.d && !S.d.numero ? etiqIncoherenceMessage(S.d) : ""; // recherche faite sur la classe GES (et la plage de conso)
+  setStatus(S.note + (inc ? inc + " " : "") + text, actions);
   if (typeof parcoursMaj === "function") parcoursMaj(); // parcours « J'ai une annonce » : DPE trouvés ou non
 }
 function renderAll(fit) { renderTable(); renderMap(fit); updateStatus(); }
@@ -566,11 +569,11 @@ function srchVerifGes() {
   el.hidden = !txt;
   // Étiquette énergie meilleure que la classe GES : la recherche se fait sur la classe GES (etiquettesIncoherentes, js/rules.js).
   const ew = $("#f-etiqWarn"); if (!ew) return;
-  const ei = etiquettesIncoherentes(e.etiq.value, e.etiqGes.value), et = ei ? ei.message : "";
+  const et = etiqIncoherenceMessage({ etiq: e.etiq.value, etiqGes: e.etiqGes.value, conso: e.conso.value, surf: e.surf.value, surfTol: e.surfTol && e.surfTol.value });
   if (ew.textContent !== et) ew.textContent = et;
   ew.hidden = !et;
 }
-for (const k of ["ges", "etiq", "etiqGes", "surf"]) for (const ev of ["input", "change"]) form.elements[k].addEventListener(ev, srchVerifGes);
+for (const k of ["ges", "etiq", "etiqGes", "surf", "conso", "surfTol"]) if (form.elements[k]) for (const ev of ["input", "change"]) form.elements[k].addEventListener(ev, srchVerifGes);
 
 // ---------------------------------------------------------------------------
 // Suggestions accessibles (combobox ARIA, liste déroulante) : commune (#f-loc) et adresse (#f-adr)

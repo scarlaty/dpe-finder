@@ -34,7 +34,8 @@ function bgdRequete(url) {
 // Clé de cache : version des règles de recherche (BGD_REGLES), puis critères envoyés, triés (même recherche → même clé, quelle que
 // soit l'annonce). BGD_REGLES augmente quand la requête ou le classement change : les résultats gardés de l'ancienne règle sont
 // ignorés (puis purgés à expiration). 2 : énergie meilleure que GES → recherche sur la classe GES (etiquettesIncoherentes).
-const BGD_REGLES = 2;
+// 3 : en plus, sans consommation chiffrée, consommation limitée à la plage de la classe énergie affichée (consoClasseAnnonce).
+const BGD_REGLES = 3;
 const bgdCleDe = d => JSON.stringify([BGD_REGLES, ...Object.keys(d).sort().map(k => [k, d[k]])]);
 
 async function bgdLire() {

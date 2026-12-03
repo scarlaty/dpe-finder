@@ -1,5 +1,5 @@
 // FICHIER GÉNÉRÉ par scripts/extension/sync.js : ne pas modifier à la main.
-// Fonctions pures du site DPE Finder recopiées à l'identique (valeur verte de la commune, ajustement selon l'étiquette DPE, verdict).
+// Fonctions pures du site DPE Finder recopiées à l'identique (valeur verte de la commune, ajustement selon l'étiquette DPE, verdict, étiquette d'annonce normalisée).
 
 // ---- js/valeurverte.js
 const VV_MIN_N = 20;         // au moins 20 ventes dans chaque groupe pour afficher un écart en %
@@ -153,6 +153,10 @@ function estAppliquerAjustement(calc, adj) {
   }
   return out;
 }
+function estCorrectionAjustement(et) {
+  if (!et || !et.corrigee || !et.libelle || estGroupeEtiq(et.affichee) === estGroupeEtiq(et.etiq)) return "";
+  return `Étiquette corrigée (${et.libelle}) : ajustement calculé pour ${et.etiq}, pas pour ${et.affichee}.`;
+}
 
 // ---- js/verdict.js
 const VD_M2_MIN = 300, VD_M2_MAX = 30000; // bornes du prix au m² des ventes DVF retenues (toSales, js/market.js)
@@ -174,4 +178,27 @@ function verdictCalcul(prix, surf, est) {
     ecartBorne: position === "sous" ? (p / bas - 1) * 100 : position === "dessus" ? (p / haut - 1) * 100 : 0, message: "" };
 }
 
-if (typeof module !== "undefined") module.exports = { VV_MIN_N, VV_MOD_BS_MAX, vvModeleDiagnostic, vvModeleMotif, EST_VV_MIN, EST_GROUPES, EST_Z95, EST_ADR_MIN, EST_RESERVE_CAUSALE, estGroupeEtiq, estNb, estModeleDe, estGroupesDe, estGroupesCommune, estPct, estContraste, estAjustementDpe, estAppliquerAjustement, VD_M2_MIN, vdEur, vdPct, verdictCalcul };
+// ---- js/rules.js
+const RULES_LETTRES = "ABCDEFG";
+function etiquettesIncoherentes(etiq, etiqGes) {
+  const e = String(etiq ?? "").trim().toUpperCase(), g = String(etiqGes ?? "").trim().toUpperCase();
+  if (!/^[A-G]$/.test(e) || !/^[A-G]$/.test(g) || RULES_LETTRES.indexOf(e) >= RULES_LETTRES.indexOf(g)) return null;
+  return { energie: e, ges: g, etiq: g,
+    message: `Annonce incohérente : énergie ${e} meilleure que GES ${g} ; depuis juillet 2021 l'étiquette du DPE est la plus mauvaise des deux : recherche en ${g} (si c'est le GES de l'annonce qui est faux, le DPE du bien peut manquer).` };
+}
+function rulesEtiqPlausible(energie, ges) {
+  return RULES_LETTRES.indexOf(String(ges).toUpperCase()) - RULES_LETTRES.indexOf(String(energie).toUpperCase()) <= 2;
+}
+function etiquetteAnnonce(etiq, etiqGes) {
+  const l = v => { const s = String(v ?? "").trim().toUpperCase(); return /^[A-G]$/.test(s) ? s : ""; };
+  const affichee = l(etiq), ges = l(etiqGes), inc = etiquettesIncoherentes(affichee, ges);
+  if (!inc) return { etiq: affichee, affichee, ges, corrigee: false, incompatible: false, libelle: "", note: "" };
+  if (!rulesEtiqPlausible(affichee, ges))
+    return { etiq: affichee, affichee, ges, corrigee: false, incompatible: true, libelle: "",
+      note: `Annonce probablement erronée : énergie ${affichee} et GES ${ges} incompatibles (écart de plus de 2 classes) ; étiquette non corrigée, à vérifier sur le DPE.` };
+  const libelle = `${affichee} affichée, ${inc.etiq} réelle (GES ${ges})`;
+  return { etiq: inc.etiq, affichee, ges, corrigee: true, incompatible: false, libelle,
+    note: `Étiquette de l'annonce corrigée : ${libelle} ; depuis juillet 2021, l'étiquette du DPE est la plus mauvaise des classes énergie et GES.` };
+}
+
+if (typeof module !== "undefined") module.exports = { VV_MIN_N, VV_MOD_BS_MAX, vvModeleDiagnostic, vvModeleMotif, EST_VV_MIN, EST_GROUPES, EST_Z95, EST_ADR_MIN, EST_RESERVE_CAUSALE, estGroupeEtiq, estNb, estModeleDe, estGroupesDe, estGroupesCommune, estPct, estContraste, estAjustementDpe, estAppliquerAjustement, estCorrectionAjustement, VD_M2_MIN, vdEur, vdPct, verdictCalcul, RULES_LETTRES, etiquettesIncoherentes, rulesEtiqPlausible, etiquetteAnnonce };

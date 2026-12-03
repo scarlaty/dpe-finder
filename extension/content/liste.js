@@ -238,7 +238,8 @@ const LS_POSITIONS = { sous: "sous la moitié centrale des ventes de la commune"
   dessus: "au-dessus de la moitié centrale des ventes de la commune" };
 
 // Badge « position vs marché », toujours nommé par rapport à la commune entière (les cartes des listes ne donnent pas de position
-// précise : pas de quartier IRIS). m : { erreur, message } (service worker), { resultat: mkVerdict(…), dpe (étiquette lue) } ou
+// précise : pas de quartier IRIS). m : { erreur, message } (service worker), { resultat: mkVerdict(…), dpe (étiquette lue, normalisée par
+// extNettoyer), etiqLib (« D affichée, E réelle (GES E) » si elle a été corrigée, extEtiqLibelle) } ou
 // { manque }. → { cls: "sous" | "dans" | "dessus" | "nd", texte (« −12 % vs médiane commune »), aide (infobulle), court (lecteur d'écran) }
 function lsBadgeMarche(m) {
   const nd = raison => ({ cls: "nd", texte: "données insuffisantes", aide: `DPE Finder : ${raison} ${LS_BASE}`,
@@ -252,8 +253,9 @@ function lsBadgeMarche(m) {
   const ecart = `${pct === 0 ? "" : v.ecart < 0 ? "−" : "+"}${pct} %`;
   const texte = `${ecart} vs médiane commune`;
   const nom = (r.commune && r.commune.nom) || "la commune";
-  const dpe = r.ajuste ? `médiane ajustée selon l'étiquette DPE ${m.dpe || ""} lue dans la liste`
-    : m.dpe ? `étiquette DPE ${m.dpe} lue dans la liste, sans ajustement (${r.adj && r.adj.message ? String(r.adj.message).replace(/\.$/, "") : "écart non significatif"})`
+  const etiq = m.dpe && m.etiqLib ? m.etiqLib : m.dpe || ""; // étiquette corrigée à la lecture : « D affichée, E réelle (GES E) »
+  const dpe = r.ajuste ? `médiane ajustée selon l'étiquette DPE ${etiq} lue dans la liste`
+    : m.dpe ? `étiquette DPE ${etiq} lue dans la liste, sans ajustement (${r.adj && r.adj.message ? String(r.adj.message).replace(/\.$/, "") : "écart non significatif"})`
       : "sans ajustement selon le DPE : étiquette non lue dans la liste";
   const fourchette = `${lsNb(ref.m2Bas)} à ${lsEur(ref.m2Haut)}/m²`;
   const aide = `DPE Finder : ${ecart} vs médiane commune. ${lsEur(v.m2)}/m² contre une médiane DVF de ${lsEur(ref.m2Med)}/m² pour toute la commune de ${nom}, `
