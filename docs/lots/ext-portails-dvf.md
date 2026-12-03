@@ -26,7 +26,12 @@ options de visibilité communes).
 - JSON-LD `@type: Product` : `sku` = `vente-<id>` ou `location-<id>` (les locations sont ignorées, panneau retiré) ;
   `offers.price` ; `additionalProperty` : `Surface` (« 29.00 »), `Nombre de pièces`, `Type de bien` ; `address` : `postalCode`,
   `addressLocality`, `streetAddress` (rue sans numéro, « Rue de …, 94250 Gentilly »).
-- Affichage : `.energy-indice li.active` et `.ges-indice li.active` (lettres ; les infobulles ne donnent qu'une fourchette, non lue) ;
+- Affichage : `.energy-indice li.active` et `.ges-indice li.active` (lettres ; les infobulles `.item-title span.tooltip[title]` ne
+  donnent que les bornes de la classe affichée, « comprise entre 181 et 250 kWh/m²/an » pour D, « entre 51 et 70 kgéqCO2/m²/an »
+  pour E sur une page relevée le 3 décembre 2026 : déductibles de la lettre, non lues ; aucune valeur chiffrée ailleurs dans la page,
+  JSON-LD compris, sauf si l'annonceur l'écrit dans la description, lue par `parseAnnonce` ; limite connue : une fourchette
+  recopiée dans la description, « entre 181 et 250 kWh/m²/an », y est lue comme sa borne haute, à corriger sur le site et
+  l'extension ensemble) ;
   `.item-date` « Réf. : … / Publié le 01 janvier 2027 » ; `#carte_mappy[data-thunderforest]` = `{"center":["48.81…","2.34…"],"zoom":15}`.
 - Garde : l'id du `sku` doit être celui de l'URL (sinon rien n'est lu dans la page). Pas de navigation interne sur PAP.
 - Repli sans JSON-LD : titre (`h1` avec le prix) et bloc `.item-description` de l'annonce seulement, lus par `parseAnnonce` ; jamais

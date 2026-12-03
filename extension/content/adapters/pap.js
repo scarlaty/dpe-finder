@@ -3,8 +3,14 @@
 // Structure relevée sur une page publique le 1er décembre 2026 (voir docs/lots/ext-portails-dvf.md) :
 //  - JSON-LD schema.org « Product » : sku « vente-<id> » (ou « location-<id> »), offers.price, additionalProperty (« Surface »,
 //    « Nombre de pièces », « Type de bien »), address (postalCode, addressLocality, streetAddress = rue sans numéro) ;
-//  - étiquettes DPE et GES affichées : .energy-indice li.active, .ges-indice li.active (pas de valeurs kWh / kg, seulement des
-//    fourchettes dans une infobulle, non lues) ;
+//  - étiquettes DPE et GES affichées : .energy-indice li.active, .ges-indice li.active. Aucune valeur kWh / kg dans la page (ni
+//    JSON-LD, ni affichage) : seulement l'infobulle .item-title span.tooltip[title] de chaque échelle (« … comprise entre 181 et
+//    250 kWh/m²/an. », « … entre 51 et 70 kgéqCO2/m²/an. » sur une page de Lille relevée le 3 décembre 2026), qui donne les
+//    bornes de la classe affichée (seuils 2021, métropole, à une unité près) : déductible de la lettre, rien de plus. Volontairement
+//    non lue : elle n'apporte rien que la lettre ne donne ; prise comme plage de valeurs, elle exclurait à tort des DPE (bornes
+//    décalées d'une unité, double seuil de l'étiquette, petites surfaces, altitude, recalcul 2026 des valeurs) et entrerait dans
+//    l'empreinte forte. Consommation et émissions chiffrées : seulement si l'annonceur les écrit dans la description (lib/parse.js ;
+//    limite connue : une fourchette recopiée dans la description, « entre 181 et 250 kWh/m²/an », y est lue comme sa borne haute) ;
 //  - date : .item-date « Réf. : … / Publié le 01 janvier 2027 » ;
 //  - plan : #carte_mappy[data-thunderforest] = {"center":["48.81…","2.34…"],"zoom":15} (point de la rue indiquée par l'annonceur).
 // Lit seulement la page affichée (textes des <script type="application/ld+json"> et de quelques éléments, jamais exécutés).
