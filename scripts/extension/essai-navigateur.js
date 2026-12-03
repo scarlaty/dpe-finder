@@ -30,6 +30,16 @@ const visible = process.argv.includes("--visible");
 const ok = [], ko = [];
 const verifier = (cond, quoi, detail = "") => { (cond ? ok : ko).push(quoi + (cond || !detail ? "" : ` — ${detail}`)); console.log(`${cond ? "OK " : "KO "} ${quoi}${cond || !detail ? "" : ` — ${detail}`}`); };
 const pause = ms => new Promise(r => setTimeout(r, ms));
+// Plafonds d'attente (rendus dès que la condition est remplie). Observé sur un poste lent : service worker figé une dizaine de
+// secondes (stockage, réponses aux messages), message du panneau reçu plus d'une seconde après le clic, onglet ouvert par le
+// service worker (tabs.create) plus de 6 s après le clic.
+const ATTENTE = 30000;        // panneau, badges
+const ATTENTE_ONGLET = 30000; // nouvel onglet ouvert par le service worker
+// Windows 11 : le processus de l'extension (sans fenêtre, donc en arrière-plan) passe en mode « efficacité » (EcoQoS) ; sur ce
+// poste, son service worker était alors figé 8 à 11 s, une fois sur deux environ (minuterie de 100 ms relevée dans le service worker :
+// 3 essais sur 5 avec un gel, aucun sur 5 sans EcoQoS). Panneau resté sur « Lecture de l'annonce… », onglet non ouvert à temps.
+// Ce gel peut aussi toucher un utilisateur de Windows 11 (lecture retardée d'autant) ; ECOQOS=1 lance l'essai sans ce réglage.
+const ARGS_CHROMIUM = process.env.ECOQOS === "1" ? [] : ["--disable-features=UseEcoQoSForBackgroundProcess"];
 
 // Copie de l'extension avec le manifeste Chrome (sans background.scripts ni réglages Firefox). accorder : les autorisations
 // facultatives (optional_host_permissions) sont accordées d'avance en les passant dans host_permissions — Chromium automatisé ne
@@ -125,7 +135,7 @@ async function badgesListe(cdp) {
   parcourir(root, null);
   return { badges: out, panneau };
 }
-async function attendreBadges(cdp, cond, ms = 20000) {
+async function attendreBadges(cdp, cond, ms = ATTENTE) {
   const t0 = Date.now();
   let r = null;
   while (Date.now() - t0 < ms) { r = await badgesListe(cdp); if (cond(r.badges)) return r; await pause(300); }
@@ -155,11 +165,23 @@ async function panneau(cdp) {
   return { texte: textes.join(" ").replace(/\s+/g, " "), boutons: boutons.map(b => ({ id: b.backendNodeId, texte: texteBouton(b) })), balises, parId,
     mode: (hote.shadowRoots || [])[0] && hote.shadowRoots[0].shadowRootType };
 }
-async function attendrePanneau(cdp, cond, ms = 15000) {
+async function attendrePanneau(cdp, cond, ms = ATTENTE) {
   const t0 = Date.now();
   let p = null;
   while (Date.now() - t0 < ms) { p = await panneau(cdp); if (p && cond(p)) return p; await pause(300); }
   return p;
+}
+// Préférence lue dans le stockage jusqu'à la valeur attendue. Le panneau l'écrit par un message « prefs » au service worker, sans
+// attendre la réponse (file bgSerieCache) : le message peut arriver bien après le clic, une lecture immédiate est donc prématurée.
+async function attendrePref(sw, cle, valeur, ms = ATTENTE) {
+  const t0 = Date.now();
+  let v;
+  while (Date.now() - t0 < ms) {
+    v = await sw.evaluate(async k => { const { prefs } = await chrome.storage.local.get("prefs"); return prefs && typeof prefs === "object" ? prefs[k] : undefined; }, cle);
+    if (v === valeur) return v;
+    await pause(300);
+  }
+  return v;
 }
 // Comparaison avec la commune terminée (réponse « marche » reçue, donc code INSEE déjà écrit dans l'historique par le service worker).
 const marcheFini = p => /Prix au m² et ventes DVF/.test(p.texte) && !/Chargement des ventes/.test(p.texte);
@@ -208,7 +230,7 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
   const profil = fs.mkdtempSync(path.join(os.tmpdir(), "dpef-profil-"));
   const ctx = await chromium.launchPersistentContext(profil, {
     channel: "chromium", headless: !visible, ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}), viewport: { width: 1280, height: 900 },
-    args: [`--disable-extensions-except=${dirExt}`, `--load-extension=${dirExt}`],
+    args: [`--disable-extensions-except=${dirExt}`, `--load-extension=${dirExt}`, ...ARGS_CHROMIUM],
   });
   const erreurs = [], requetesPortails = [];
   try {
@@ -258,31 +280,45 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
         verifier(Array.isArray(vis) && vis[0][0] >= vis[1][0] && vis[0][1] <= vis[1][1] && vis[0][1] <= 900,
           "bouton « Retrouver le DPE de ce bien » visible sans défiler le panneau", JSON.stringify(vis && vis.message || vis));
         if (process.env.CAPTURE) { await p1.screenshot({ path: process.env.CAPTURE }); console.log(pan.texte); }
-        const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
+        const nouvelle = ctx.waitForEvent("page", { timeout: ATTENTE_ONGLET });
         await cliquer(cdp1, p1, b.id, p => p.boutons.find(x => x.texte === "Retrouver le DPE de ce bien")?.id);
         const p2 = await nouvelle;
         await p2.waitForLoadState("domcontentloaded").catch(() => {});
         verifier(p2.url().startsWith("https://scarlaty.github.io/dpe-finder/#/dpe?loc=37210"), "nouvel onglet DPE Finder prérempli", p2.url());
         await p2.close();
-        // Panneau replié (préférence mémorisée) : le bouton reste dans l'en-tête ; puis redéplié pour la suite de l'essai
+        // Panneau replié (préférence mémorisée) : le bouton reste dans l'en-tête ; puis redéplié pour la suite de l'essai.
+        // Chaque clic envoie un message « prefs » au service worker sans attendre la réponse : la préférence est relue jusqu'à la
+        // valeur attendue (repli enregistré avant le dépli, puis dépli enregistré), jamais écrite par l'essai pendant que ces
+        // messages sont en route (écriture directe concurrente : relue « true », message du repli arrivé après elle).
+        let depliEnregistre = false;
         try {
           const repl = (await panneau(cdp1)).boutons.find(x => x.texte === "▾");
-          if (repl) await cliquer(cdp1, p1, repl.id);
+          if (repl) await cliquer(cdp1, p1, repl.id, p => p.boutons.find(x => x.texte === "▾")?.id);
           const panR = await attendrePanneau(cdp1, p => p.boutons.some(x => x.texte === "▴"), 5000);
           verifier(!!panR && !/Annonce lue/.test(panR.texte) && panR.boutons.some(x => x.texte === "Retrouver le DPE de ce bien"),
             "panneau replié : bouton « Retrouver le DPE de ce bien » dans l'en-tête", panR && panR.boutons.map(x => x.texte).join(" | "));
+          const vR = repl ? await attendrePref(sw, "replie", true) : undefined;
+          verifier(vR === true, "repli enregistré (préférence « replié » à true)", String(vR));
           if (process.env.CAPTURE_REPLIE) await p1.screenshot({ path: process.env.CAPTURE_REPLIE });
           const depl = panR && panR.boutons.find(x => x.texte === "▴");
-          if (depl) await cliquer(cdp1, p1, depl.id);
+          // Bouton relu au besoin (panneau redessiné pendant l'attente de la préférence : DPE probables, comparaison avec la commune)
+          if (depl) await cliquer(cdp1, p1, depl.id, p => p.boutons.find(x => x.texte === "▴")?.id);
           verifier(!!await attendrePanneau(cdp1, p => /Annonce lue/.test(p.texte), 5000), "panneau redéplié");
+          const vD = depl ? await attendrePref(sw, "replie", false) : undefined;
+          depliEnregistre = vD === false;
+          verifier(depliEnregistre, "dépli enregistré (préférence « replié » remise à false)", String(vD));
         } finally {
-          // Repli mémorisé dans les préférences : remis à false quoi qu'il arrive (les étapes suivantes relisent les préférences)
-          const replie = await sw.evaluate(async () => {
-            const { prefs = {} } = await chrome.storage.local.get("prefs");
-            await chrome.storage.local.set({ prefs: { ...prefs, replie: false } });
-            return (await chrome.storage.local.get("prefs")).prefs.replie;
-          });
-          verifier(replie === false, "préférence « replié » remise à false", String(replie));
+          // Étape interrompue : préférence remise à false dans la file du service worker (sérialisée avec les messages « prefs »
+          // déjà reçus ; un message encore en route après 30 s pourrait la réécrire, cas d'un essai déjà en échec), puis annonce
+          // rechargée (panneau replié en mémoire sinon), pour que les étapes suivantes ne dépendent pas de celle-ci.
+          if (!depliEnregistre) {
+            const v = await sw.evaluate(() => (typeof bgSerieCache === "function" ? bgSerieCache : f => f())(async () => {
+              const { prefs } = await chrome.storage.local.get("prefs");
+              await chrome.storage.local.set({ prefs: { ...(prefs && typeof prefs === "object" ? prefs : {}), replie: false } });
+            })).then(() => attendrePref(sw, "replie", false, 5000)).catch(e => String(e));
+            verifier(v === false, "préférence « replié » remise à false pour la suite de l'essai", String(v));
+            await p1.reload().catch(e => console.log(`    (rechargement de l'annonce : ${e.message})`));
+          }
         }
       }
     }
@@ -308,7 +344,7 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
       && !/leboncoin|3000000001|249900|Vouvray/.test(decodeURIComponent(jAdeme[0].url)), "DPE probables : requête simple (GET sans en-tête, sans cookie ni Referer), ni adresse ni identifiant ni prix de l'annonce", JSON.stringify(jAdeme[0]));
     const bFiche = pan && pan.boutons.find(x => x.texte === "Voir la fiche");
     if (bFiche) {
-      const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
+      const nouvelle = ctx.waitForEvent("page", { timeout: ATTENTE_ONGLET });
       await cliquer(cdp1, p1, bFiche.id, p => p.boutons.find(x => x.texte === "Voir la fiche")?.id);
       const pf = await nouvelle;
       await pf.waitForLoadState("domcontentloaded").catch(() => {});
@@ -317,7 +353,7 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     } else verifier(false, "DPE probables : bouton « Voir la fiche »");
     const bTous = pan && pan.boutons.find(x => x.texte === "Voir tous les résultats");
     if (bTous) {
-      const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
+      const nouvelle = ctx.waitForEvent("page", { timeout: ATTENTE_ONGLET });
       await cliquer(cdp1, p1, bTous.id, p => p.boutons.find(x => x.texte === "Voir tous les résultats")?.id);
       const pt = await nouvelle;
       await pt.waitForLoadState("domcontentloaded").catch(() => {});
@@ -326,7 +362,7 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     } else verifier(false, "DPE probables : bouton « Voir tous les résultats »");
     // Même annonce rechargée : résultat en cache, aucune nouvelle requête
     await p1.reload();
-    pan = await attendrePanneau(cdp1, p => /Très probable/.test(p.texte), 15000);
+    pan = await attendrePanneau(cdp1, p => /Très probable/.test(p.texte));
     verifier(!!pan && (await sw.evaluate(() => (globalThis.__dpefAdeme || []).length)) <= 1, "DPE probables : annonce rouverte → cache, pas de nouvelle requête");
 
     // 2. Navigation interne (SPA) : URL d'une autre annonce, __NEXT_DATA__ inchangé (périmé) ; l'affichage de la nouvelle annonce
@@ -365,8 +401,8 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     const p4 = await ctx.newPage();
     const cdp4 = await ctx.newCDPSession(p4);
     await p4.goto("https://www.seloger.com/annonces/achat/appartement/saint-denis-974/270000001.htm");
-    pan = await attendrePanneau(cdp4, p => /394 400 €/.test(p.texte));
-    verifier(!!pan && /89 m²/.test(pan.texte), "SeLoger ancien format lu");
+    pan = await attendrePanneau(cdp4, p => /394 400 €/.test(p.texte) && /89 m²/.test(p.texte));
+    verifier(!!pan && /394 400 €/.test(pan.texte) && /89 m²/.test(pan.texte), "SeLoger ancien format lu", pan && pan.texte.slice(0, 300));
 
     // 4 bis. Pages de résultats : badges « position vs marché » et historique, sans écriture dans l'historique
     // Avant la capture : comparaison avec la commune terminée sur les annonces ouvertes. Le service worker répond à « marche » après
@@ -409,7 +445,7 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     verifier(lb.badges.length === 8 && pourId(lb.badges, "3000000110").length === 1, "défilement : carte ajoutée annotée (MutationObserver)", String(lb.badges.length));
     // Carte réutilisée sur place : seul l'attribut href change (aucun nœud ajouté ni retiré)
     await p5.evaluate(() => document.querySelector('a[href="/ad/ventes_immobilieres/3000000105"]').setAttribute("href", "/ad/ventes_immobilieres/3000000101"));
-    lb = await attendreBadges(cdp5, b => b.length === 8 && pourId(b, "3000000101").length === 2 && pourId(b, "3000000101").every(x => /3 098 €\/m²|données insuffisantes/.test(x.texte)), 10000);
+    lb = await attendreBadges(cdp5, b => b.length === 8 && pourId(b, "3000000101").length === 2 && pourId(b, "3000000101").every(x => /3 098 €\/m²|données insuffisantes/.test(x.texte)));
     const recyclees = pourId(lb.badges, "3000000101");
     verifier(recyclees.length === 2 && recyclees.every(b => /3 098 €\/m²|données insuffisantes/.test(b.texte)), "carte réutilisée : badge refait avec les données de sa nouvelle annonce", recyclees.map(b => b.texte).join(" | "));
     // Option du menu : désactivée → badges retirés sans rechargement ; réactivée → badges revenus
@@ -417,11 +453,11 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     await menu.goto(`chrome-extension://${extId}/popup/popup.html`);
     await menu.waitForFunction(() => document.querySelector("#badges").checked === true);
     await menu.locator("#badges").uncheck();
-    lb = await attendreBadges(cdp5, b => b.length === 0, 8000);
+    lb = await attendreBadges(cdp5, b => b.length === 0); // message du service worker (bgPrevenirBadges)
     verifier(lb.badges.length === 0, "option désactivée dans le menu : badges retirés sans rechargement", String(lb.badges.length));
     await menu.locator("#badges").check();
     await menu.close();
-    lb = await attendreBadges(cdp5, b => b.length === 8, 10000);
+    lb = await attendreBadges(cdp5, b => b.length === 8);
     verifier(lb.badges.length === 8, "option réactivée : badges revenus", String(lb.badges.length));
     // SeLoger
     const p6 = await ctx.newPage();
@@ -449,7 +485,7 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     const pInc = await ctx.newPage();
     const cdpInc = await ctx.newCDPSession(pInc);
     await pInc.goto("https://www.pap.fr/annonces/appartement-lille-59000-r400000002");
-    pan = await attendrePanneau(cdpInc, p => /DPE officiels probables/.test(p.texte) && /Annonce incohérente|Aucun DPE|DPE compatible/.test(p.texte), 20000);
+    pan = await attendrePanneau(cdpInc, p => /DPE officiels probables/.test(p.texte) && /Annonce incohérente|Aucun DPE|DPE compatible/.test(p.texte));
     const blocInc = pan ? (pan.texte.match(/DPE officiels probables[^]*?Prix au m² et ventes DVF/) || [""])[0] : "";
     if (process.env.DETAIL) console.log(blocInc);
     verifier(/Annonce incohérente : énergie D meilleure que GES E ; depuis juillet 2021 l'étiquette du DPE est la plus mauvaise des deux : recherche en E \(si c.est le GES de l.annonce qui est faux, le DPE du bien peut manquer\)\./.test(blocInc),
@@ -527,7 +563,7 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     await pDeg.goto("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000004");
     pan = await attendrePanneau(cdpDeg, p => /249 900 €/.test(p.texte) && /Lecture partielle/.test(p.texte));
     verifier(!!pan && /Lecture partielle : le site a peut-être changé de format \(données structurées « __NEXT_DATA__/.test(pan.texte) && /affichage/.test(pan.texte),
-      "adaptateur dégradé : « lecture partielle » signalée dans le panneau", pan && pan.texte.slice(0, 500));
+      "adaptateur dégradé : « lecture partielle » signalée dans le panneau", pan ? pan.texte.slice(0, 500) : "panneau absent");
     await pDeg.reload();
     pan = await attendrePanneau(cdpDeg, p => /Lecture partielle/.test(p.texte));
     await pop.reload(); await pop.waitForSelector("#liste li");
@@ -583,7 +619,7 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
       }
       const b6 = pan && pan.boutons.find(x => x.texte === "Ouvrir dans Investir");
       if (b6) {
-        const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
+        const nouvelle = ctx.waitForEvent("page", { timeout: ATTENTE_ONGLET });
         await cliquer(cdpInv, pInv, b6.id, p => p.boutons.find(x => x.texte === "Ouvrir dans Investir")?.id);
         const p7 = await nouvelle;
         await p7.waitForLoadState("domcontentloaded").catch(() => {});
@@ -646,7 +682,7 @@ async function essaiSansAutorisations() {
   const profil = fs.mkdtempSync(path.join(os.tmpdir(), "dpef-profil-"));
   const ctx = await chromium.launchPersistentContext(profil, {
     channel: "chromium", headless: !visible, ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}), viewport: { width: 1280, height: 900 },
-    args: [`--disable-extensions-except=${dirExt}`, `--load-extension=${dirExt}`],
+    args: [`--disable-extensions-except=${dirExt}`, `--load-extension=${dirExt}`, ...ARGS_CHROMIUM],
   });
   const erreurs = [];
   try {
@@ -676,12 +712,12 @@ async function essaiSansAutorisations() {
     const p = await ctx.newPage();
     const cdp = await ctx.newCDPSession(p);
     await p.goto("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000003");
-    let pan = await attendrePanneau(cdp, x => /Autoriser la section Investir/.test(x.texte), 30000);
+    let pan = await attendrePanneau(cdp, x => /Autoriser la section Investir/.test(x.texte), 2 * ATTENTE); // après la comparaison avec la commune (réseau réel)
     verifier(!!pan && /accès est facultatif/.test(pan.texte) && /vs médiane commune|Trop peu de ventes|Pas de données/.test(pan.texte),
       "sans autorisation : section Investir propose l'accès, comparaison commune intacte", pan && pan.texte.slice(0, 600));
     const b = pan && pan.boutons.find(x => /Autoriser la section Investir/.test(x.texte));
     if (b) {
-      const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
+      const nouvelle = ctx.waitForEvent("page", { timeout: ATTENTE_ONGLET });
       await cliquer(cdp, p, b.id, x => x.boutons.find(y => /Autoriser la section Investir/.test(y.texte))?.id);
       const reg = await nouvelle;
       await reg.waitForLoadState("domcontentloaded").catch(() => {});
@@ -693,12 +729,12 @@ async function essaiSansAutorisations() {
       await reg.close();
     } else verifier(false, "bouton « Autoriser la section Investir… »");
     // DPE probables non autorisés : le bloc propose l'accès (réglages ouverts sur la fonction) et « Voir tous les résultats » ; aucune requête
-    pan = await attendrePanneau(cdp, x => /Afficher les DPE probables/.test(x.texte), 15000);
+    pan = await attendrePanneau(cdp, x => /Afficher les DPE probables/.test(x.texte));
     verifier(!!pan && /DPE officiels probables/.test(pan.texte) && /jamais l'annonce elle-même/.test(pan.texte)
       && !/à l'ADEME \(DPE probables\)/.test(pan.texte), "sans autorisation : DPE probables proposés (bouton), rien d'envoyé à l'ADEME", pan && (pan.texte.match(/DPE officiels probables[^]*?Prix au m²/) || [""])[0]);
     const bDpe = pan && pan.boutons.find(x => /Afficher les DPE probables/.test(x.texte));
     if (bDpe) {
-      const nouvelle = ctx.waitForEvent("page", { timeout: 10000 });
+      const nouvelle = ctx.waitForEvent("page", { timeout: ATTENTE_ONGLET });
       await cliquer(cdp, p, bDpe.id, x => x.boutons.find(y => /Afficher les DPE probables/.test(y.texte))?.id);
       const reg = await nouvelle;
       await reg.waitForLoadState("domcontentloaded").catch(() => {});
