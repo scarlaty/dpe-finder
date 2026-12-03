@@ -33,7 +33,15 @@ parseurs open source récents, sans reprise de leurs fichiers :
   2026, sans licence : structure seulement). Format moins sûr que celui de Leboncoin.
 
 | `pap-annonce.html` | **synthétique** (structure relevée sur une page publique PAP le 1er décembre 2026, aucune donnée reprise) | JSON-LD `Product` (sku `vente-400000001`, prix, surface, pièces, type, adresse avec rue fictive), étiquettes actives `.energy-indice` / `.ges-indice`, `.item-date`, plan `#carte_mappy[data-thunderforest]`, bloc fictif « annonces similaires » (autre DPE, ne doit jamais être lu) |
-| `pap-annonce-incoherente.html` | **synthétique** (structure de `pap-annonce.html`) | annonce fictive à Lille (59000), 47 m², « Classe énergie D, GES E » sans valeurs chiffrées (cas réel du 03/12/2026 : énergie meilleure que GES, incohérent depuis juillet 2021) : DPE probables recherchés en E, incohérence signalée |
+| `pap-annonce-incoherente.html` | **synthétique** (structure de `pap-annonce.html`) | annonce fictive à Lille (59000), 47 m², « Classe énergie D, GES E » sans valeurs chiffrées (cas réel du 03/12/2026 : énergie meilleure que GES, incohérent depuis juillet 2021) : DPE probables recherchés en E, incohérence signalée ; infobulles des deux échelles (voir ci-dessous) |
+
+**Infobulles PAP des classes** (`pap-annonce.html`, `pap-annonce-incoherente.html`) : `<span class="tooltip" title="Logement avec une
+consommation annuelle d'énergie comprise entre 181 et 250 kWh/m²/an.">` dans `.energy-indice .item-title` (idem `.ges-indice`,
+« … émission de gaz à effet de serre comprise entre 51 et 70 kgéqCO2/m²/an. »). Structure et textes vérifiés le 3 décembre 2026 sur
+une page publique PAP (Lille, classes D et E) : ce sont les seuls « kWh » et « CO2 » de la page (rien dans le JSON-LD `Product`, dont
+les `additionalProperty` sont Surface, Nombre de pièces et Type de bien), et leurs bornes sont celles de la classe affichée (seuils
+2021). Seule la phrase type (identique pour toute annonce de la même classe) est reprise ; aucun autre contenu de la page relevée.
+Les tests (`tests/extension-dpe.test.js`) vérifient qu'elles ne sont pas lues.
 
 | `ademe-dpe.json` | **synthétique** (format de réponse de l'API data-fair de l'ADEME, `dpe03existant/lines`) | 4 DPE fictifs à Vouvray (37210) pour l'annonce `lbc-annonce.html` : correspondance exacte (avec un complément nominatif à nettoyer), voisine, consommation incompatible (écartée), DPE d'avant le recalcul 2026 (valeur d'origine ≈ 181,8 kWh/m²/an) ; réponse simulée de l'essai Chromium (DPE probables) |
 
