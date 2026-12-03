@@ -227,12 +227,15 @@ test("PAP : infobulles des classes = bornes de la lettre affichée (seuils 2021)
   assert.doesNotMatch(code, /tooltip|getAttribute\(\s*["']title/); // ni ailleurs dans l'adaptateur (commentaires exclus)
   // Cas de Lille (énergie D, GES E, sans valeur chiffrée) : ni consommation ni émissions lues dans les infobulles
   const lu = extLire(pagePap("pap-annonce-incoherente.html", PAP_LILLE)).annonce;
-  assert.deepEqual([lu.dpe, lu.ges, lu.conso, lu.gesVal, lu.surface, lu.cp], ["D", "E", undefined, undefined, 47, "59000"]);
+  // Étiquette normalisée à la lecture (D affichée, E réelle : fix/etiquette-normalisee) ; la lettre affichée reste dans dpeAnnonce
+  assert.deepEqual([lu.dpe, lu.dpeAnnonce, lu.ges, lu.conso, lu.gesVal, lu.surface, lu.cp], ["E", "D", "E", undefined, undefined, 47, "59000"]);
   const d = appel("dpeCriteres", lu);
   assert.deepEqual(d, { loc: "59000", type: "appartement", surf: "47", etiq: "D", etiqGes: "E", consoTol: "1", gesTol: "1", surfTol: "2" });
   const p = new URL(appel("dpeUrl", d)).searchParams;
   assert.equal(p.get("etiquette_dpe_in"), "E"); assert.equal(p.get("etiquette_ges_eq"), "E"); // incohérente : recherche sur la classe GES
-  for (const k of p.keys()) assert.doesNotMatch(k, /^(conso_5_usages|emission_ges)/, k); // aucune plage de valeurs
+  // Aucune valeur lue dans les infobulles : seule la plage de la classe affichée (D, consoClasseAnnonce) restreint la consommation
+  for (const k of p.keys()) assert.doesNotMatch(k, /^emission_ges/, k);
+  assert.deepEqual([p.get("conso_5_usages_par_m2_ep_gte"), p.get("conso_5_usages_par_m2_ep_lte")].map(Number), [148, 250]);
   // Infobulles absentes, ou incohérentes avec la lettre (bornes d'une autre classe, valeurs aberrantes) : même annonce, mêmes critères
   const variantes = {
     absentes: h => h.replace(/<span class="tooltip"[^>]*><\/span>/g, ""),
@@ -249,7 +252,7 @@ test("PAP : infobulles des classes = bornes de la lettre affichée (seuils 2021)
   inst.pap.texte += "\nLogement avec une consommation annuelle d'énergie comprise entre 181 et 250 kWh/m²/an.";
   assert.equal(A.extDepuisTexte(inst.pap.texte).conso > 0, true); // l'analyseur y lirait une valeur…
   const sans = extLire(inst).annonce;
-  assert.deepEqual([sans.dpe, sans.ges, sans.conso, sans.gesVal], ["D", "E", undefined, undefined]); // … qui n'est pas gardée
+  assert.deepEqual([sans.dpe, sans.ges, sans.conso, sans.gesVal], ["E", "E", undefined, undefined]); // … qui n'est pas gardée
 });
 
 test("PAP : consommation et émissions écrites dans la description (texte libre) → critères et requête ADEME, comme le site", () => {
@@ -258,7 +261,7 @@ test("PAP : consommation et émissions écrites dans la description (texte libre
   const lire1 = phrase => extLire(pagePap("pap-annonce-incoherente.html", PAP_LILLE, avecDescription(phrase), phrase)).annonce;
   // Forme courante des annonces (« 216 kWh/m².an ») : consommation et émissions lues (source « texte »), étiquettes de l'affichage
   const a = lire1("DPE : D (216 kWh/m².an), GES : E (52 kg CO2/m².an).");
-  assert.deepEqual([a.dpe, a.ges, a.conso, a.gesVal, a.sources.conso, a.sources.gesVal, a.sources.dpe], ["D", "E", 216, 52, "texte", "texte", "dom"]);
+  assert.deepEqual([a.dpe, a.dpeAnnonce, a.ges, a.conso, a.gesVal, a.sources.conso, a.sources.gesVal, a.sources.dpe], ["E", "D", "E", 216, 52, "texte", "texte", "dom"]);
   const d = appel("dpeCriteres", a);
   assert.deepEqual(d, { loc: "59000", type: "appartement", surf: "47", conso: "216", ges: "52", etiq: "D", etiqGes: "E", consoTol: "1", gesTol: "1", surfTol: "2" });
   const u = new URL(appel("dpeUrl", d)), attendu = Object.fromEntries(site.buildParams(d)), obtenu = Object.fromEntries(u.searchParams);
