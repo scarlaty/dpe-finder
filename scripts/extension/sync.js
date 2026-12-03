@@ -56,7 +56,7 @@ const COPIES = {
       ["js/core.js", ["API", "FIELDS", "MAX"]],
       ["js/rules.js", ["RULES_OUTREMER", "RULES_LETTRES", "rulesFmtDate", "rulesParseDate", "rulesNum", "rentalStatus", "dpeValidity",
         "RULES_EP_SEUILS", "RULES_GES_SEUILS", "RULES_EP_SEUILS_ALT", "RULES_GES_SEUILS_ALT", "rulesAltitude", "etiquetteDouble", "rulesEpAvant",
-        "rulesPre2026", "rulesEtiqAvant", "avant2026", "consoCompatible", "etiqCompatible", "rowMatchesForm", "matchInfo", "scoreDpe",
+        "rulesPre2026", "rulesEtiqAvant", "avant2026", "consoCompatible", "etiqCompatible", "etiquettesIncoherentes", "etiqRecherche", "rowMatchesForm", "matchInfo", "scoreDpe",
         "countCriteria", "confidence", "smallSurfaceNotice", "RULES_COMPL_VIDE", "RULES_COMPL_NOM", "RULES_MOTS_ADRESSE", "RULES_MARQUEURS_LIEU",
         "RULES_NOMS_LIEUX", "RULES_MOTS_COURANTS", "RULES_ARTICLES", "RULES_PARTICULES", "rulesSansAccent", "RULES_COUPURE", "RULES_NUM_INDICATION",
         "rulesComplNettoye", "RULES_COMPL_REF", "RULES_COMPL_BAT", "rulesMots", "complementParts"]],

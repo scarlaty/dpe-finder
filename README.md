@@ -42,6 +42,7 @@ Une annonce immobilière affiche une consommation, des émissions de GES, une su
 - Localisation par **commune (suggestions à la saisie)**, codes postaux, département, ou **autour d'une adresse** (rayon de 100 m à 2 km).
 - Recherche avec tolérances (les annonces arrondissent), **élargissement automatique** si rien ne sort, score de confiance pour chaque résultat.
 - Prise en compte du **recalcul ADEME de janvier 2026** (coefficient de l'électricité 2,3 → 1,9) : la valeur d'avant comme celle d'après sont reconnues.
+- **Étiquettes incohérentes** signalées : une annonce « énergie D, GES E » affiche la classe de consommation seule ; depuis juillet 2021, l'étiquette du DPE est la plus mauvaise des deux classes, la recherche se fait donc en E.
 - Résultats sur carte, triables, exportables en CSV ; recherches enregistrables avec un badge « nouveaux DPE ».
 - Favoris, recherches, prospections et profil d'agence **exportables et importables** dans un fichier JSON (changement d'appareil ou de navigateur).
 

@@ -92,10 +92,14 @@ function dpeReduire(r, meilleur) {
 // tronque : d'autres DPE n'ont pas été lus (les plus anciens) → pas de « meilleure correspondance » affirmée.
 // trop : plus de DPE ex aequo que de DPE affichés, ou un seul critère chiffré (surface…) avec des ex aequo ou une lecture tronquée :
 // trois adresses voisines prises au hasard de leur date ne seraient pas des « DPE probables ».
+// incoherence : message quand l'étiquette énergie de l'annonce est meilleure que sa classe GES (recherche faite sur la classe GES :
+// etiquettesIncoherentes, js/rules.js), sinon null.
 function dpeClasser(lignes, d, { tronque = false } = {}) {
   const r = dpeClasserLignes(lignes, d);
+  const inc = etiquettesIncoherentes(d && d.etiq, d && d.etiqGes);
+  r.incoherence = inc ? inc.message : null;
   if (tronque) { r.meilleur = null; r.candidats.forEach(c => { c.meilleur = false; }); }
-  r.trop = r.exAequo > DPE_AFFICHES || (countCriteria(d) < 2 && (r.exAequo >= 2 || tronque));
+  r.trop = r.n > 0 && (r.exAequo > DPE_AFFICHES || (countCriteria(d) < 2 && (r.exAequo >= 2 || tronque))); // aucun DPE retenu : pas « trop »
   if (r.trop) r.candidats = [];
   return r;
 }

@@ -93,9 +93,10 @@
       </div>
       <p id="f-gesWarn" class="hint warn" role="status" hidden></p>
       <div class="row expert">
-        <div><label for="f-etiq">Étiquette DPE</label><select id="f-etiq" name="etiq"><option value="">—</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
-        <div><label for="f-etiqGes">Étiquette GES</label><select id="f-etiqGes" name="etiqGes"><option value="">—</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
+        <div><label for="f-etiq">Étiquette DPE</label><select id="f-etiq" name="etiq" aria-describedby="f-etiqWarn"><option value="">—</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
+        <div><label for="f-etiqGes">Étiquette GES</label><select id="f-etiqGes" name="etiqGes" aria-describedby="f-etiqWarn"><option value="">—</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option></select></div>
       </div>
+      <p id="f-etiqWarn" class="hint warn" role="status" hidden></p>
       <div class="row expert">
         <div><label for="f-coutMin">Coût annuel min (€)</label><input id="f-coutMin" name="coutMin" type="number" inputmode="numeric"></div>
         <div><label for="f-coutMax">Coût annuel max (€)</label><input id="f-coutMax" name="coutMax" type="number" inputmode="numeric"></div>

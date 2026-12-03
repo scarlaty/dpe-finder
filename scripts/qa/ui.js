@@ -450,6 +450,25 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       await page.click("#proAll");
       verifier(await cochees() === "ABCDEFG", "Prospection : « Toutes les étiquettes » coche les 7 cases", await cochees());
     });
+    // 7 ter. Recherche : étiquettes énergie / GES incohérentes (énergie D meilleure que GES E) signalées sous les étiquettes, sans
+    //        recherche (donc sans réseau) ; avertissement retiré pour un couple cohérent.
+    await parcours("Recherche : étiquettes incohérentes", page, journal, async () => {
+      await page.goto(base + "index.html#/dpe");
+      await page.waitForSelector(".seg[data-mode=expert]");
+      await page.click(".seg[data-mode=expert]"); // étiquettes : champs du mode expert
+      await page.waitForSelector("#f-etiq");
+      await page.selectOption("#f-etiq", "D");
+      await page.selectOption("#f-etiqGes", "E");
+      await attendre(page, () => !document.getElementById("f-etiqWarn").hidden);
+      const msg = await texte(page, "#f-etiqWarn");
+      verifier(await page.isVisible("#f-etiqWarn") && msg === "Annonce incohérente : énergie D meilleure que GES E ; depuis juillet 2021 l'étiquette du DPE est la plus mauvaise des deux : recherche en E (si c'est le GES de l'annonce qui est faux, le DPE du bien peut manquer).",
+        "recherche : énergie D / GES E signalé (recherche en E)", msg);
+      await page.selectOption("#f-etiq", "E");
+      await page.selectOption("#f-etiqGes", "D");
+      await attendre(page, () => document.getElementById("f-etiqWarn").hidden);
+      verifier(await page.isHidden("#f-etiqWarn"), "recherche : énergie E / GES D cohérent, pas d'avertissement");
+      await page.selectOption("#f-etiq", ""); await page.selectOption("#f-etiqGes", "");
+    });
     await finContexte("bureau", page, journal);
     await ctx.close();
 

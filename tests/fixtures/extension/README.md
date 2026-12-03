@@ -33,6 +33,7 @@ parseurs open source récents, sans reprise de leurs fichiers :
   2026, sans licence : structure seulement). Format moins sûr que celui de Leboncoin.
 
 | `pap-annonce.html` | **synthétique** (structure relevée sur une page publique PAP le 1er décembre 2026, aucune donnée reprise) | JSON-LD `Product` (sku `vente-400000001`, prix, surface, pièces, type, adresse avec rue fictive), étiquettes actives `.energy-indice` / `.ges-indice`, `.item-date`, plan `#carte_mappy[data-thunderforest]`, bloc fictif « annonces similaires » (autre DPE, ne doit jamais être lu) |
+| `pap-annonce-incoherente.html` | **synthétique** (structure de `pap-annonce.html`) | annonce fictive à Lille (59000), 47 m², « Classe énergie D, GES E » sans valeurs chiffrées (cas réel du 03/12/2026 : énergie meilleure que GES, incohérent depuis juillet 2021) : DPE probables recherchés en E, incohérence signalée |
 
 | `ademe-dpe.json` | **synthétique** (format de réponse de l'API data-fair de l'ADEME, `dpe03existant/lines`) | 4 DPE fictifs à Vouvray (37210) pour l'annonce `lbc-annonce.html` : correspondance exacte (avec un complément nominatif à nettoyer), voisine, consommation incompatible (écartée), DPE d'avant le recalcul 2026 (valeur d'origine ≈ 181,8 kWh/m²/an) ; réponse simulée de l'essai Chromium (DPE probables) |
 

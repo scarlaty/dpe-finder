@@ -87,7 +87,8 @@ test("scoreDpe : étiquettes (égale, adjacente, éloignée)", () => {
   assert.equal(scoreDpe(r, { etiq: "F" }), 50);
   assert.equal(scoreDpe(r, { etiq: "D" }), 50);
   assert.equal(scoreDpe(r, { etiq: "G" }), 0);
-  assert.equal(scoreDpe(r, { etiq: "E", etiqGes: "F" }), 50); // DPE égal (1), GES D vs F éloigné (0)
+  assert.equal(scoreDpe(r, { etiq: "E", etiqGes: "B" }), 50); // DPE égal (1), GES D vs B éloigné (0)
+  assert.equal(scoreDpe(r, { etiq: "E", etiqGes: "F" }), 25); // incohérent : DPE recherché F (0,5), GES D vs F (0)
   assert.equal(scoreDpe(r, { etiq: "E", etiqGes: "E" }), 75); // 1 et 0,5
 });
 
