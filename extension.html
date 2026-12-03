@@ -32,13 +32,13 @@
 <main>
 <p><a href="./">← DPE Finder</a></p>
 <h1>Extension navigateur DPE Finder</h1>
-<p class="doux">Chrome, Edge, Firefox · version <span data-version-extension>0.10.3</span> · paquets générés le
+<p class="doux">Chrome, Edge, Firefox · version <span data-version-extension>0.10.4</span> · paquets générés le
   <time data-date-paquets>(date inscrite à la publication du site)</time> · page mise à jour le 3 décembre 2026.</p>
 
 <nav aria-label="Sur cette page">
   <ul class="sommaire">
     <li><a href="#a-quoi-sert">À quoi sert-elle ?</a></li>
-    <li><a href="#nouveautes">Nouveautés de la 0.10.3</a></li>
+    <li><a href="#nouveautes">Nouveautés de la 0.10.4</a></li>
     <li><a href="#telecharger">Télécharger</a></li>
     <li><a href="#chrome">Chrome</a></li>
     <li><a href="#edge">Edge</a></li>
@@ -86,7 +86,16 @@ quartier IRIS) ; le code INSEE à <code>tabular-api.data.gouv.fr</code> et le t�
 aucun identifiant d'annonce, aucun compte, aucune mesure d'audience. Détails :
 <a href="confidentialite.html">politique de confidentialité de l'extension</a>.</p>
 
-<h2 id="nouveautes">Nouveautés de la 0.10.3</h2>
+<h2 id="nouveautes">Nouveautés de la 0.10.4</h2>
+<ul>
+  <li><b>Étiquette réelle utilisée partout</b> : pour une annonce « énergie D, GES E », le panneau affiche « D affichée, E réelle
+    (GES E) » et retient E pour la comparaison au marché, les badges des résultats, la section « Investir » (alerte de location)
+    et les liens vers le site. Un écart de plus de deux classes est signalé comme « annonce probablement erronée » sans correction.</li>
+  <li><b>DPE probables mieux ciblés</b> : sans consommation chiffrée dans l'annonce, la recherche se limite à la plage de
+    consommation de la classe affichée (D : 148 à 250 kWh/m²/an, recalcul 2026 compris). Exemple à Lille : 52 DPE compatibles au
+    lieu de 302.</li>
+</ul>
+<h3 id="nouveautes-0-10-3">Version 0.10.3</h3>
 <ul>
   <li><b>Étiquettes énergie et GES incohérentes d'une annonce</b> : depuis juillet 2021, l'étiquette d'un DPE est la plus mauvaise
     de ses deux classes (énergie et climat). Une annonce qui affiche par exemple « énergie D, GES E » montre en fait la classe de
@@ -146,19 +155,19 @@ aucun identifiant d'annonce, aucun compte, aucune mesure d'audience. Détails :
   <section class="carte" aria-labelledby="t-chrome">
     <h3 id="t-chrome">Google Chrome</h3>
     <p>Chrome, Brave et autres navigateurs Chromium récents.</p>
-    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.3.zip" download>Télécharger pour Chrome (v0.10.3, zip)</a>
+    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.4.zip" download>Télécharger pour Chrome (v0.10.4, zip)</a>
     <p><a href="#chrome">Guide d'installation Chrome</a></p>
   </section>
   <section class="carte" aria-labelledby="t-edge">
     <h3 id="t-edge">Microsoft Edge</h3>
     <p>Même paquet que Chrome (Edge repose sur le même moteur).</p>
-    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.3.zip" download>Télécharger pour Edge (v0.10.3, zip)</a>
+    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.4.zip" download>Télécharger pour Edge (v0.10.4, zip)</a>
     <p><a href="#edge">Guide d'installation Edge</a></p>
   </section>
   <section class="carte" aria-labelledby="t-firefox">
     <h3 id="t-firefox">Mozilla Firefox</h3>
     <p>Firefox 140 ou plus récent ; installation temporaire seulement (voir le guide).</p>
-    <a class="bouton" href="telechargements/dpe-finder-extension-firefox-0.10.3.zip" download>Télécharger pour Firefox (v0.10.3, zip)</a>
+    <a class="bouton" href="telechargements/dpe-finder-extension-firefox-0.10.4.zip" download>Télécharger pour Firefox (v0.10.4, zip)</a>
     <p><a href="#firefox">Guide d'installation Firefox</a></p>
   </section>
 </div>
