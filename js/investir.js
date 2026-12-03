@@ -98,6 +98,16 @@ function invDepartement(insee) {
   return c.startsWith("97") ? c.slice(0, 3) : c.slice(0, 2);
 }
 
+// Étiquette d'une annonce normalisée (etiquetteAnnonce, js/rules.js ; extension : lib/site.js ou lib/recherche.js) : lettre affichée
+// etiq + classe GES etiqGes → { etiq, affichee, ges, corrigee, libelle, note }. Sans la fonction : lettre lue telle quelle.
+function invEtiqAnnonce(etiq, etiqGes) {
+  let f = typeof etiquetteAnnonce === "function" ? etiquetteAnnonce : null;
+  if (!f && typeof require === "function") for (const m of ["./rules.js", "./site.js"]) { try { f = require(m).etiquetteAnnonce; } catch { f = null; } if (f) break; }
+  if (f) return f(etiq, etiqGes);
+  const e = String(etiq ?? "").trim().toUpperCase(), l = e.length === 1 && INV_ETIQ.includes(e) ? e : "";
+  return { etiq: l, affichee: l, ges: "", corrigee: false, libelle: "", note: "" };
+}
+
 // Paramètres d'URL → état normalisé (valeurs invalides ignorées).
 function invParseQuery(query) {
   const p = new URLSearchParams(String(query || "").replace(/^[#?]/, ""));
@@ -113,8 +123,11 @@ function invParseQuery(query) {
   s.travaux = invPos(p.get("travaux"));
   s.charges = invPos(p.get("charges"));
   s.taxe = invPos(p.get("taxe"));
-  const e = (p.get("etiq") || "").trim().toUpperCase();
-  s.etiq = e.length === 1 && INV_ETIQ.includes(e) ? e : "";
+  // Étiquette d'une annonce : lettre affichée (etiq) et classe GES (etiqGes, liens de l'extension), normalisées UNE fois ici :
+  // etiq = étiquette réelle (la plus mauvaise des deux) ; etiqAff et etiqGes présents seulement si l'étiquette a été corrigée.
+  const et = invEtiqAnnonce(p.get("etiq"), p.get("etiqGes"));
+  s.etiq = et.etiq;
+  if (et.corrigee) { s.etiqAff = et.affichee; s.etiqGes = et.ges; }
   // Encadrement : coordonnées de l'adresse, époque, meublé, zone choisie, plafond utilisé comme loyer.
   const la = invNum(p.get("lat")), lo = invNum(p.get("lon"));
   const coordOk = la != null && lo != null && la >= -90 && la <= 90 && lo >= -180 && lo <= 180;
@@ -164,7 +177,10 @@ function invBuildQuery(s) {
   put("travaux", s.travaux);
   put("charges", s.charges);
   put("taxe", s.taxe);
-  put("etiq", s.etiq);
+  // Étiquette corrigée (invParseQuery) : lettre affichée et classe GES, relues et normalisées de nouveau par invParseQuery
+  const corr = s.etiqAff && s.etiqGes ? invEtiqAnnonce(s.etiqAff, s.etiqGes) : null;
+  if (corr && corr.corrigee && corr.etiq === s.etiq) { put("etiq", s.etiqAff); put("etiqGes", s.etiqGes); }
+  else put("etiq", s.etiq);
   if (Number.isFinite(s.lat) && Number.isFinite(s.lon)) { put("lat", Math.round(s.lat * 1e6) / 1e6); put("lon", Math.round(s.lon * 1e6) / 1e6); }
   put("epoque", s.epoque);
   if (Array.isArray(s.epoques) && s.epoques.length > 1) put("epoques", s.epoques.join("|"));
@@ -317,13 +333,27 @@ function invCalcul(state, loyerRow, repere, enc) {
   return out;
 }
 
+// Phrase sous le champ « Étiquette DPE » quand l'étiquette de l'annonce a été corrigée (invParseQuery), sinon "".
+function invEtiqNote(S) {
+  const et = S && S.etiqAff && S.etiqGes ? invEtiqAnnonce(S.etiqAff, S.etiqGes) : null;
+  return et && et.corrigee && et.etiq === S.etiq ? `Annonce : ${et.libelle}. Depuis juillet 2021, l'étiquette du DPE est la plus mauvaise des classes énergie et GES.` : "";
+}
+
 // Rappel location (interdiction de louer, gel des loyers) pour E, F, G ; null sinon. Utilise rules.js.
-function invAlerteLocation(etiq, insee, today) {
+// corr (facultatif) : état { etiqAff, etiqGes } d'une étiquette corrigée à la lecture de l'annonce (invParseQuery) → champ correction
+// (« D affichée, E réelle (GES E) ») quand la lettre affichée aurait donné une autre alerte (ou aucune : D affichée, E réelle).
+function invAlerteLocation(etiq, insee, today, corr) {
   const e = String(etiq || "").toUpperCase();
   if (!["E", "F", "G"].includes(e)) return null;
   const fn = typeof rentalStatus === "function" ? rentalStatus : require("./rules.js").rentalStatus;
   const st = fn(e, invDepartement(insee), today || new Date());
-  return { ...st, etiquette: e, grave: st.level === "interdit" || st.level === "bientot" };
+  const out = { ...st, etiquette: e, grave: st.level === "interdit" || st.level === "bientot" };
+  const et = corr && corr.etiqAff && corr.etiqGes ? invEtiqAnnonce(corr.etiqAff, corr.etiqGes) : null;
+  if (et && et.corrigee && et.etiq === e) {
+    const aff = invAlerteLocation(et.affichee, insee, today);
+    if (!aff || aff.level !== out.level || aff.label !== out.label || aff.detail !== out.detail) out.correction = et.libelle;
+  }
+  return out;
 }
 
 // ---------- Financement et fiscalité (pures) ----------
@@ -779,7 +809,8 @@ function routeInvestir(query) {
         </div>
         <div class="row">
           <div><label for="invPieces">Pièces</label><select id="invPieces"><option value="">Inconnu</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5 ou plus</option></select></div>
-          <div><label for="invEtiq">Étiquette DPE (facultative)</label><select id="invEtiq"><option value="">Non renseignée</option>${[...INV_ETIQ].map(e => `<option value="${e}">${e}</option>`).join("")}</select></div>
+          <div><label for="invEtiq">Étiquette DPE (facultative)</label><select id="invEtiq" aria-describedby="invEtiqNote"><option value="">Non renseignée</option>${[...INV_ETIQ].map(e => `<option value="${e}">${e}</option>`).join("")}</select>
+            ${(n => `<p class="hint" id="invEtiqNote"${n ? "" : " hidden"}>${invEsc(n)}</p>`)(invEtiqNote(S))}</div>
         </div>
       </fieldset>
       <fieldset><legend>Achat et exploitation</legend>
@@ -948,8 +979,8 @@ function routeInvestir(query) {
     }
     renderFin(calc);
     h += invRepereHtml(S, l, repDvf, data);
-    const al = invAlerteLocation(S.etiq, S.insee);
-    if (al) h += `<div class="inv-alert ${invEsc(al.level)}" role="note"><b>Étiquette ${invEsc(al.etiquette)} : ${invEsc(al.label)}</b><br>${invEsc(al.detail)}</div>`;
+    const al = invAlerteLocation(S.etiq, S.insee, null, S);
+    if (al) h += `<div class="inv-alert ${invEsc(al.level)}" role="note"><b>Étiquette ${invEsc(al.etiquette)}${al.correction ? ` (${invEsc(al.correction)})` : ""} : ${invEsc(al.label)}</b><br>${invEsc(al.detail)}${al.correction ? `<br><span class="hint">Depuis juillet 2021, l'étiquette du DPE est la plus mauvaise des classes énergie et GES : l'alerte porte sur ${invEsc(al.etiquette)}, pas sur la lettre ${invEsc(S.etiqAff)} affichée par l'annonce.</span>` : ""}</div>`;
     h += `<ul class="inv-mentions hint">${invMentions(!!(calc && calc.loyer && calc.loyer.hc)).map(m => `<li>${invEsc(m)}</li>`).join("")}</ul>`;
     out.innerHTML = h;
     if (data.dvfErr || (!data.dvf && data.repereErr)) invRetry(out.querySelector(".inv-repere-msg") || out, () => load()); // à côté du message (n3)
@@ -1056,7 +1087,8 @@ function routeInvestir(query) {
   bind("invRecup", v => { const n = invNum(v); S.precup = n != null && n >= 0 && n <= 100 ? n : INV_PART_RECUP.defaut; refresh(); });
   bind("invTerrain", v => { const n = invNum(v); S.terrain = n != null && n >= 0 && n <= 90 ? n : null; refresh(); });
   bind("invMobilier", v => { S.mobilier = invPos(v); refresh(); });
-  bind("invEtiq", v => { S.etiq = v; refresh(); }, "change");
+  // Étiquette choisie à la main : la correction lue dans l'annonce (etiqAff, etiqGes) ne s'applique plus
+  bind("invEtiq", v => { S.etiq = v; delete S.etiqAff; delete S.etiqGes; const n = $i("invEtiqNote"); if (n) { n.textContent = ""; n.hidden = true; } refresh(); }, "change");
   bind("invType", v => { S.type = v === "M" ? "M" : "A"; $i("invTerrain").placeholder = String(INV_LMNP.terrain[S.type]); load(); }, "change");
   bind("invPieces", v => { S.pieces = v ? Number(v) : null; load(); }, "change");
   // Financement et fiscalité : champs vides → valeurs par défaut (sauf montants facultatifs).
@@ -1215,7 +1247,7 @@ function routeInvestir(query) {
 if (typeof module !== "undefined") {
   module.exports = {
     INV_RES, INV_FRAIS_DEFAUT, invVueActive, INV_MENTIONS, invNum, invResource, invDepartement, invParseQuery, invBuildQuery, invHash, invEpoquesApresAdresse,
-    invNormLoyer, invLoyer, invFiabilite, invRendements, invRendementSurPrix, invPrixRepere, invCalcul, invAlerteLocation, invErreurs,
+    invNormLoyer, invLoyer, invFiabilite, invRendements, invRendementSurPrix, invPrixRepere, invCalcul, invAlerteLocation, invEtiqAnnonce, invEtiqNote, invErreurs,
     invMentions, invBaremesTexte, INV_PART_RECUP, INV_LMNP, INV_REGIMES, invRepereDvf, invPlafondRef, invAmortissements, invRepereHtml, INV_FISCAL, INV_HCSF, INV_FIN_DEFAUT, INV_FIN_MENTIONS, invMensualite, invInteretsAn1, invFinancement, invLoyerHC, invCashFlow, invImpot, invRegimes, invHcsf,
     invUrlLignes, INV_TABULAR, INV_PEU_ANNONCES,
   };

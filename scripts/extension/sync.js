@@ -6,7 +6,8 @@
 //   node scripts/extension/sync.js --check   (code de sortie 1 si une copie est périmée ; utilisé par tests/extension.test.js)
 //
 // - lib/parse.js : copie intégrale de js/parse.js (lecture du texte d'une annonce).
-// - lib/site.js  : déclarations de premier niveau extraites par leur nom (valeur verte de la commune, ajustement DPE, verdict).
+// - lib/site.js  : déclarations de premier niveau extraites par leur nom (valeur verte de la commune, ajustement DPE, verdict,
+//   étiquette d'annonce normalisée).
 //   Une déclaration s'étend de sa première ligne à la ligne qui précède la prochaine ligne non vide commençant en colonne 0 par
 //   autre chose que « } », « ) » ou « ] » (convention de style du dépôt : le corps est indenté).
 // - lib/investir.js, lib/encadrement.js : extraits de même nature depuis js/investir.js et js/encadrement.js (section « Investir »
@@ -25,14 +26,16 @@ const LIB = path.join(RACINE, "extension", "lib");
 const EXTRAITS = [
   ["js/valeurverte.js", ["VV_MIN_N", "VV_MOD_BS_MAX", "vvModeleDiagnostic", "vvModeleMotif"]],
   ["js/estimer.js", ["EST_VV_MIN", "EST_GROUPES", "EST_Z95", "EST_ADR_MIN", "EST_RESERVE_CAUSALE", "estGroupeEtiq", "estNb", "estModeleDe", "estGroupesDe",
-    "estGroupesCommune", "estPct", "estContraste", "estAjustementDpe", "estAppliquerAjustement"]],
+    "estGroupesCommune", "estPct", "estContraste", "estAjustementDpe", "estAppliquerAjustement", "estCorrectionAjustement"]],
   ["js/verdict.js", ["VD_M2_MIN", "vdEur", "vdPct", "verdictCalcul"]],
+  // Étiquette de l'annonce normalisée à la lecture (extNettoyer, core/annonce.js) ; l'arrière-plan a la même règle dans lib/recherche.js
+  ["js/rules.js", ["RULES_LETTRES", "etiquettesIncoherentes", "rulesEtiqPlausible", "etiquetteAnnonce"]],
 ];
 // Autres copies par extraits (section « Investir » du panneau) : fichier de lib/ → { description, extraits: [[source, [noms]]] }.
 const COPIES = {
   "investir.js": {
     description: "loyer d'annonce estimé de la Carte des loyers, rendements, crédit, cash-flow, lien vers l'onglet Investir",
-    extraits: [["js/investir.js", ["INV_TABULAR", "INV_RES", "INV_FRAIS_DEFAUT", "INV_PEU_ANNONCES", "INV_FIN_DEFAUT", "INV_PART_RECUP", "invNum", "invPos",
+    extraits: [["js/investir.js", ["INV_TABULAR", "INV_RES", "INV_FRAIS_DEFAUT", "INV_PEU_ANNONCES", "INV_FIN_DEFAUT", "INV_PART_RECUP", "INV_ETIQ", "invEtiqAnnonce", "invNum", "invPos",
       "invResource", "invBuildQuery", "invHash", "invUrlLignes", "invNormLoyer", "invLoyer", "invFiabilite", "invRendements", "invMensualite",
       "invInteretsAn1", "invFinancement", "invLoyerHC", "invCashFlow", "invPrixRepere", "invPlafondRef", "invCalcul"]]],
   },
@@ -56,7 +59,7 @@ const COPIES = {
       ["js/core.js", ["API", "FIELDS", "MAX"]],
       ["js/rules.js", ["RULES_OUTREMER", "RULES_LETTRES", "rulesFmtDate", "rulesParseDate", "rulesNum", "rentalStatus", "dpeValidity",
         "RULES_EP_SEUILS", "RULES_GES_SEUILS", "RULES_EP_SEUILS_ALT", "RULES_GES_SEUILS_ALT", "rulesAltitude", "etiquetteDouble", "rulesEpAvant",
-        "rulesPre2026", "rulesEtiqAvant", "avant2026", "consoCompatible", "etiqCompatible", "etiquettesIncoherentes", "etiqRecherche", "rowMatchesForm", "matchInfo", "scoreDpe",
+        "rulesPre2026", "rulesEtiqAvant", "avant2026", "consoCompatible", "etiqCompatible", "etiquettesIncoherentes", "rulesEtiqPlausible", "consoClasseAnnonce", "etiqIncoherenceMessage", "etiquetteAnnonce", "etiqRecherche", "rowMatchesForm", "matchInfo", "scoreDpe",
         "countCriteria", "confidence", "smallSurfaceNotice", "RULES_COMPL_VIDE", "RULES_COMPL_NOM", "RULES_MOTS_ADRESSE", "RULES_MARQUEURS_LIEU",
         "RULES_NOMS_LIEUX", "RULES_MOTS_COURANTS", "RULES_ARTICLES", "RULES_PARTICULES", "rulesSansAccent", "RULES_COUPURE", "RULES_NUM_INDICATION",
         "rulesComplNettoye", "RULES_COMPL_REF", "RULES_COMPL_BAT", "rulesMots", "complementParts"]],
@@ -86,7 +89,7 @@ function copiesAttendues() {
   const out = {};
   out["parse.js"] = ENTETE("js/parse.js") + lire("js/parse.js");
   out["site.js"] = assembler(`// FICHIER GÉNÉRÉ par scripts/extension/sync.js : ne pas modifier à la main.\n`
-    + `// Fonctions pures du site DPE Finder recopiées à l'identique (valeur verte de la commune, ajustement selon l'étiquette DPE, verdict).\n`, EXTRAITS, lire);
+    + `// Fonctions pures du site DPE Finder recopiées à l'identique (valeur verte de la commune, ajustement selon l'étiquette DPE, verdict, étiquette d'annonce normalisée).\n`, EXTRAITS, lire);
   for (const [nom, c] of Object.entries(COPIES))
     out[nom] = assembler(`// FICHIER GÉNÉRÉ par scripts/extension/sync.js : ne pas modifier à la main.\n`
       + `// Fonctions pures du site DPE Finder recopiées à l'identique (${c.description}).\n`, c.extraits, lire);

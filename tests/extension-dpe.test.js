@@ -336,7 +336,7 @@ test("câblage : manifeste, scripts, panneau, menu ; le script de contenu n'appe
   const contenu = lire("content/dpe.js");
   assert.doesNotMatch(contenu, /\bfetch\(|XMLHttpRequest|innerHTML|insertAdjacentHTML|href|target=/);
   // Seuls les critères sont transmis au service worker
-  assert.match(contenu, /criteres\(a\) \{\r?\n\s+return \{ cp: a\.cp, type: a\.type, surface: a\.surface, conso: a\.conso, gesVal: a\.gesVal, dpe: a\.dpe, ges: a\.ges \};/);
+  assert.match(contenu, /criteres\(a\) \{\r?\n\s+return \{ cp: a\.cp, type: a\.type, surface: a\.surface, conso: a\.conso, gesVal: a\.gesVal, dpe: a\.dpeAnnonce \|\| a\.dpe, ges: a\.ges \};/); // lettre affichée : la recherche applique le double seuil
   assert.match(lire("content/panel.js"), /blocDpeProbables\(vue, actions\)/);
   assert.match(lire("content/detect.js"), /ExtDpe\.demarrer\(vue/); assert.match(lire("content/detect.js"), /ExtDpe\.relancer\(vue\)/);
   // bg-dpe.js : autorisation vérifiée, requêtes par bgFetchJson (contrôle de l'autorisation, sans cookie ni Referer) seulement

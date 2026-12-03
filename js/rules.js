@@ -156,6 +156,61 @@ function etiquettesIncoherentes(etiq, etiqGes) {
   return { energie: e, ges: g, etiq: g,
     message: `Annonce incohérente : énergie ${e} meilleure que GES ${g} ; depuis juillet 2021 l'étiquette du DPE est la plus mauvaise des deux : recherche en ${g} (si c'est le GES de l'annonce qui est faux, le DPE du bien peut manquer).` };
 }
+// Plage de consommation (kWh EP/m²/an) de la classe énergie affichée par une annonce incohérente (etiquettesIncoherentes) : la lettre
+// énergie y est très probablement la classe de CONSOMMATION seule (la classe GES a fixé l'étiquette). Bornes de la méthode 2021, en
+// métropole comme en altitude > 800 m (la plus large des deux : classes E et F), borne basse élargie du recalcul 2026 (électricité
+// 2,3 → 1,9 : l'EP publiée peut être jusqu'à 1,9/2,3 fois celle de l'annonce, jamais plus haute). Seulement si la consommation chiffrée
+// est absente (elle prime) et la surface connue d'au moins 40 m² sur toute la tolérance (seuils des petites surfaces, juillet 2024,
+// non reproduits : etiquetteDouble). Pas de restriction pour un écart de plus de 2 classes (rulesEtiqPlausible : annonce erronée).
+// Exclusion assumée : un DPE resté à ses valeurs d'avant 2026 (non recalculé, rulesPre2026) alors que l'annonce affiche la classe
+// recalculée peut dépasser la borne haute ; l'élargissement automatique (étiquettes retirées) le retrouve.
+// → { classe, gte (null pour A), lte } ou null.
+function consoClasseAnnonce(d) {
+  d = d || {};
+  if (rulesNum(d.conso) != null) return null;
+  const inc = etiquettesIncoherentes(d.etiq, d.etiqGes);
+  if (!inc || !rulesEtiqPlausible(inc.energie, inc.ges)) return null;
+  const s = rulesNum(d.surf), t = Math.abs(rulesNum(d.surfTol) ?? 0);
+  if (s == null || s - t < 40) return null;
+  const i = RULES_LETTRES.indexOf(inc.energie); // énergie meilleure que GES : jamais G
+  const bas = i > 0 ? Math.min(RULES_EP_SEUILS[i - 1], RULES_EP_SEUILS_ALT[i - 1]) : null;
+  return { classe: inc.energie, gte: bas == null ? null : Math.floor(bas * 1.9 / 2.3), lte: Math.max(RULES_EP_SEUILS[i], RULES_EP_SEUILS_ALT[i]) };
+}
+// Écart entre classe énergie et classe GES physiquement possible ? Les émissions (5 usages) restent sous ≈ 0,39 × l'énergie primaire
+// (charbon 0,385, fioul 0,324 kg CO2/kWh) : A (< 70 kWh) donne au plus C, B au plus D, C au plus E, D au plus F. Un GES plus de 2
+// classes au-dessus de l'énergie signale une annonce erronée (lettres inversées, faute de saisie) : pas de correction.
+function rulesEtiqPlausible(energie, ges) {
+  return RULES_LETTRES.indexOf(String(ges).toUpperCase()) - RULES_LETTRES.indexOf(String(energie).toUpperCase()) <= 2;
+}
+// Message d'incohérence de la recherche d (formulaire) : celui d'etiquettesIncoherentes, complété de la plage de consommation
+// (consoClasseAnnonce) quand elle s'applique ; "" si les étiquettes sont cohérentes.
+function etiqIncoherenceMessage(d) {
+  d = d || {};
+  const inc = etiquettesIncoherentes(d.etiq, d.etiqGes);
+  if (!inc) return "";
+  const c = consoClasseAnnonce(d), nb = v => String(v).replace(".", ",");
+  return c ? `${inc.message} Consommation non chiffrée dans l'annonce : ${c.classe} y est sans doute la classe de consommation seule, recherche limitée à ${c.gte != null ? `${nb(c.gte)} – ` : "moins de "}${nb(c.lte)} kWh/m²/an (classe ${c.classe}, avec la marge du recalcul 2026).` : inc.message;
+}
+// Étiquette DPE d'une annonce, normalisée UNE fois à la lecture (extension : extNettoyer de core/annonce.js ; site : paramètres
+// etiq / etiqGes des vues Estimer et Investir) : la plus mauvaise des classes énergie et GES quand l'annonce affiche une étiquette
+// énergie meilleure que sa classe GES (etiquettesIncoherentes). Le recalcul 2026 n'abaisse que l'énergie primaire : l'étiquette réelle
+// reste au moins égale à la classe GES, avant comme après. Rien ne change si les deux lettres sont cohérentes ou si l'une manque.
+// Écart de plus de 2 classes (rulesEtiqPlausible : « énergie A, GES G ») : annonce probablement erronée, rien n'est corrigé
+// (incompatible: true, note d'avertissement).
+// → { etiq : étiquette retenue (réelle si corrigée, sinon la lettre lue, "" si absente ou invalide), affichee : lettre énergie lue
+//     (""), ges : classe GES lue (""), corrigee, incompatible, libelle (« D affichée, E réelle (GES E) », "" sans correction),
+//     note (phrase, "") }
+function etiquetteAnnonce(etiq, etiqGes) {
+  const l = v => { const s = String(v ?? "").trim().toUpperCase(); return /^[A-G]$/.test(s) ? s : ""; };
+  const affichee = l(etiq), ges = l(etiqGes), inc = etiquettesIncoherentes(affichee, ges);
+  if (!inc) return { etiq: affichee, affichee, ges, corrigee: false, incompatible: false, libelle: "", note: "" };
+  if (!rulesEtiqPlausible(affichee, ges))
+    return { etiq: affichee, affichee, ges, corrigee: false, incompatible: true, libelle: "",
+      note: `Annonce probablement erronée : énergie ${affichee} et GES ${ges} incompatibles (écart de plus de 2 classes) ; étiquette non corrigée, à vérifier sur le DPE.` };
+  const libelle = `${affichee} affichée, ${inc.etiq} réelle (GES ${ges})`;
+  return { etiq: inc.etiq, affichee, ges, corrigee: true, incompatible: false, libelle,
+    note: `Étiquette de l'annonce corrigée : ${libelle} ; depuis juillet 2021, l'étiquette du DPE est la plus mauvaise des classes énergie et GES.` };
+}
 // Étiquette DPE recherchée : celle saisie, ou la classe GES quand elle est plus mauvaise (etiquettesIncoherentes).
 function etiqRecherche(d) {
   d = d || {};
@@ -479,5 +534,5 @@ function periodeTexte(p) {
   return p && d(p.debut) && d(p.fin) ? `du ${d(p.debut)} au ${d(p.fin)}` : "";
 }
 
-if (typeof module !== "undefined") module.exports = { RULES_EP_SEUILS, RULES_GES_SEUILS, RULES_EP_SEUILS_ALT, RULES_GES_SEUILS_ALT, rulesAltitude, rulesNum, rentalStatus, dpeValidity, etiquetteDouble, avant2026, consoCompatible, etiqCompatible, etiquettesIncoherentes, etiqRecherche, rowMatchesForm, matchInfo, scoreDpe, confidence, countCriteria, smallSurfaceNotice, wideningPlan,
+if (typeof module !== "undefined") module.exports = { RULES_EP_SEUILS, RULES_GES_SEUILS, RULES_EP_SEUILS_ALT, RULES_GES_SEUILS_ALT, rulesAltitude, rulesNum, rentalStatus, dpeValidity, etiquetteDouble, avant2026, consoCompatible, etiqCompatible, etiquettesIncoherentes, rulesEtiqPlausible, consoClasseAnnonce, etiqIncoherenceMessage, etiquetteAnnonce, etiqRecherche, rowMatchesForm, matchInfo, scoreDpe, confidence, countCriteria, smallSurfaceNotice, wideningPlan,
   wideningNote, gesClasseIncoherente, complementParts, rulesComplNettoye, rulesNomPropreSeul, periodeTexte };

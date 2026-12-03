@@ -73,17 +73,26 @@ function verdictPrixAnnonce(texte, r) {
 }
 
 // ---- Signaux déjà calculés ailleurs (règles de location, recalcul 2026, validité) ----
+// correction (facultatif) : étiquette d'annonce corrigée à la lecture (etiquetteAnnonce, js/rules.js : { etiq, affichee, libelle,
+// corrigee }) ; si etiq en est l'étiquette réelle et que la lettre affichée aurait donné d'autres signaux de location, ceux-ci le disent.
 // → [{ niveau: "red" | "orange" | "grey", texte }]
-function verdictSignaux({ etiq, dep, r, today = new Date() } = {}) {
+function verdictSignaux({ etiq, dep, r, today = new Date(), correction = null } = {}) {
   const out = [];
   const rental = vdFn("rentalStatus"), av26 = vdFn("avant2026"), valid = vdFn("dpeValidity");
   const e = String(etiq || (r && r.etiquette_dpe) || "").trim().toUpperCase();
-  if (/^[A-G]$/.test(e) && typeof rental === "function") {
-    const l = rental(e, dep || (r && r.code_departement_ban), today);
-    if (l.level === "interdit") out.push({ niveau: "red", texte: `${l.label} (étiquette ${e}) : bien à rénover avant toute mise en location.` });
-    else if (l.level === "bientot") out.push({ niveau: "orange", texte: `${l.label} (étiquette ${e}) : à intégrer au budget si le bien doit être loué.` });
-    if (e === "F" || e === "G") out.push({ niveau: "orange", texte: "Passoire énergétique (F ou G) : loyers gelés, travaux de rénovation à prévoir." });
-  }
+  const location = l => {
+    const o = [];
+    if (!/^[A-G]$/.test(l) || typeof rental !== "function") return o;
+    const st = rental(l, dep || (r && r.code_departement_ban), today);
+    if (st.level === "interdit") o.push({ niveau: "red", texte: `${st.label} (étiquette ${l}) : bien à rénover avant toute mise en location.` });
+    else if (st.level === "bientot") o.push({ niveau: "orange", texte: `${st.label} (étiquette ${l}) : à intégrer au budget si le bien doit être loué.` });
+    if (l === "F" || l === "G") o.push({ niveau: "orange", texte: "Passoire énergétique (F ou G) : loyers gelés, travaux de rénovation à prévoir." });
+    return o;
+  };
+  const loc = location(e), c = correction;
+  if (c && c.corrigee && c.etiq === e && c.libelle && loc.length && JSON.stringify(location(c.affichee)) !== JSON.stringify(loc))
+    for (const x of loc) x.texte += ` Étiquette de l'annonce corrigée : ${c.libelle}.`;
+  out.push(...loc);
   if (r && typeof av26 === "function") {
     let a = null;
     try { a = av26(r); } catch { /* données incomplètes */ }

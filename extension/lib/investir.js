@@ -18,6 +18,14 @@ const INV_PART_RECUP = {
   // Aucune source institutionnelle ne publie une part globale (recherche du 01/12/2026) ; repère partiel : étude OLAP/DRIHL 2011,
   // 75 % des salaires de gardien et 73 % des contrats d'ascenseur récupérables.
 };
+const INV_ETIQ = "ABCDEFG";
+function invEtiqAnnonce(etiq, etiqGes) {
+  let f = typeof etiquetteAnnonce === "function" ? etiquetteAnnonce : null;
+  if (!f && typeof require === "function") for (const m of ["./rules.js", "./site.js"]) { try { f = require(m).etiquetteAnnonce; } catch { f = null; } if (f) break; }
+  if (f) return f(etiq, etiqGes);
+  const e = String(etiq ?? "").trim().toUpperCase(), l = e.length === 1 && INV_ETIQ.includes(e) ? e : "";
+  return { etiq: l, affichee: l, ges: "", corrigee: false, libelle: "", note: "" };
+}
 function invNum(v) {
   if (v == null || v === "") return null;
   const n = typeof v === "number" ? v : parseFloat(String(v).replace(/[\s  ]/g, "").replace(",", "."));
@@ -44,7 +52,10 @@ function invBuildQuery(s) {
   put("travaux", s.travaux);
   put("charges", s.charges);
   put("taxe", s.taxe);
-  put("etiq", s.etiq);
+  // Étiquette corrigée (invParseQuery) : lettre affichée et classe GES, relues et normalisées de nouveau par invParseQuery
+  const corr = s.etiqAff && s.etiqGes ? invEtiqAnnonce(s.etiqAff, s.etiqGes) : null;
+  if (corr && corr.corrigee && corr.etiq === s.etiq) { put("etiq", s.etiqAff); put("etiqGes", s.etiqGes); }
+  else put("etiq", s.etiq);
   if (Number.isFinite(s.lat) && Number.isFinite(s.lon)) { put("lat", Math.round(s.lat * 1e6) / 1e6); put("lon", Math.round(s.lon * 1e6) / 1e6); }
   put("epoque", s.epoque);
   if (Array.isArray(s.epoques) && s.epoques.length > 1) put("epoques", s.epoques.join("|"));
@@ -194,4 +205,4 @@ function invCalcul(state, loyerRow, repere, enc) {
   return out;
 }
 
-if (typeof module !== "undefined") module.exports = { INV_TABULAR, INV_RES, INV_FRAIS_DEFAUT, INV_PEU_ANNONCES, INV_FIN_DEFAUT, INV_PART_RECUP, invNum, invPos, invResource, invBuildQuery, invHash, invUrlLignes, invNormLoyer, invLoyer, invFiabilite, invRendements, invMensualite, invInteretsAn1, invFinancement, invLoyerHC, invCashFlow, invPrixRepere, invPlafondRef, invCalcul };
+if (typeof module !== "undefined") module.exports = { INV_TABULAR, INV_RES, INV_FRAIS_DEFAUT, INV_PEU_ANNONCES, INV_FIN_DEFAUT, INV_PART_RECUP, INV_ETIQ, invEtiqAnnonce, invNum, invPos, invResource, invBuildQuery, invHash, invUrlLignes, invNormLoyer, invLoyer, invFiabilite, invRendements, invMensualite, invInteretsAn1, invFinancement, invLoyerHC, invCashFlow, invPrixRepere, invPlafondRef, invCalcul };

@@ -17,7 +17,18 @@ const EST_GEOCODE = "https://data.geopf.fr/geocodage/search";
 // etiq : étiquette DPE du bien (ajustement par la valeur verte) ; prix : prix de l'annonce (verdict ; reste dans le navigateur, jamais
 // transmis à un tiers) ; adj=0 : ajustement DPE désactivé ; vv : source de la valeur verte (r : calculer celle du rayon, c : commune
 // seulement ; absent : rayon s'il est déjà en cache, sinon commune). Les anciens liens (sans ces paramètres) restent valides.
+// etiqGes : classe GES de l'annonce (liens de l'extension) : l'étiquette est normalisée à la lecture (estEtiqAnnonce) ; si l'annonce
+// affiche une étiquette énergie meilleure que sa classe GES, etiq = étiquette réelle et etiqAff = lettre affichée.
 const EST_PRIX_MIN = 1000, EST_PRIX_MAX = 100000000; // prix saisi accepté (en €) ; au-delà : faute de frappe probable
+// Étiquette d'une annonce normalisée (etiquetteAnnonce, js/rules.js) → { etiq, affichee, ges, corrigee, libelle, note }.
+// Sans la fonction (rules.js non chargé) : lettre lue telle quelle.
+function estEtiqAnnonce(etiq, etiqGes) {
+  let f = typeof etiquetteAnnonce === "function" ? etiquetteAnnonce : null;
+  if (!f && typeof module !== "undefined" && typeof require === "function") f = require("./rules.js").etiquetteAnnonce;
+  if (f) return f(etiq, etiqGes);
+  const e = String(etiq ?? "").trim().toUpperCase(), l = /^[A-G]$/.test(e) ? e : "";
+  return { etiq: l, affichee: l, ges: "", corrigee: false, libelle: "", note: "" };
+}
 function estParseQuery(query) {
   const q = new URLSearchParams(String(query || "").replace(/^[#?]/, ""));
   const nb = k => { const s = (q.get(k) ?? "").trim().replace(",", "."); return s === "" || !Number.isFinite(Number(s)) ? null : Number(s); };
@@ -25,6 +36,7 @@ function estParseQuery(query) {
   if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) { lat = null; lon = null; }
   const surf = nb("surf"), pieces = nb("pieces"), R = nb("R");
   const insee = /^[0-9AB]{5}$/i.test((q.get("insee") || "").trim()) ? q.get("insee").trim().toUpperCase() : "";
+  const et = estEtiqAnnonce(q.get("etiq"), q.get("etiqGes"));
   return {
     adresse: (q.get("adresse") || "").trim().slice(0, 200),
     lat, lon, insee,
@@ -34,10 +46,11 @@ function estParseQuery(query) {
     R: EST_RAYONS.includes(R) ? R : 300,
     excl: [...new Set((q.get("excl") || "").split(",").map(s => s.trim()).filter(Boolean))].slice(0, 500),
     incl: [...new Set((q.get("incl") || "").split(",").map(s => s.trim()).filter(Boolean))].slice(0, 500),
-    etiq: /^[A-G]$/i.test((q.get("etiq") || "").trim()) ? q.get("etiq").trim().toUpperCase() : "",
+    etiq: et.etiq,
     prix: estLirePrix(q.get("prix")),
     adj: q.get("adj") !== "0",
     vv: ["r", "c"].includes(q.get("vv")) ? q.get("vv") : "",
+    ...(et.corrigee ? { etiqAff: et.affichee, etiqGes: et.ges } : {}), // étiquette corrigée : lettre affichée et classe GES gardées
   };
 }
 // Prix saisi (« 245 000 », « 245000 € », « 245.000 », « 245 k€ », « 1,25 M€ ») → entier en €, ou null si vide, illisible ou hors
@@ -52,6 +65,11 @@ function estLirePrix(s) {
     * (m[2] === "m" ? 1e6 : m[2] === "k" ? 1e3 : 1);
   return Number.isFinite(n) && n >= EST_PRIX_MIN && n <= EST_PRIX_MAX ? Math.round(n) : null;
 }
+// Correction de l'étiquette d'annonce encore valable pour p (p.etiq = étiquette réelle de p.etiqAff / p.etiqGes) → estEtiqAnnonce ou null.
+function estEtiqCorrection(p) {
+  const et = p && p.etiqAff && p.etiqGes ? estEtiqAnnonce(p.etiqAff, p.etiqGes) : null;
+  return et && et.corrigee && et.etiq === p.etiq ? et : null;
+}
 // Paramètres → hash « #/estimer?… » (champs vides omis).
 function estBuildHash(p) {
   const q = new URLSearchParams();
@@ -64,7 +82,9 @@ function estBuildHash(p) {
   q.set("R", String(p.R || 300));
   if (p.excl && p.excl.length) q.set("excl", p.excl.join(","));
   if (p.incl && p.incl.length) q.set("incl", p.incl.join(","));
-  if (p.etiq && /^[A-G]$/.test(p.etiq)) q.set("etiq", p.etiq);
+  const corr = estEtiqCorrection(p);
+  if (corr) { q.set("etiq", corr.affichee); q.set("etiqGes", corr.ges); } // relues et normalisées par estParseQuery
+  else if (p.etiq && /^[A-G]$/.test(p.etiq)) q.set("etiq", p.etiq);
   if (p.prix) q.set("prix", String(p.prix));
   if (p.adj === false) q.set("adj", "0");
   if (p.vv === "r" || p.vv === "c") q.set("vv", p.vv);
@@ -253,6 +273,12 @@ const EST_RESERVE_CAUSALE = "Corrélation observée, pas un effet causal : l'éc
 function estGroupeEtiq(e) {
   const l = String(e || "").trim().toUpperCase();
   return /^[A-C]$/.test(l) ? "AC" : /^[DE]$/.test(l) ? "DE" : /^[FG]$/.test(l) ? "FG" : null;
+}
+// Étiquette d'annonce corrigée (etiquetteAnnonce, js/rules.js) qui change le groupe de l'ajustement (A–C, D–E, F–G) : phrase à placer
+// devant le message de l'ajustement ; "" sinon (pas de correction, ou correction sans effet sur l'ajustement : D affichée, E réelle).
+function estCorrectionAjustement(et) {
+  if (!et || !et.corrigee || !et.libelle || estGroupeEtiq(et.affichee) === estGroupeEtiq(et.etiq)) return "";
+  return `Étiquette corrigée (${et.libelle}) : ajustement calculé pour ${et.etiq}, pas pour ${et.affichee}.`;
 }
 const estNb = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
 // Modèle publié ou calculé (vvModele) → forme normalisée, ou null s'il est absent ou sans vente. inutilisable : motif de
@@ -471,7 +497,8 @@ function estCarteHtml(c, aj, o = {}) {
 // Partie navigateur
 // ---------------------------------------------------------------------------
 const EstS = { token: 0, sugToken: 0, p: null, sel: null, data: null, comps: [], shown: [], excl: new Set(), incl: new Set(), map: null, layer: null, calc: null,
-  sugg: [], active: -1, timer: null, opened: [], titleBefore: null, adjRes: null, adjTok: 0, adjKey: null };
+  sugg: [], active: -1, timer: null, opened: [], titleBefore: null, adjRes: null, adjTok: 0, adjKey: null,
+  etiqCorr: null }; // étiquette de l'annonce corrigée à la lecture du lien (estEtiqCorrection), tant que le champ n'est pas changé
 
 const estProfil = () => {
   try { const raw = JSON.parse(localStorage.getItem("dpef:v1:profil")); return typeof expCleanProfil === "function" ? expCleanProfil(raw) : raw; }
@@ -496,7 +523,8 @@ function estSkeleton() {
         <div><label for="estSurf">Surface habitable (m²)</label><input id="estSurf" type="text" inputmode="decimal" required></div>
         <div><label for="estPieces">Pièces (facultatif)</label><input id="estPieces" type="text" inputmode="numeric"></div>
         <div><label for="estR">Rayon de recherche</label><select id="estR">${EST_RAYONS.map(r => `<option value="${r}">${r} m</option>`).join("")}</select></div>
-        <div><label for="estEtiq">Étiquette DPE (facultatif)</label><select id="estEtiq"><option value="">Inconnue</option>${"ABCDEFG".split("").map(l => `<option value="${l}">${l}</option>`).join("")}</select></div>
+        <div><label for="estEtiq">Étiquette DPE (facultatif)</label><select id="estEtiq" aria-describedby="estEtiqNote"><option value="">Inconnue</option>${"ABCDEFG".split("").map(l => `<option value="${l}">${l}</option>`).join("")}</select>
+          <p class="hint" id="estEtiqNote" hidden></p></div>
         <div class="estprixf"><label for="estPrix">Prix de l'annonce (facultatif)</label><input id="estPrix" type="text" inputmode="decimal" autocomplete="off" placeholder="ex. 245 000 €" aria-describedby="estPrixAide"></div>
       </div>
       <p class="hint" id="estPrixAide">Le prix sert seulement au verdict d'annonce ; il reste dans votre navigateur (il figure toutefois dans l'adresse de la page si vous la partagez).</p>
@@ -644,6 +672,8 @@ function estFill(p) {
   document.getElementById("estPieces").value = p.pieces ?? "";
   document.getElementById("estR").value = String(p.R);
   document.getElementById("estEtiq").value = p.etiq || "";
+  EstS.etiqCorr = estEtiqCorrection(p);
+  estEtiqNoteMaj();
   const pr = document.getElementById("estPrix");
   if (estLirePrix(pr.value) !== p.prix || (!p.prix && pr.value)) pr.value = p.prix ? p.prix.toLocaleString("fr-FR") + " €" : ""; // saisie équivalente conservée
   pr.removeAttribute("aria-invalid");
@@ -664,9 +694,19 @@ function estOnPrixBlur() {
   if (v && estLirePrix(v) == null) champ.setAttribute("aria-invalid", "true");
   else if (champ.getAttribute("aria-invalid") === "true" && !champ.getAttribute("aria-describedby")?.includes("err")) champ.removeAttribute("aria-invalid");
 }
+// Phrase sous le champ « Étiquette DPE » : lettre affichée par l'annonce et étiquette réelle (étiquette corrigée à la lecture du lien).
+function estEtiqNoteMaj() {
+  const n = document.getElementById("estEtiqNote"), c = EstS.etiqCorr;
+  if (!n) return;
+  n.textContent = c ? `Annonce : ${c.libelle}. Depuis juillet 2021, l'étiquette du DPE est la plus mauvaise des classes énergie et GES.` : "";
+  n.hidden = !c;
+}
 function estOnEtiq() {
+  const v = document.getElementById("estEtiq").value;
+  if (EstS.etiqCorr && EstS.etiqCorr.etiq !== v) { EstS.etiqCorr = null; estEtiqNoteMaj(); } // étiquette choisie à la main
   if (!EstS.p || !EstS.data) return;
-  EstS.p.etiq = document.getElementById("estEtiq").value;
+  EstS.p.etiq = v;
+  if (!EstS.etiqCorr) { delete EstS.p.etiqAff; delete EstS.p.etiqGes; }
   estChargerAdj(EstS.p, EstS.data, false);
   estRefresh();
 }
@@ -706,6 +746,8 @@ async function estSubmit(e) {
     surf, pieces, R: Number(document.getElementById("estR").value), excl: same ? [...EstS.excl] : [], incl: same ? [...EstS.incl] : [],
     etiq: document.getElementById("estEtiq").value, prix, adj: EstS.p ? EstS.p.adj !== false : true,
     vv: EstS.p && same ? EstS.p.vv || "" : "" }; // même bien : source de la valeur verte conservée dans le hash
+  const corr = EstS.etiqCorr; // étiquette de l'annonce corrigée, champ inchangé : lettre affichée et classe GES gardées dans le hash
+  if (corr && corr.etiq === p.etiq) { p.etiqAff = corr.affichee; p.etiqGes = corr.ges; }
   const h = estBuildHash(p);
   if (location.hash === h) estRun(p); else location.hash = h;
 }
@@ -894,7 +936,9 @@ function estRefreshAdj() {
     return null;
   }
   const focus = document.activeElement && document.activeElement.id === "estAdjChk";
-  const adj = a.adj.groupe ? a.adj : { ...a.adj, message: a.adj.message + " Choisissez l'étiquette dans le formulaire pour en tenir compte." };
+  let adj = a.adj.groupe ? a.adj : { ...a.adj, message: a.adj.message + " Choisissez l'étiquette dans le formulaire pour en tenir compte." };
+  const corr = estCorrectionAjustement(estEtiqCorrection(p)); // étiquette de l'annonce corrigée qui change l'ajustement : signalée
+  if (corr && adj.statut === "ok" && p.adj !== false) adj = { ...adj, message: `${corr} ${adj.message}` }; // ajustement appliqué seulement
   box.innerHTML = verdictAjustementHtml(adj, c, { appliquer: p.adj !== false, idChk: "estAdjChk",
     boutonRayon: !!a.rayonDispo && !!adj.groupe, replier: true }); // estimation ajustée reprise par la carte principale (estCarteHtml)
   if (focus) document.getElementById("estAdjChk")?.focus();
@@ -904,7 +948,7 @@ function estRefreshAdj() {
 function estRefreshVerdict(ajuste) {
   const p = EstS.p, c = EstS.calc, box = document.getElementById("estVdRes");
   if (!box || !p || typeof verdictResultatHtml !== "function") return;
-  const signaux = verdictSignaux({ etiq: p.etiq, dep: estDepartement(p.insee) });
+  const signaux = verdictSignaux({ etiq: p.etiq, dep: estDepartement(p.insee), correction: estEtiqCorrection(p) });
   box.innerHTML = p.prix
     ? verdictResultatHtml(verdictCalcul(p.prix, p.surf, ajuste || c), { source: "saisi", ajuste: !!ajuste, signaux })
     : `<p class="hint">Renseignez le prix de l'annonce dans le formulaire pour le situer par rapport à la fourchette de l'estimation.</p>`;
@@ -975,7 +1019,7 @@ function routeEstimer(query) {
   estSetMsg(p.adresse || p.surf ? "Complétez l'adresse (choisissez une suggestion) et la surface, puis cliquez sur « Estimer »." : "");
 }
 
-if (typeof module !== "undefined") module.exports = { estParseQuery, estBuildHash, estPoids, estQuantilePondere, estCalcul, estLienInvestir,
+if (typeof module !== "undefined") module.exports = { estParseQuery, estBuildHash, estEtiqAnnonce, estEtiqCorrection, estCorrectionAjustement, estPoids, estQuantilePondere, estCalcul, estLienInvestir,
   estArrondiMille, estEnTeteHtml, estCarteHtml, estDepartement, estLirePrix, estMoteur, estGroupeEtiq, estGroupesCommune, estGroupesRayon, estAjustementDpe,
   estChoisirAjustement, estAppliquerAjustement, estModeleDe, estContraste, estErreurs, estPlafonnerPoids, estPartMax, estBornesAtypiques, estLignesAffichees, estMotifEcart, EST_POIDS_MAX, EST_ATYP_MIN, EST_RAYONS, EST_MAX_COMPARABLES, EST_VV_MIN, EST_NOTE_ETIQ,
   EST_RESERVE_CAUSALE };

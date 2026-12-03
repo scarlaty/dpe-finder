@@ -180,8 +180,9 @@
     if (!m) { etat.marche = lsBadgeMarche(null); }
     else if (m.erreur) { etat.marche = lsBadgeMarche(m); if (m.erreur === "limite") cartesLimite.add(carte); }
     else {
-      const a = { type: v.type, prix: v.prix, surface: v.surface, dpe: v.dpe, insee: m.insee };
-      etat.marche = lsBadgeMarche({ resultat: mkVerdict(a, m.data ? { ...m.data, nom: m.data.nom || m.nom } : null), dpe: v.dpe });
+      // Étiquette réelle (extNettoyer : la plus mauvaise des classes énergie et GES), lettre affichée par la carte rappelée dans l'infobulle
+      const a = { type: v.type, prix: v.prix, surface: v.surface, dpe: v.dpe, dpeAnnonce: v.dpeAnnonce, ges: v.ges, insee: m.insee };
+      etat.marche = lsBadgeMarche({ resultat: mkVerdict(a, m.data ? { ...m.data, nom: m.data.nom || m.nom } : null), dpe: v.dpe, etiqLib: extEtiqLibelle(v) });
     }
     rendre(carte, etat);
   }

@@ -29,6 +29,8 @@ const S = siteApi(), X = extension();
 const json = v => JSON.parse(JSON.stringify(v));
 const etiqIn = (d, api = S) => api.buildParams(d).get("etiquette_dpe_in");
 
+// Annonce sans consommation chiffrée, 47 ± 2 m² : consommation limitée à la plage de la classe D (consoClasseAnnonce)
+const MSG_DE_CONSO = () => MSG_DE + " Consommation non chiffrée dans l'annonce : D y est sans doute la classe de consommation seule, recherche limitée à 148 – 250 kWh/m²/an (classe D, avec la marge du recalcul 2026).";
 const MSG_DE = "Annonce incohérente : énergie D meilleure que GES E ; depuis juillet 2021 l'étiquette du DPE est la plus mauvaise des deux : recherche en E (si c'est le GES de l'annonce qui est faux, le DPE du bien peut manquer).";
 
 test("etiquettesIncoherentes : D/E incohérent (recherche en E), E/D et égalité cohérents, A/G, lettres absentes ou invalides", () => {
@@ -111,6 +113,8 @@ test("extension : même requête que le site (lib/recherche.js), incohérence tr
   const u = new URL(X.dpeUrl(d));
   assert.equal(u.searchParams.get("etiquette_dpe_in"), "E");
   assert.equal(u.searchParams.get("etiquette_ges_eq"), "E");
+  assert.equal(u.searchParams.get("conso_5_usages_par_m2_ep_gte"), "148"); // classe D (180 × 1,9/2,3, recalcul 2026) …
+  assert.equal(u.searchParams.get("conso_5_usages_par_m2_ep_lte"), "250"); // … jusqu'à 250 kWh/m²/an
   const site = Object.fromEntries(S.buildParams(d)), ext = Object.fromEntries(u.searchParams);
   for (const k of ["select", "size"]) { delete site[k]; delete ext[k]; }
   assert.deepEqual(ext, site);
@@ -118,7 +122,7 @@ test("extension : même requête que le site (lib/recherche.js), incohérence tr
   assert.match(X.extLienRecherche(a), /etiq=D&etiqGes=E/);
   // Classement : aucune ligne → « aucun », incohérence signalée ; lecture tronquée sans DPE retenu → pas « trop »
   const vide = json(X.dpeClasser([], d));
-  assert.equal(vide.incoherence, MSG_DE); assert.equal(vide.trop, false); assert.equal(vide.n, 0);
+  assert.equal(vide.incoherence, MSG_DE_CONSO()); assert.equal(vide.trop, false); assert.equal(vide.n, 0);
   const autre = { numero_dpe: "2459E0000009Z", surface_habitable_logement: 47, etiquette_dpe: "D", etiquette_ges: "B", date_etablissement_dpe: "2024-03-01",
     date_derniere_modification_dpe: "2024-03-01" };
   const tronque = json(X.dpeClasser([autre], d, { tronque: true }));
@@ -126,7 +130,7 @@ test("extension : même requête que le site (lib/recherche.js), incohérence tr
   // Plusieurs DPE en E semblables (surface seule) : « trop de semblables », incohérence toujours signalée
   const lots = [1, 2, 3].map(i => ({ ...autre, numero_dpe: `2459E000001${i}A`, etiquette_dpe: "E", etiquette_ges: "E" }));
   const trop = json(X.dpeClasser(lots, d));
-  assert.equal(trop.trop, true); assert.equal(trop.n, 3); assert.equal(trop.incoherence, MSG_DE);
+  assert.equal(trop.trop, true); assert.equal(trop.n, 3); assert.equal(trop.incoherence, MSG_DE_CONSO());
   // Annonce cohérente : pas de message
   assert.equal(json(X.dpeClasser([], X.dpeCriteres({ ...a, dpe: "E", ges: "D" }))).incoherence, null);
 });
@@ -138,15 +142,15 @@ test("panneau : note d'incohérence, textes « trop de DPE semblables » et « a
   assert.match(src, /res\.trop && nb > 0/);
   assert.match(src, /Aucun DPE compatible parmi les/);
   // Cache du service worker : version des règles dans la clé (anciens résultats, calculés en B,C,D, ignorés)
-  assert.match(lire("extension/bg-dpe.js"), /const BGD_REGLES = 2;[^]*JSON\.stringify\(\[BGD_REGLES,/);
+  assert.match(lire("extension/bg-dpe.js"), /const BGD_REGLES = 3;[^]*JSON\.stringify\(\[BGD_REGLES,/);
 });
 
 test("site : avertissement sous les étiquettes du formulaire et message dans le statut des résultats", () => {
   const html = lire("index.html"), js = lire("js/search.js");
   assert.match(html, /<p id="f-etiqWarn" class="hint warn" role="status" hidden><\/p>/);
-  assert.match(js, /etiquettesIncoherentes\(e\.etiq\.value, e\.etiqGes\.value\)/);
-  assert.match(js, /for \(const k of \["ges", "etiq", "etiqGes", "surf"\]\)/);
-  assert.match(js, /setStatus\(S\.note \+ \(inc \? inc\.message \+ " " : ""\) \+ text, actions\)/);
+  assert.match(js, /etiqIncoherenceMessage\(\{ etiq: e\.etiq\.value, etiqGes: e\.etiqGes\.value, conso: e\.conso\.value, surf: e\.surf\.value/);
+  assert.match(js, /for \(const k of \["ges", "etiq", "etiqGes", "surf", "conso", "surfTol"\]\)/);
+  assert.match(js, /setStatus\(S\.note \+ \(inc \? inc \+ " " : ""\) \+ text, actions\)/);
 });
 
 test("réseau réel (facultatif) : la requête corrigée du cas PAP Lille renvoie des DPE", async t => {

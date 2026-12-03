@@ -96,8 +96,7 @@ function dpeReduire(r, meilleur) {
 // etiquettesIncoherentes, js/rules.js), sinon null.
 function dpeClasser(lignes, d, { tronque = false } = {}) {
   const r = dpeClasserLignes(lignes, d);
-  const inc = etiquettesIncoherentes(d && d.etiq, d && d.etiqGes);
-  r.incoherence = inc ? inc.message : null;
+  r.incoherence = etiqIncoherenceMessage(d) || null; // avec la plage de consommation de la classe affichée (consoClasseAnnonce)
   if (tronque) { r.meilleur = null; r.candidats.forEach(c => { c.meilleur = false; }); }
   r.trop = r.n > 0 && (r.exAequo > DPE_AFFICHES || (countCriteria(d) < 2 && (r.exAequo >= 2 || tronque))); // aucun DPE retenu : pas « trop »
   if (r.trop) r.candidats = [];

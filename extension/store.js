@@ -48,12 +48,16 @@ const stUrl = (site, v) => {
   } catch { return ""; }
 };
 
+// L'historique garde la lettre énergie AFFICHÉE par l'annonce (dpe), pas l'étiquette réelle que extNettoyer en déduit (dpeAnnonce
+// → dpe) : les empreintes et les entrées déjà enregistrées restent comparables ; l'étiquette réelle est recalculée à chaque lecture.
+const stAffiche = n => n && n.dpeAnnonce ? { ...n, dpe: n.dpeAnnonce } : n;
+
 // Entrée validée (import, ou lecture d'un stockage ancien) : champs connus seulement, types contrôlés ; null si inutilisable.
 function stNettoyerEntree(e) {
   if (!e || typeof e !== "object") return null;
   const site = ST_SITES.includes(e.site) ? e.site : null, id = stId(e.id);
   if (!site || !id) return null;
-  const n = stF("extNettoyer")(e);
+  const n = stAffiche(stF("extNettoyer")(e));
   const out = { cle: stCle(site, id), site, id, url: stUrl(site, e.url) };
   const auj = stF("extJourParis")(Date.now());
   for (const k of ST_CHAMPS) if (n[k] != null && !((k === "datePub" || k === "dateMaj") && n[k] > auj)) out[k] = n[k];
@@ -82,7 +86,7 @@ function stEnregistrer(etat, annonce, maintenant = Date.now()) {
   const site = ST_SITES.includes(annonce && annonce.site) ? annonce.site : null, id = stId(annonce && annonce.id);
   if (!site || !id) throw new Error("annonce sans site ni id");
   const cle = stCle(site, id), jour = stF("extJourParis")(maintenant);
-  const n = stF("extNettoyer")(annonce);
+  const n = stAffiche(stF("extNettoyer")(annonce));
   const anc = etat.annonces[cle];
   const e = anc ? { ...anc, prix: [...(anc.prix || [])] } : { cle, site, id, prem: jour, prix: [] };
   e.url = stUrl(site, annonce.url) || e.url || "";

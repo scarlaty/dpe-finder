@@ -149,10 +149,15 @@ const ExtPanneau = {
     ligne("Surface", a.surface ? `${extNb(a.surface)} m²` : "", "surface");
     if (a.prix && a.surface) lignes.push(extH("dt", null, "Prix au m²"), extH("dd", null, `${extEur(a.prix / a.surface)}/m²`));
     ligne("Type", a.type ? (a.type === "maison" ? "Maison" : "Appartement") + (a.pieces ? `, ${a.pieces} pièce${a.pieces > 1 ? "s" : ""}` : "") : "", "type");
-    ligne("DPE", a.dpe ? `${a.dpe}${a.conso ? ` (${extNb(a.conso)} kWh/m²/an)` : ""}` : "", "dpe");
+    // Étiquette corrigée à la lecture (extNettoyer) : lettre affichée et étiquette réelle, toutes deux visibles
+    const etiqLib = extEtiqLibelle(a);
+    ligne("DPE", a.dpe ? `${etiqLib || a.dpe}${a.conso ? ` (${extNb(a.conso)} kWh/m²/an)` : ""}` : "", "dpe");
     ligne("GES", a.ges ? `${a.ges}${a.gesVal ? ` (${extNb(a.gesVal)} kg CO₂/m²/an)` : ""}` : "", "ges");
     ligne("Commune", a.ville || a.cp ? [a.ville, a.cp && `(${a.cp})`].filter(Boolean).join(" ") : "", a.ville ? "ville" : "cp");
     const out = [extH("h3", null, "Annonce lue"), extH("dl", null, lignes)];
+    const etiqLu = extEtiquette(a.dpe, a.ges); // « énergie A, GES G » : écart impossible, annonce probablement erronée (non corrigée)
+    if (etiqLu && etiqLu.incompatible) out.push(extH("p", { class: "note orange", role: "note" }, etiqLu.note));
+    if (etiqLib) out.push(extH("p", { class: "h", role: "note" }, `Étiquette énergie ${a.dpeAnnonce} meilleure que la classe GES ${a.ges} : depuis juillet 2021, l'étiquette du DPE est la plus mauvaise des deux, soit ${a.dpe}. Comparaison au marché et lien Investir retiennent ${a.dpe}.`));
     if (!a.prix || !a.surface) out.push(extH("p", { class: "note orange" }, `${!a.prix ? "Prix" : "Surface"} non lu${!a.prix ? "" : "e"} : comparaison impossible.`));
     if (lecture && lecture.raison) out.push(extH("p", { class: "h" }, lecture.raison));
     // Adaptateur dégradé (content/lire.js) : message discret ; le compteur local est visible dans le menu de l'extension

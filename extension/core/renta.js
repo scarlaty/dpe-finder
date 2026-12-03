@@ -12,7 +12,7 @@ const rtLib = typeof module !== "undefined" && typeof require === "function"
 // Navigateur : déclarations globales des scripts chargés avant celui-ci (lib/investir.js, lib/encadrement.js, core/annonce.js).
 const RT = rtLib || {
   INV_FRAIS_DEFAUT, INV_FIN_DEFAUT, INV_PART_RECUP, invNum, invNormLoyer, invLoyer, invFiabilite, invRendements, invFinancement, invLoyerHC, invCashFlow, invCalcul,
-  invHash, encListe, encPiecesCle, encPiecesSurface, encEpoquesPossibles, encCalcul, encTypeAvertissement, encUrlSure, EXT_SITE_URL, extDateFr,
+  invHash, encListe, encPiecesCle, encPiecesSurface, encEpoquesPossibles, encCalcul, encTypeAvertissement, encUrlSure, EXT_SITE_URL, extDateFr, extEtiqLibelle,
 };
 
 // Bornes des hypothèses éditables (celles du formulaire du site : invParseQuery, invErreurs).
@@ -149,11 +149,13 @@ function rtEncadrement(ctx, a, choix) {
 function rtLienInvestir(annonce, hyp, enc, ignorer) {
   const a = annonce || {}, h = rtHypotheses(hyp), e = enc && enc.statut === "ok" ? enc : null;
   if (!a.insee) return null;
+  const corr = !!RT.extEtiqLibelle(a); // étiquette corrigée à la lecture : lettre affichée et classe GES transmises (invParseQuery les relit)
   const s = {
     insee: a.insee, type: a.type === "maison" ? "M" : "A",
     surf: a.surface > 0 ? Math.round(a.surface * 100) / 100 : null,
     pieces: a.pieces >= 1 && a.pieces <= 20 ? Math.round(a.pieces) : null,
     prix: a.prix > 0 ? a.prix : null, frais: h.frais, etiq: a.dpe || "",
+    etiqAff: corr ? a.dpeAnnonce : "", etiqGes: corr ? a.ges : "",
     // zone choisie dans le panneau : la position n'est pas transmise (le site retiendrait sinon la zone trouvée par la position)
     lat: a.geoPrecis && Number.isFinite(a.lat) && !(e && e.zoneChoisie) ? a.lat : null, lon: a.geoPrecis && Number.isFinite(a.lng) && !(e && e.zoneChoisie) ? a.lng : null,
     epoque: e && e.epoqueSource !== "fourchette" ? e.epoque : "", epoques: e && e.epoqueSource === "fourchette" && e.epoquesRestreintes ? e.epoquesRestreintes : [], zone: e ? e.zoneChoisie : "", meuble: !!(e && e.meuble), ignenc: !!ignorer,

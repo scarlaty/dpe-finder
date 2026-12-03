@@ -133,6 +133,38 @@ function etiquettesIncoherentes(etiq, etiqGes) {
   return { energie: e, ges: g, etiq: g,
     message: `Annonce incohérente : énergie ${e} meilleure que GES ${g} ; depuis juillet 2021 l'étiquette du DPE est la plus mauvaise des deux : recherche en ${g} (si c'est le GES de l'annonce qui est faux, le DPE du bien peut manquer).` };
 }
+function rulesEtiqPlausible(energie, ges) {
+  return RULES_LETTRES.indexOf(String(ges).toUpperCase()) - RULES_LETTRES.indexOf(String(energie).toUpperCase()) <= 2;
+}
+function consoClasseAnnonce(d) {
+  d = d || {};
+  if (rulesNum(d.conso) != null) return null;
+  const inc = etiquettesIncoherentes(d.etiq, d.etiqGes);
+  if (!inc || !rulesEtiqPlausible(inc.energie, inc.ges)) return null;
+  const s = rulesNum(d.surf), t = Math.abs(rulesNum(d.surfTol) ?? 0);
+  if (s == null || s - t < 40) return null;
+  const i = RULES_LETTRES.indexOf(inc.energie); // énergie meilleure que GES : jamais G
+  const bas = i > 0 ? Math.min(RULES_EP_SEUILS[i - 1], RULES_EP_SEUILS_ALT[i - 1]) : null;
+  return { classe: inc.energie, gte: bas == null ? null : Math.floor(bas * 1.9 / 2.3), lte: Math.max(RULES_EP_SEUILS[i], RULES_EP_SEUILS_ALT[i]) };
+}
+function etiqIncoherenceMessage(d) {
+  d = d || {};
+  const inc = etiquettesIncoherentes(d.etiq, d.etiqGes);
+  if (!inc) return "";
+  const c = consoClasseAnnonce(d), nb = v => String(v).replace(".", ",");
+  return c ? `${inc.message} Consommation non chiffrée dans l'annonce : ${c.classe} y est sans doute la classe de consommation seule, recherche limitée à ${c.gte != null ? `${nb(c.gte)} – ` : "moins de "}${nb(c.lte)} kWh/m²/an (classe ${c.classe}, avec la marge du recalcul 2026).` : inc.message;
+}
+function etiquetteAnnonce(etiq, etiqGes) {
+  const l = v => { const s = String(v ?? "").trim().toUpperCase(); return /^[A-G]$/.test(s) ? s : ""; };
+  const affichee = l(etiq), ges = l(etiqGes), inc = etiquettesIncoherentes(affichee, ges);
+  if (!inc) return { etiq: affichee, affichee, ges, corrigee: false, incompatible: false, libelle: "", note: "" };
+  if (!rulesEtiqPlausible(affichee, ges))
+    return { etiq: affichee, affichee, ges, corrigee: false, incompatible: true, libelle: "",
+      note: `Annonce probablement erronée : énergie ${affichee} et GES ${ges} incompatibles (écart de plus de 2 classes) ; étiquette non corrigée, à vérifier sur le DPE.` };
+  const libelle = `${affichee} affichée, ${inc.etiq} réelle (GES ${ges})`;
+  return { etiq: inc.etiq, affichee, ges, corrigee: true, incompatible: false, libelle,
+    note: `Étiquette de l'annonce corrigée : ${libelle} ; depuis juillet 2021, l'étiquette du DPE est la plus mauvaise des classes énergie et GES.` };
+}
 function etiqRecherche(d) {
   d = d || {};
   const inc = etiquettesIncoherentes(d.etiq, d.etiqGes);
@@ -371,6 +403,9 @@ function buildParams(d) {
   if (numFr(d.conso) != null) {
     const [lo, hi] = consoRange(numFr(d.conso), numFr(d.consoTol));
     p.set("conso_5_usages_par_m2_ep_gte", lo); p.set("conso_5_usages_par_m2_ep_lte", hi);
+  } else { // annonce « énergie D, GES E » sans consommation chiffrée : D = classe de consommation (consoClasseAnnonce, js/rules.js)
+    const cc = consoClasseAnnonce(d);
+    if (cc) { if (cc.gte != null) p.set("conso_5_usages_par_m2_ep_gte", cc.gte); p.set("conso_5_usages_par_m2_ep_lte", cc.lte); }
   }
   range("emission_ges_5_usages_par_m2", numFr(d.ges), numFr(d.gesTol));
   range("surface_habitable_logement", numFr(d.surf), numFr(d.surfTol));
@@ -428,4 +463,4 @@ function srchMeilleur(rows) {
   return top && unique && ["probable", "tres-probable"].includes(top._conf.level) ? top.numero_dpe : null;
 }
 
-if (typeof module !== "undefined") module.exports = { API, FIELDS, MAX, RULES_OUTREMER, RULES_LETTRES, rulesFmtDate, rulesParseDate, rulesNum, rentalStatus, dpeValidity, RULES_EP_SEUILS, RULES_GES_SEUILS, RULES_EP_SEUILS_ALT, RULES_GES_SEUILS_ALT, rulesAltitude, etiquetteDouble, rulesEpAvant, rulesPre2026, rulesEtiqAvant, avant2026, consoCompatible, etiqCompatible, etiquettesIncoherentes, etiqRecherche, rowMatchesForm, matchInfo, scoreDpe, countCriteria, confidence, smallSurfaceNotice, RULES_COMPL_VIDE, RULES_COMPL_NOM, RULES_MOTS_ADRESSE, RULES_MARQUEURS_LIEU, RULES_NOMS_LIEUX, RULES_MOTS_COURANTS, RULES_ARTICLES, RULES_PARTICULES, rulesSansAccent, RULES_COUPURE, RULES_NUM_INDICATION, rulesComplNettoye, RULES_COMPL_REF, RULES_COMPL_BAT, rulesMots, complementParts, SEARCH_SELECT, numFr, consoRange, needsClientFilter, SRCH_MSG_LOC, buildParams, SRCH_RAYONS, SRCH_RAYON_DEF, SRCH_GEO_KEYS, srchCoord, srchGeoClean, srchGeoParam, prep, srchMeilleur };
+if (typeof module !== "undefined") module.exports = { API, FIELDS, MAX, RULES_OUTREMER, RULES_LETTRES, rulesFmtDate, rulesParseDate, rulesNum, rentalStatus, dpeValidity, RULES_EP_SEUILS, RULES_GES_SEUILS, RULES_EP_SEUILS_ALT, RULES_GES_SEUILS_ALT, rulesAltitude, etiquetteDouble, rulesEpAvant, rulesPre2026, rulesEtiqAvant, avant2026, consoCompatible, etiqCompatible, etiquettesIncoherentes, rulesEtiqPlausible, consoClasseAnnonce, etiqIncoherenceMessage, etiquetteAnnonce, etiqRecherche, rowMatchesForm, matchInfo, scoreDpe, countCriteria, confidence, smallSurfaceNotice, RULES_COMPL_VIDE, RULES_COMPL_NOM, RULES_MOTS_ADRESSE, RULES_MARQUEURS_LIEU, RULES_NOMS_LIEUX, RULES_MOTS_COURANTS, RULES_ARTICLES, RULES_PARTICULES, rulesSansAccent, RULES_COUPURE, RULES_NUM_INDICATION, rulesComplNettoye, RULES_COMPL_REF, RULES_COMPL_BAT, rulesMots, complementParts, SEARCH_SELECT, numFr, consoRange, needsClientFilter, SRCH_MSG_LOC, buildParams, SRCH_RAYONS, SRCH_RAYON_DEF, SRCH_GEO_KEYS, srchCoord, srchGeoClean, srchGeoParam, prep, srchMeilleur };
