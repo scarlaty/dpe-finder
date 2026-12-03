@@ -64,7 +64,9 @@ function verdictPrixAnnonce(texte, r) {
     const e = String(r.etiquette_dpe || "").toUpperCase(), av = r._avant && r._avant.etiq;
     let avant = null;
     try { const a = vdFn("avant2026") && vdFn("avant2026")(r); avant = a && a.etiq; } catch { /* données incomplètes */ }
-    if (v.etiq && e && v.etiq !== e && v.etiq !== av && v.etiq !== avant) raisons.push(`étiquette ${v.etiq} dans l'annonce, ${e} au DPE`);
+    // Annonce « énergie D, GES E » : étiquette du DPE = la plus mauvaise des deux (etiqRecherche, js/rules.js), E n'est pas une contradiction
+    const er = vdFn("etiqRecherche"), ve = typeof er === "function" ? String(er(v) || "").toUpperCase() : v.etiq;
+    if (v.etiq && e && v.etiq !== e && v.etiq !== av && v.etiq !== avant && ve !== e) raisons.push(`étiquette ${v.etiq} dans l'annonce, ${e} au DPE`);
   }
   const p = prix > 0 ? prix : null, n = p && net > 0 && net < p ? net : null;
   return { prix: p, net: n, compare: n || p, coherent: !!p && !raisons.length, raisons };

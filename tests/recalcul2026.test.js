@@ -105,8 +105,9 @@ function loadBuildParams() {
   const search = fs.readFileSync(path.join(__dirname, "../js/search.js"), "utf8");
   const fields = core.match(/const FIELDS = (\[[\s\S]*?\]);/)[1];
   const code = search.slice(search.indexOf("// Champs nécessaires"), search.indexOf("// ----"));
-  return new Function("RULES_LETTRES", "MAX", "num", "rulesNum", `const FIELDS = ${fields};\n${code}\nreturn { buildParams, consoRange, needsClientFilter };`)(
-    "ABCDEFG", 500, v => (v === "" || v == null ? null : Number(v)), require("../js/rules.js").rulesNum);
+  const R = require("../js/rules.js");
+  return new Function("RULES_LETTRES", "MAX", "num", "rulesNum", "etiquettesIncoherentes", `const FIELDS = ${fields};\n${code}\nreturn { buildParams, consoRange, needsClientFilter };`)(
+    "ABCDEFG", 500, v => (v === "" || v == null ? null : Number(v)), R.rulesNum, R.etiquettesIncoherentes);
 }
 const API = "https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines";
 

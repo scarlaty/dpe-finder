@@ -95,15 +95,22 @@ const ExtDpe = {
     const res = st.resultat || {};
     const cands = Array.isArray(res.candidats) ? res.candidats : [];
     const nb = Number(res.n) || 0;
-    if (res.trop) {
-      zone.append(extH("p", { class: "h" }, `${res.tronque && res.filtre ? "Au moins " : ""}${nb.toLocaleString("fr-FR")} DPE compatibles, dont ${res.exAequo >= 2 ? `${res.exAequo} au même score` : "beaucoup de semblables"} : les critères de l'annonce`
-        + `${!a.conso ? " (consommation non lue)" : ""} ne suffisent pas à désigner un DPE. Affinez la recherche sur le site (étage, année, adresse).`));
+    // Étiquettes de l'annonce incohérentes (énergie meilleure que GES) : la recherche a porté sur la classe GES (core/dpe.js).
+    if (typeof res.incoherence === "string" && res.incoherence) zone.append(extH("p", { class: "note orange" }, res.incoherence));
+    if (res.trop && nb > 0) {
+      const auMoins = res.tronque && res.filtre ? "au moins " : "";
+      zone.append(extH("p", { class: "h" }, `Trop de DPE semblables pour en désigner un : ${auMoins}${nb.toLocaleString("fr-FR")} DPE compatible${nb > 1 ? "s" : ""}`
+        + `${res.exAequo >= 2 ? `, dont ${res.exAequo} au même score` : res.tronque && res.filtre ? " (les plus récents seulement ont été lus)" : ""}. Les critères de l'annonce`
+        + `${!a.conso ? " (consommation non lue)" : ""} ne suffisent pas. Affinez la recherche sur le site (étage, année, adresse).`));
       const t = btnTous();
       if (t) zone.append(extH("div", { class: "btns" }, t));
       return out;
     }
     if (!cands.length) {
-      zone.append(extH("p", { class: "h" }, "Aucun DPE de la base ADEME ne correspond aux critères de l'annonce. Causes possibles : DPE établi avant juillet 2021 (absent de la base), valeurs de l'annonce arrondies ou erronées, logement sans DPE publié."));
+      // Aucun DPE retenu parmi les plus récents lus, d'autres non lus : « aucun » serait faux.
+      zone.append(extH("p", { class: "h" }, res.tronque
+        ? `Aucun DPE compatible parmi les ${(Number(res.lus) || 0).toLocaleString("fr-FR")} DPE les plus récents lus${res.ecartes ? ` (${res.ecartes} écarté${res.ecartes > 1 ? "s" : ""} : consommation ou étiquette incompatible)` : ""} ; d'autres, plus anciens, n'ont pas été lus : voyez tous les résultats sur le site.`
+        : "Aucun DPE de la base ADEME ne correspond aux critères de l'annonce. Causes possibles : DPE établi avant juillet 2021 (absent de la base), valeurs ou étiquettes de l'annonce arrondies ou erronées, logement sans DPE publié."));
       const t = btnTous();
       if (t) zone.append(extH("div", { class: "btns" }, t));
       return out;

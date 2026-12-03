@@ -32,13 +32,13 @@
 <main>
 <p><a href="./">← DPE Finder</a></p>
 <h1>Extension navigateur DPE Finder</h1>
-<p class="doux">Chrome, Edge, Firefox · version <span data-version-extension>0.10.2</span> · paquets générés le
-  <time data-date-paquets>(date inscrite à la publication du site)</time> · page mise à jour le 2 décembre 2026.</p>
+<p class="doux">Chrome, Edge, Firefox · version <span data-version-extension>0.10.3</span> · paquets générés le
+  <time data-date-paquets>(date inscrite à la publication du site)</time> · page mise à jour le 3 décembre 2026.</p>
 
 <nav aria-label="Sur cette page">
   <ul class="sommaire">
     <li><a href="#a-quoi-sert">À quoi sert-elle ?</a></li>
-    <li><a href="#nouveautes">Nouveautés de la 0.10.2</a></li>
+    <li><a href="#nouveautes">Nouveautés de la 0.10.3</a></li>
     <li><a href="#telecharger">Télécharger</a></li>
     <li><a href="#chrome">Chrome</a></li>
     <li><a href="#edge">Edge</a></li>
@@ -86,7 +86,22 @@ quartier IRIS) ; le code INSEE à <code>tabular-api.data.gouv.fr</code> et le t�
 aucun identifiant d'annonce, aucun compte, aucune mesure d'audience. Détails :
 <a href="confidentialite.html">politique de confidentialité de l'extension</a>.</p>
 
-<h2 id="nouveautes">Nouveautés de la 0.10.2</h2>
+<h2 id="nouveautes">Nouveautés de la 0.10.3</h2>
+<ul>
+  <li><b>Étiquettes énergie et GES incohérentes d'une annonce</b> : depuis juillet 2021, l'étiquette d'un DPE est la plus mauvaise
+    de ses deux classes (énergie et climat). Une annonce qui affiche par exemple « énergie D, GES E » montre en fait la classe de
+    consommation seule : les DPE officiels probables sont alors recherchés en E, et le panneau l'indique (« Annonce incohérente :
+    énergie D meilleure que GES E… recherche en E »). Auparavant, cette recherche ne trouvait aucun DPE.</li>
+  <li><b>Textes plus justes dans le bloc « DPE officiels probables »</b> : « trop de DPE semblables » seulement quand des DPE
+    compatibles ont été trouvés ; « aucun » remplacé par « aucun parmi les DPE les plus récents lus » quand d'autres n'ont pas été
+    lus.</li>
+  <li><b>Anciens résultats ignorés</b> : les DPE probables gardés en cache par la version précédente ne sont plus affichés ; la
+    recherche est refaite avec la nouvelle règle.</li>
+  <li><b>Sur le site</b> : la même règle s'applique à la recherche de DPE. Une recherche enregistrée avec une étiquette énergie
+    meilleure que l'étiquette GES (par exemple D et E) peut donc afficher soudain de « nouveaux DPE » : ce sont des DPE que l'ancienne
+    règle ne trouvait pas.</li>
+</ul>
+<h3 id="nouveautes-0-10-2">Version 0.10.2</h3>
 <ul>
   <li><b>Bouton « Retrouver le DPE de ce bien »</b> (anciennement « Analyse complète dans DPE Finder ») : placé en haut du panneau,
     juste après l'annonce lue, et dans l'en-tête quand le panneau est replié ; il ouvre DPE Finder sur la recherche des DPE de
@@ -131,19 +146,19 @@ aucun identifiant d'annonce, aucun compte, aucune mesure d'audience. Détails :
   <section class="carte" aria-labelledby="t-chrome">
     <h3 id="t-chrome">Google Chrome</h3>
     <p>Chrome, Brave et autres navigateurs Chromium récents.</p>
-    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.2.zip" download>Télécharger pour Chrome (v0.10.2, zip)</a>
+    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.3.zip" download>Télécharger pour Chrome (v0.10.3, zip)</a>
     <p><a href="#chrome">Guide d'installation Chrome</a></p>
   </section>
   <section class="carte" aria-labelledby="t-edge">
     <h3 id="t-edge">Microsoft Edge</h3>
     <p>Même paquet que Chrome (Edge repose sur le même moteur).</p>
-    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.2.zip" download>Télécharger pour Edge (v0.10.2, zip)</a>
+    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.3.zip" download>Télécharger pour Edge (v0.10.3, zip)</a>
     <p><a href="#edge">Guide d'installation Edge</a></p>
   </section>
   <section class="carte" aria-labelledby="t-firefox">
     <h3 id="t-firefox">Mozilla Firefox</h3>
     <p>Firefox 140 ou plus récent ; installation temporaire seulement (voir le guide).</p>
-    <a class="bouton" href="telechargements/dpe-finder-extension-firefox-0.10.2.zip" download>Télécharger pour Firefox (v0.10.2, zip)</a>
+    <a class="bouton" href="telechargements/dpe-finder-extension-firefox-0.10.3.zip" download>Télécharger pour Firefox (v0.10.3, zip)</a>
     <p><a href="#firefox">Guide d'installation Firefox</a></p>
   </section>
 </div>

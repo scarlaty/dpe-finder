@@ -49,6 +49,10 @@ test("verdictPrixAnnonce : prix lu si l'annonce ne contredit pas la fiche", () =
   assert.equal(etiq.coherent, false); assert.match(etiq.raisons[0], /étiquette G/);
   // Étiquette d'avant le recalcul 2026 (trouvée par la recherche) : pas une contradiction.
   assert.equal(verdictPrixAnnonce("Appartement 64 m², DPE E, 245 000 €", { ...R0, _avant: { etiq: "E" } }).coherent, true);
+  // Annonce « énergie D, GES E » (incohérente) : l'étiquette du DPE est E, un DPE en E ne la contredit pas ; « D, GES B » face à un DPE en E, si
+  const RE = { ...R0, etiquette_dpe: "E" };
+  assert.equal(verdictPrixAnnonce("Appartement 64 m², DPE D, GES E, 245 000 €", RE).coherent, true);
+  assert.equal(verdictPrixAnnonce("Appartement 64 m², DPE D, GES B, 245 000 €", RE).coherent, false);
 });
 test("verdictPrixAnnonce : pas de prix, texte vide, fiche absente", () => {
   const vide = { prix: null, net: null, compare: null, coherent: false, raisons: [] };

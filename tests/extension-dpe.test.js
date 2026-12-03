@@ -125,7 +125,7 @@ test("classement : critères trop pauvres ou trop d'ex aequo → aucun DPE mis e
 
 test("classement : aucun résultat ; correspondance unique très probable ; score et confiance identiques au site", () => {
   const d = appel("dpeCriteres", ANNONCE);
-  assert.deepEqual(appel("dpeClasser", [], d), { n: 0, ecartes: 0, meilleur: null, exAequo: 0, candidats: [], trop: false });
+  assert.deepEqual(appel("dpeClasser", [], d), { n: 0, ecartes: 0, meilleur: null, exAequo: 0, candidats: [], incoherence: null, trop: false });
   assert.deepEqual(appel("dpeClasser", null, d).candidats, []);
   const proche = ligne({ numero_dpe: "2337E0000002B", surface_habitable_logement: 59, conso_5_usages_par_m2_ep: 181, date_etablissement_dpe: "2023-03-01" });
   const loin = ligne({ numero_dpe: "2337E0000003C", conso_5_usages_par_m2_ep: 220 }); // consommation incompatible (même avant 2026) : écarté

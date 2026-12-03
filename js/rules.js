@@ -143,11 +143,31 @@ function etiqCompatible(r, lettre) {
   return e == null || e === l;
 }
 
+// Étiquettes énergie et GES incohérentes (annonce ou saisie) ? Depuis la méthode du 1er juillet 2021 (arrêté du 31/03/2021,
+// « double seuil »), l'étiquette du DPE est la plus mauvaise des classes énergie (EP) et climat (GES) : elle n'est jamais meilleure
+// que la classe GES. Une annonce « énergie D, GES E » affiche en fait la classe de consommation seule (erreur fréquente) : l'étiquette
+// du DPE est E. Le recalcul 2026 (électricité 2,3 → 1,9) n'abaisse que l'EP, jamais les émissions : l'étiquette publiée reste au moins
+// égale à la classe GES, avant comme après. Les DPE d'avant juillet 2021 (étiquettes indépendantes) ne sont pas dans la base et ne
+// sont plus valides (au plus tard le 31/12/2024). Renvoie null (cohérent, ou lettre absente ou invalide) ou
+// { energie, ges, etiq : étiquette DPE à rechercher (= ges), message }.
+function etiquettesIncoherentes(etiq, etiqGes) {
+  const e = String(etiq ?? "").trim().toUpperCase(), g = String(etiqGes ?? "").trim().toUpperCase();
+  if (!/^[A-G]$/.test(e) || !/^[A-G]$/.test(g) || RULES_LETTRES.indexOf(e) >= RULES_LETTRES.indexOf(g)) return null;
+  return { energie: e, ges: g, etiq: g,
+    message: `Annonce incohérente : énergie ${e} meilleure que GES ${g} ; depuis juillet 2021 l'étiquette du DPE est la plus mauvaise des deux : recherche en ${g} (si c'est le GES de l'annonce qui est faux, le DPE du bien peut manquer).` };
+}
+// Étiquette DPE recherchée : celle saisie, ou la classe GES quand elle est plus mauvaise (etiquettesIncoherentes).
+function etiqRecherche(d) {
+  d = d || {};
+  const inc = etiquettesIncoherentes(d.etiq, d.etiqGes);
+  return inc ? inc.etiq : d.etiq;
+}
+
 // Filtre côté client d'une ligne ADEME selon le formulaire (conso et étiquette DPE, valeurs actuelle ou d'avant 2026).
 function rowMatchesForm(r, d) {
   d = d || {};
   if (rulesNum(d.conso) != null && !consoCompatible(r, d.conso, d.consoTol)) return false;
-  return etiqCompatible(r, d.etiq);
+  return etiqCompatible(r, etiqRecherche(d));
 }
 
 // Quelle valeur a matché la saisie : { via: "actuelle" | "avant2026" | null } (null : ni conso ni étiquette saisie).
@@ -160,7 +180,7 @@ function matchInfo(r, d) {
     if (av && Math.abs(av.ep - c) < Math.abs(ep - c) - eps && Math.abs(av.ep - c) <= t + 0.5 + eps) return { via: "avant2026" };
     return { via: "actuelle" };
   }
-  const l = String(d.etiq || "").toUpperCase();
+  const l = String(etiqRecherche(d) || "").toUpperCase();
   if (/^[A-G]$/.test(l)) {
     if (String(r.etiquette_dpe || "").toUpperCase() !== l && av && av.etiq === l) return { via: "avant2026" };
     return { via: "actuelle" };
@@ -189,7 +209,7 @@ function scoreDpe(r, d) {
     const diff = Math.min(...ok.map(v => Math.abs(a - RULES_LETTRES.indexOf(String(v).toUpperCase()))));
     parts.push(diff === 0 ? 1 : diff === 1 ? 0.5 : 0);
   };
-  lettre(d.etiq, [r.etiquette_dpe, av?.etiq]);
+  lettre(etiqRecherche(d), [r.etiquette_dpe, av?.etiq]); // étiquette incohérente de l'annonce : classe GES (etiquettesIncoherentes)
   lettre(d.etiqGes, [r.etiquette_ges]);
   const cout = rulesNum(r.cout_total_5_usages);
   const cMin = rulesNum(d.coutMin), cMax = rulesNum(d.coutMax);
@@ -459,5 +479,5 @@ function periodeTexte(p) {
   return p && d(p.debut) && d(p.fin) ? `du ${d(p.debut)} au ${d(p.fin)}` : "";
 }
 
-if (typeof module !== "undefined") module.exports = { RULES_EP_SEUILS, RULES_GES_SEUILS, RULES_EP_SEUILS_ALT, RULES_GES_SEUILS_ALT, rulesAltitude, rulesNum, rentalStatus, dpeValidity, etiquetteDouble, avant2026, consoCompatible, etiqCompatible, rowMatchesForm, matchInfo, scoreDpe, confidence, countCriteria, smallSurfaceNotice, wideningPlan,
+if (typeof module !== "undefined") module.exports = { RULES_EP_SEUILS, RULES_GES_SEUILS, RULES_EP_SEUILS_ALT, RULES_GES_SEUILS_ALT, rulesAltitude, rulesNum, rentalStatus, dpeValidity, etiquetteDouble, avant2026, consoCompatible, etiqCompatible, etiquettesIncoherentes, etiqRecherche, rowMatchesForm, matchInfo, scoreDpe, confidence, countCriteria, smallSurfaceNotice, wideningPlan,
   wideningNote, gesClasseIncoherente, complementParts, rulesComplNettoye, rulesNomPropreSeul, periodeTexte };

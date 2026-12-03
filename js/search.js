@@ -43,10 +43,12 @@ function buildParams(d) {
   range("emission_ges_5_usages_par_m2", numFr(d.ges), numFr(d.gesTol));
   range("surface_habitable_logement", numFr(d.surf), numFr(d.surfTol));
   if (has(d.etiq)) { // l'étiquette actuelle peut être jusqu'à 2 classes meilleures que celle de l'annonce (avant recalcul 2026)
-    const i = RULES_LETTRES.indexOf(String(d.etiq).toUpperCase());
-    if (i >= 0) p.set("etiquette_dpe_in", RULES_LETTRES.slice(Math.max(0, i - 2), i + 1).split("").join(","));
+    // Énergie meilleure que GES (annonce incohérente) : étiquette = classe GES, que le recalcul 2026 ne change pas → pas d'élargissement.
+    const inc = etiquettesIncoherentes(d.etiq, d.etiqGes);
+    const i = RULES_LETTRES.indexOf(String(inc ? inc.etiq : d.etiq).toUpperCase());
+    if (i >= 0) p.set("etiquette_dpe_in", RULES_LETTRES.slice(inc ? i : Math.max(0, i - 2), i + 1).split("").join(","));
   }
-  if (has(d.etiqGes)) p.set("etiquette_ges_eq", d.etiqGes);
+  if (has(d.etiqGes)) p.set("etiquette_ges_eq", String(d.etiqGes).trim().toUpperCase());
   if (has(d.type)) p.set("type_batiment_eq", d.type);
   if (has(d.etage)) p.set("numero_etage_appartement_eq", d.etage);
   if (has(d.anMin)) p.set("annee_construction_gte", d.anMin);
@@ -505,7 +507,8 @@ function updateStatus() {
     text = `${n} DPE correspondent — ${shown} affichés. Ajoutez des critères pour affiner.`;
     if (S.next) actions.push([`Charger plus (${n - shown} restants)`, loadMore]);
   } else text = `${n} DPE trouvé${n > 1 ? "s" : ""}.`;
-  setStatus(S.note + text, actions);
+  const inc = S.d && !S.d.numero ? etiquettesIncoherentes(S.d.etiq, S.d.etiqGes) : null; // recherche faite sur la classe GES
+  setStatus(S.note + (inc ? inc.message + " " : "") + text, actions);
   if (typeof parcoursMaj === "function") parcoursMaj(); // parcours « J'ai une annonce » : DPE trouvés ou non
 }
 function renderAll(fit) { renderTable(); renderMap(fit); updateStatus(); }
@@ -561,8 +564,13 @@ function srchVerifGes() {
   const e = form.elements, inc = gesClasseIncoherente(e.ges.value, e.etiqGes.value, e.surf.value), txt = inc ? inc.message : "";
   if (el.textContent !== txt) el.textContent = txt;
   el.hidden = !txt;
+  // Étiquette énergie meilleure que la classe GES : la recherche se fait sur la classe GES (etiquettesIncoherentes, js/rules.js).
+  const ew = $("#f-etiqWarn"); if (!ew) return;
+  const ei = etiquettesIncoherentes(e.etiq.value, e.etiqGes.value), et = ei ? ei.message : "";
+  if (ew.textContent !== et) ew.textContent = et;
+  ew.hidden = !et;
 }
-for (const k of ["ges", "etiqGes", "surf"]) for (const ev of ["input", "change"]) form.elements[k].addEventListener(ev, srchVerifGes);
+for (const k of ["ges", "etiq", "etiqGes", "surf"]) for (const ev of ["input", "change"]) form.elements[k].addEventListener(ev, srchVerifGes);
 
 // ---------------------------------------------------------------------------
 // Suggestions accessibles (combobox ARIA, liste déroulante) : commune (#f-loc) et adresse (#f-adr)

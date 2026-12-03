@@ -127,10 +127,21 @@ function etiqCompatible(r, lettre) {
   const e = rulesEtiqAvant(r, raw);
   return e == null || e === l;
 }
+function etiquettesIncoherentes(etiq, etiqGes) {
+  const e = String(etiq ?? "").trim().toUpperCase(), g = String(etiqGes ?? "").trim().toUpperCase();
+  if (!/^[A-G]$/.test(e) || !/^[A-G]$/.test(g) || RULES_LETTRES.indexOf(e) >= RULES_LETTRES.indexOf(g)) return null;
+  return { energie: e, ges: g, etiq: g,
+    message: `Annonce incohérente : énergie ${e} meilleure que GES ${g} ; depuis juillet 2021 l'étiquette du DPE est la plus mauvaise des deux : recherche en ${g} (si c'est le GES de l'annonce qui est faux, le DPE du bien peut manquer).` };
+}
+function etiqRecherche(d) {
+  d = d || {};
+  const inc = etiquettesIncoherentes(d.etiq, d.etiqGes);
+  return inc ? inc.etiq : d.etiq;
+}
 function rowMatchesForm(r, d) {
   d = d || {};
   if (rulesNum(d.conso) != null && !consoCompatible(r, d.conso, d.consoTol)) return false;
-  return etiqCompatible(r, d.etiq);
+  return etiqCompatible(r, etiqRecherche(d));
 }
 function matchInfo(r, d) {
   r = r || {}; d = d || {};
@@ -140,7 +151,7 @@ function matchInfo(r, d) {
     if (av && Math.abs(av.ep - c) < Math.abs(ep - c) - eps && Math.abs(av.ep - c) <= t + 0.5 + eps) return { via: "avant2026" };
     return { via: "actuelle" };
   }
-  const l = String(d.etiq || "").toUpperCase();
+  const l = String(etiqRecherche(d) || "").toUpperCase();
   if (/^[A-G]$/.test(l)) {
     if (String(r.etiquette_dpe || "").toUpperCase() !== l && av && av.etiq === l) return { via: "avant2026" };
     return { via: "actuelle" };
@@ -166,7 +177,7 @@ function scoreDpe(r, d) {
     const diff = Math.min(...ok.map(v => Math.abs(a - RULES_LETTRES.indexOf(String(v).toUpperCase()))));
     parts.push(diff === 0 ? 1 : diff === 1 ? 0.5 : 0);
   };
-  lettre(d.etiq, [r.etiquette_dpe, av?.etiq]);
+  lettre(etiqRecherche(d), [r.etiquette_dpe, av?.etiq]); // étiquette incohérente de l'annonce : classe GES (etiquettesIncoherentes)
   lettre(d.etiqGes, [r.etiquette_ges]);
   const cout = rulesNum(r.cout_total_5_usages);
   const cMin = rulesNum(d.coutMin), cMax = rulesNum(d.coutMax);
@@ -364,10 +375,12 @@ function buildParams(d) {
   range("emission_ges_5_usages_par_m2", numFr(d.ges), numFr(d.gesTol));
   range("surface_habitable_logement", numFr(d.surf), numFr(d.surfTol));
   if (has(d.etiq)) { // l'étiquette actuelle peut être jusqu'à 2 classes meilleures que celle de l'annonce (avant recalcul 2026)
-    const i = RULES_LETTRES.indexOf(String(d.etiq).toUpperCase());
-    if (i >= 0) p.set("etiquette_dpe_in", RULES_LETTRES.slice(Math.max(0, i - 2), i + 1).split("").join(","));
+    // Énergie meilleure que GES (annonce incohérente) : étiquette = classe GES, que le recalcul 2026 ne change pas → pas d'élargissement.
+    const inc = etiquettesIncoherentes(d.etiq, d.etiqGes);
+    const i = RULES_LETTRES.indexOf(String(inc ? inc.etiq : d.etiq).toUpperCase());
+    if (i >= 0) p.set("etiquette_dpe_in", RULES_LETTRES.slice(inc ? i : Math.max(0, i - 2), i + 1).split("").join(","));
   }
-  if (has(d.etiqGes)) p.set("etiquette_ges_eq", d.etiqGes);
+  if (has(d.etiqGes)) p.set("etiquette_ges_eq", String(d.etiqGes).trim().toUpperCase());
   if (has(d.type)) p.set("type_batiment_eq", d.type);
   if (has(d.etage)) p.set("numero_etage_appartement_eq", d.etage);
   if (has(d.anMin)) p.set("annee_construction_gte", d.anMin);
@@ -415,4 +428,4 @@ function srchMeilleur(rows) {
   return top && unique && ["probable", "tres-probable"].includes(top._conf.level) ? top.numero_dpe : null;
 }
 
-if (typeof module !== "undefined") module.exports = { API, FIELDS, MAX, RULES_OUTREMER, RULES_LETTRES, rulesFmtDate, rulesParseDate, rulesNum, rentalStatus, dpeValidity, RULES_EP_SEUILS, RULES_GES_SEUILS, RULES_EP_SEUILS_ALT, RULES_GES_SEUILS_ALT, rulesAltitude, etiquetteDouble, rulesEpAvant, rulesPre2026, rulesEtiqAvant, avant2026, consoCompatible, etiqCompatible, rowMatchesForm, matchInfo, scoreDpe, countCriteria, confidence, smallSurfaceNotice, RULES_COMPL_VIDE, RULES_COMPL_NOM, RULES_MOTS_ADRESSE, RULES_MARQUEURS_LIEU, RULES_NOMS_LIEUX, RULES_MOTS_COURANTS, RULES_ARTICLES, RULES_PARTICULES, rulesSansAccent, RULES_COUPURE, RULES_NUM_INDICATION, rulesComplNettoye, RULES_COMPL_REF, RULES_COMPL_BAT, rulesMots, complementParts, SEARCH_SELECT, numFr, consoRange, needsClientFilter, SRCH_MSG_LOC, buildParams, SRCH_RAYONS, SRCH_RAYON_DEF, SRCH_GEO_KEYS, srchCoord, srchGeoClean, srchGeoParam, prep, srchMeilleur };
+if (typeof module !== "undefined") module.exports = { API, FIELDS, MAX, RULES_OUTREMER, RULES_LETTRES, rulesFmtDate, rulesParseDate, rulesNum, rentalStatus, dpeValidity, RULES_EP_SEUILS, RULES_GES_SEUILS, RULES_EP_SEUILS_ALT, RULES_GES_SEUILS_ALT, rulesAltitude, etiquetteDouble, rulesEpAvant, rulesPre2026, rulesEtiqAvant, avant2026, consoCompatible, etiqCompatible, etiquettesIncoherentes, etiqRecherche, rowMatchesForm, matchInfo, scoreDpe, countCriteria, confidence, smallSurfaceNotice, RULES_COMPL_VIDE, RULES_COMPL_NOM, RULES_MOTS_ADRESSE, RULES_MARQUEURS_LIEU, RULES_NOMS_LIEUX, RULES_MOTS_COURANTS, RULES_ARTICLES, RULES_PARTICULES, rulesSansAccent, RULES_COUPURE, RULES_NUM_INDICATION, rulesComplNettoye, RULES_COMPL_REF, RULES_COMPL_BAT, rulesMots, complementParts, SEARCH_SELECT, numFr, consoRange, needsClientFilter, SRCH_MSG_LOC, buildParams, SRCH_RAYONS, SRCH_RAYON_DEF, SRCH_GEO_KEYS, srchCoord, srchGeoClean, srchGeoParam, prep, srchMeilleur };

@@ -84,6 +84,7 @@ const PAGES = {
   "/classified-search": () => page("sl-recherche.html"),
   "/recherche/achat/immobilier/ile-de-france/paris-75015/ad08fr00001": () => page("sl-recherche.html"), // adresse des résultats depuis déc. 2026
   "/annonces/appartement-montreuil-93100-r400000001": () => page("pap-annonce.html"),
+  "/annonces/appartement-lille-59000-r400000002": () => page("pap-annonce-incoherente.html"), // énergie D, GES E (incohérent)
 };
 // Page lente simulée (paramètre « essai-lent » de l'adresse, essai 7 bis) : ressources /__lent/… servies après LENT_MS.
 // « script » : feuille de style et script différé (retardent DOMContentLoaded ; la feuille, attendue 1,5 s au plus par detect.js avant
@@ -442,6 +443,32 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     if (process.env.CAPTURE_LISTE) await p5.screenshot({ path: process.env.CAPTURE_LISTE });
     await p5.close(); await p6.close();
 
+    // 4 bis bis. PAP, étiquettes incohérentes (« énergie D, GES E », sans valeurs) : DPE probables recherchés en E (étiquette = la plus
+    // mauvaise des deux depuis juillet 2021), incohérence signalée dans le bloc ; ADEME simulée (fixture de Vouvray : aucun DPE en E).
+    const nAdemeAvant = await sw.evaluate(() => (globalThis.__dpefAdeme || []).length);
+    const pInc = await ctx.newPage();
+    const cdpInc = await ctx.newCDPSession(pInc);
+    await pInc.goto("https://www.pap.fr/annonces/appartement-lille-59000-r400000002");
+    pan = await attendrePanneau(cdpInc, p => /DPE officiels probables/.test(p.texte) && /Annonce incohérente|Aucun DPE|DPE compatible/.test(p.texte), 20000);
+    const blocInc = pan ? (pan.texte.match(/DPE officiels probables[^]*?Prix au m² et ventes DVF/) || [""])[0] : "";
+    if (process.env.DETAIL) console.log(blocInc);
+    verifier(/Annonce incohérente : énergie D meilleure que GES E ; depuis juillet 2021 l'étiquette du DPE est la plus mauvaise des deux : recherche en E \(si c.est le GES de l.annonce qui est faux, le DPE du bien peut manquer\)\./.test(blocInc),
+      "DPE probables : étiquettes incohérentes de l'annonce signalées (recherche en E)", blocInc.slice(0, 400));
+    verifier(/Aucun DPE de la base ADEME ne correspond/.test(blocInc) && !/semblables/.test(blocInc), "DPE probables : aucun DPE en E dans la réponse simulée → « aucun », pas « trop de semblables »", blocInc.slice(0, 600));
+    const jInc = (await sw.evaluate(() => globalThis.__dpefAdeme || [])).slice(nAdemeAvant).map(x => new URL(x.url));
+    verifier(jInc.length === 1 && jInc[0].searchParams.get("etiquette_dpe_in") === "E" && jInc[0].searchParams.get("etiquette_ges_eq") === "E"
+      && jInc[0].searchParams.get("code_postal_ban_in") === "59000", "DPE probables : requête ADEME en étiquette E (et GES E), pas B,C,D", jInc.map(u => u.search).join(" | "));
+    await pInc.close();
+    // Annonce retirée de l'historique : les étapes suivantes comptent les annonces enregistrées (menu : 6 annonces)
+    // (écriture sérialisée du service worker, copie en mémoire comprise : bgSerie, bgCharger, bgSauver)
+    const retiree = await sw.evaluate(() => bgSerie(async () => {
+      const etat = await bgCharger(), cles = Object.keys(etat.annonces || {}).filter(k => /400000002/.test(k));
+      for (const k of cles) delete etat.annonces[k];
+      await bgSauver(etat);
+      return cles;
+    }));
+    verifier(retiree.length === 1, "annonce incohérente retirée de l'historique (essai)", JSON.stringify(retiree));
+
     // 4 ter. PAP : JSON-LD, étiquettes affichées, plan (position à la rue près → recherche de la vente DVF annoncée)
     await sw.evaluate(async () => { const r = await chrome.storage.local.get("prefs"); await chrome.storage.local.set({ prefs: { ...(r.prefs || {}), dvf: true } }); });
     const pPap = await ctx.newPage();
@@ -589,7 +616,9 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
         const r = await bgdChercher(dpeCriteres({ cp: "69003", type: "appartement", surface: 32.5, conso: 531, gesVal: 21 }));
         // Critères pauvres (surface + étiquette, Paris 15e) : pages suivantes (curseur de next) et « trop de DPE semblables »
         const p = await bgdChercher(dpeCriteres({ cp: "75015", type: "appartement", surface: 30, dpe: "D" }));
-        return { n: r.n, total: r.total, lus: r.lus, candidats: r.candidats.map(c => `${c.numero} ${c.conf ? c.conf.label : "–"} ${c.score} ${c.adresse}`),
+        // Annonce PAP du 03/12/2026 (Lille, 47 m², « énergie D, GES E ») : recherche en E (0 DPE en B,C,D avant la correction)
+        const l = await bgdChercher(dpeCriteres({ cp: "59000", type: "appartement", surface: 47, dpe: "D", ges: "E" }));
+        return { incoherente: { n: l.n, total: l.total, lus: l.lus, tronque: l.tronque, trop: l.trop, exAequo: l.exAequo, candidats: l.candidats.length, incoherence: !!l.incoherence }, n: r.n, total: r.total, lus: r.lus, candidats: r.candidats.map(c => `${c.numero} ${c.conf ? c.conf.label : "–"} ${c.score} ${c.adresse}`),
           pauvre: { n: p.n, total: p.total, lus: p.lus, tronque: p.tronque, trop: p.trop, exAequo: p.exAequo, candidats: p.candidats.length } };
       } catch (e) { return { erreur: String(e && e.message || e) }; } finally { globalThis.__dpefAdemeReel = false; }
     }), pause(30000).then(() => ({ erreur: "délai de 30 s dépassé" }))]).catch(e => ({ erreur: String(e && e.message || e) }));
