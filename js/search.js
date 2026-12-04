@@ -221,7 +221,7 @@ function fillFromAnnonce() {
 // ---------------------------------------------------------------------------
 // État de la recherche et requêtes
 // ---------------------------------------------------------------------------
-const S = { d:null, rows:[], total:0, next:null, dropped:0, filtered:false, listHash:null, note:"", sort:{ key:"conf", dir:-1 }, sel:null, best:null, token:0, dScore:null };
+const S = { d:null, rows:[], total:0, next:null, dropped:0, filtered:false, listHash:null, note:"", sort:{ key:"conf", dir:-1 }, sel:null, best:null, token:0, dScore:null, attente:false, ecartesN:0 };
 
 async function fetchJson(url) {
   const res = await fetch(url);
@@ -237,7 +237,10 @@ function setStatus(text, actions = []) {
     box.appendChild(b);
   }
 }
-const busy = on => { $("#go").disabled = on; };
+// nouvelle : la requête remplace la liste affichée (recherche, élargissement) → état « recherche en cours » (srchAttente) ; busy(false)
+// le lève toujours. Résolution d'adresse ou de commune (srchResolve) : déjà une nouvelle recherche. « Charger plus » : même recherche,
+// liste laissée telle quelle.
+const busy = (on, nouvelle = false) => { $("#go").disabled = on; if (!on || nouvelle) srchAttente(on); };
 const busyNow = () => $("#go").disabled;
 
 // Données dérivées (score, confiance, location, validité) calculées une fois par ligne.
@@ -304,19 +307,20 @@ const widenNote = step => wideningNote(step); // js/rules.js
 async function runSearch(d, listHash, opts = {}) {
   const token = ++S.token;
   let params;
-  try { params = buildParams(d); } catch (err) { busy(false); setStatus("Recherche impossible : corrigez la localisation."); formErreurs(form, [{ champ: "f-loc", message: err.message }], { resume: "f-resume", focus: false }); return; } // ++S.token ci-dessus : une requête en vol est périmée
-  busy(true); setStatus("Recherche en cours…");
+  try { params = buildParams(d); } catch (err) { srchVider(); busy(false); setStatus("Recherche impossible : corrigez la localisation."); formErreurs(form, [{ champ: "f-loc", message: err.message }], { resume: "f-resume", focus: false }); return; } // ++S.token ci-dessus : une requête en vol est périmée
+  busy(true, true); setStatus("Recherche en cours…");
   try {
     const j = await fetchRows(`${API}?${params}`, d, token);
     if (j && token === S.token) loadResults(j, d, listHash, opts.note || "", opts.dScore || d);
   } catch (err) {
-    if (token === S.token) setStatus("Erreur : " + err.message, [["Réessayer", () => runSearch(d, listHash, opts)]]);
+    // Échec : la liste précédente est retirée (elle laisserait croire à des résultats de cette recherche).
+    if (token === S.token) { srchVider(); setStatus("Erreur : " + err.message, [["Réessayer", () => runSearch(d, listHash, opts)]]); }
   } finally { if (token === S.token) busy(false); }
 }
 
 async function widen() {
   const dScore = S.dScore || S.d, plan = wideningPlan(dScore), token = ++S.token;
-  busy(true);
+  busy(true, true);
   try {
     for (const [i, step] of plan.entries()) {
       setStatus(`Élargissement… étape ${i + 1}/${plan.length} : ${step.desc}`);
@@ -412,8 +416,11 @@ const COLS = [
     cell:r => `<span class="conso-v">${r.conso_5_usages_par_m2_ep ?? ""}<span class="m unite"> kWh/m²/an</span></span>${miniEchelle(String(r.etiquette_dpe || "").toUpperCase())}${r._avant ? `<br><span class="hint">${esc(avantNote(r))}</span>` : ""}` },
   { k:"ges", h:"GES", get:r => r.emission_ges_5_usages_par_m2,
     cell:r => `${r.etiquette_ges ? `<span class="m ges-cl">${lbl(r.etiquette_ges)} </span>` : ""}${r.emission_ges_5_usages_par_m2 ?? ""}<span class="m unite"> kg CO₂/m²/an</span>` },
-  { k:"loc", h:"Location", get:r => LOC_RANK[r._loc.level], cell:r => locBadge(r, false) + (r._small ? " " + smallBadge(r, false) : "") },
-  { k:"val", h:"Validité", get:r => r._val.until?.getTime() ?? null, cell:r => valBadge(r, false) },
+  // Location, Validité : pastille courte dans le tableau (libellé complet en title et pour les lecteurs d'écran) ; dans les cartes, la
+  // pastille au libellé complet du bloc « Meilleure correspondance » (vrdPilLoc, vrdPilVal) la remplace (css/resultats.css).
+  { k:"loc", h:"Location", get:r => LOC_RANK[r._loc.level],
+    cell:r => `<span class="pil-court">${locBadge(r, false)}</span>${vrdPilLoc(r, "m")}` + (r._small ? " " + smallBadge(r, false) : "") },
+  { k:"val", h:"Validité", get:r => r._val.until?.getTime() ?? null, cell:r => `<span class="pil-court">${valBadge(r, false)}</span>${vrdPilVal(r, "m")}` },
   { k:"an", h:"Construit", get:builtYear, cell:r => esc(r.annee_construction || r.periode_construction) },
   { k:"date", h:"Établi le", get:r => r.date_etablissement_dpe || null, cell:r => fmtDate(r.date_etablissement_dpe) },
   { k:"fav", h:"Favori", cell:r => favBtnHtml(r) },
@@ -471,7 +478,7 @@ function renderTable() {
   $("#sortSel").value = S.sort.key;
   $("#res").hidden = !S.rows.length;
   $(".sortbar").hidden = !S.rows.length;
-  $("#resBar").hidden = !S.rows.length;
+  $("#resBar").hidden = !S.rows.length || S.attente; // export et enregistrement : jamais ceux d'une recherche remplacée
   try { renderVerdict(); } catch (err) { console.error("bloc meilleure correspondance", err); $("#verdict").hidden = true; } // jamais bloquant pour la liste
   favRefreshButtons();
 }
@@ -487,6 +494,16 @@ const VRD_IC = { // icônes décoratives des pastilles (le libellé est toujours
 };
 const vrdIc = k => `<svg class="vrd-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${VRD_IC[k]}</svg>`;
 const VRD_LOC_IC = { interdit:"non", bientot:"alerte", ok:"ok", inconnu:"inconnu" };
+// Pastilles Location / Validité au libellé complet (icône décorative + texte, jamais la couleur seule) : bloc et cartes des résultats.
+// cls : classe ajoutée ("m" : élément des seules cartes, js/search.js COLS).
+const vrdPilLoc = (r, cls = "") => {
+  const l = r._loc;
+  return `<span class="vrd-pil ${LOC_COLOR[l.level] || "grey"}${cls ? " " + cls : ""}"${l.detail ? ` title="${esc(l.detail)}"` : ""}>${vrdIc(VRD_LOC_IC[l.level] || "inconnu")}${esc(l.label)}</span>`;
+};
+const vrdPilVal = (r, cls = "") => {
+  const v = r._val, c = v.valid === true ? "green" : v.valid === false ? "red" : "grey";
+  return `<span class="vrd-pil ${c}${cls ? " " + cls : ""}">${vrdIc(v.valid === true ? "ok" : v.valid === false ? "non" : "inconnu")}${esc(v.label)}</span>`;
+};
 const vrdRow = () => S.best ? S.rows.find(r => r.numero_dpe === S.best) || null : null;
 
 // Lien « Estimer le prix de ce bien » : #/estimer prérempli comme le bouton « Estimer ce bien » de la fiche (verdictFicheBien,
@@ -513,13 +530,12 @@ function vrdEchelle(r) {
 
 function renderVerdict() {
   const box = $("#verdict"); if (!box) return;
-  const r = vrdRow();
+  const r = S.attente ? null : vrdRow(); // recherche en cours : aucun bloc de la recherche précédente
   if (!r) { box.hidden = true; box.innerHTML = ""; return; }
-  const l = r._loc, v = r._val, num = r.numero_dpe;
+  const num = r.numero_dpe;
   const sous = [r.type_batiment ? r.type_batiment[0].toUpperCase() + r.type_batiment.slice(1) : "",
     r.surface_habitable_logement != null ? `${r.surface_habitable_logement} m²` : "", complOf(r),
     Number.isFinite(r._geo_distance) ? `à ${Math.round(r._geo_distance)} m` : ""].filter(Boolean).join(" · ");
-  const vc = v.valid === true ? "green" : v.valid === false ? "red" : "grey";
   const avant = avantNote(r), on = favHas(num), adr = r.adresse_ban || num;
   box.innerHTML = `
     <div class="vrd-tete">
@@ -537,8 +553,8 @@ function renderVerdict() {
         ${avant ? `<p class="hint vrd-avant">${esc(avant[0].toUpperCase() + avant.slice(1))}</p>` : ""}
       </div>
       <dl class="vrd-dl">
-        <div><dt>Location</dt><dd><span class="vrd-pil ${LOC_COLOR[l.level] || "grey"}"${l.detail ? ` title="${esc(l.detail)}"` : ""}>${vrdIc(VRD_LOC_IC[l.level] || "inconnu")}${esc(l.label)}</span>${r._small ? " " + smallBadge(r, false) : ""}</dd></div>
-        <div><dt>Validité</dt><dd><span class="vrd-pil ${vc}">${vrdIc(v.valid === true ? "ok" : v.valid === false ? "non" : "inconnu")}${esc(v.label)}</span></dd></div>
+        <div><dt>Location</dt><dd>${vrdPilLoc(r)}${r._small ? " " + smallBadge(r, false) : ""}</dd></div>
+        <div><dt>Validité</dt><dd>${vrdPilVal(r)}</dd></div>
         <div><dt>Émissions (GES)</dt><dd class="vrd-fort">${r.etiquette_ges ? `<span class="sr">classe </span>${lbl(r.etiquette_ges)} ` : ""}${esc(r.emission_ges_5_usages_par_m2 ?? "–")} <span class="vrd-unite">kg CO₂/m²/an</span></dd></div>
         <div><dt>Établi le</dt><dd class="vrd-fort">${esc(fmtDate(r.date_etablissement_dpe)) || "–"}</dd></div>
         <div><dt>Construit</dt><dd class="vrd-fort">${esc(r.annee_construction || r.periode_construction) || "–"}</dd></div>
@@ -625,19 +641,41 @@ function updateStatus() {
   if (typeof parcoursMaj === "function") parcoursMaj(); // parcours « J'ai une annonce » : DPE trouvés ou non
 }
 // Bloc d'information « N autres DPE écartés » (motif du filtre côté client, rowMatchesForm) ; masqué si aucun.
+// n retenu (S.ecartesN) : masqué pendant une recherche en cours, le bloc revient tel quel si elle est abandonnée (srchAttente).
 function renderEcartes(n) {
+  S.ecartesN = n;
   const box = $("#resEcartes"); if (!box) return;
+  if (S.attente) n = 0;
   box.hidden = !n;
   box.innerHTML = n ? `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>
     <p><strong>${n} autre${n > 1 ? "s" : ""} DPE écarté${n > 1 ? "s" : ""}</strong> <span>Consommation ou étiquette incompatible, même après le recalcul 2026.</span></p>` : "";
 }
 function renderAll(fit) { renderTable(); renderMap(fit); updateStatus(); }
 
-function resetResults() {
-  Object.assign(S, { d:null, rows:[], total:0, next:null, dropped:0, filtered:false, listHash:null, note:"", sel:null, best:null });
-  ++S.token; busy(false);
-  formEffacerErreurs(form);
+// Liste vidée, aucune recherche affichée : formulaire vide, ou recherche en échec (rien de la précédente ne reste à l'écran).
+function srchVider() {
+  Object.assign(S, { d:null, dScore:null, rows:[], total:0, next:null, dropped:0, filtered:false, listHash:null, note:"", sel:null, best:null });
   closeDetail(false); renderTable(); renderMap(false); renderEcartes(0);
+  if (typeof parcoursMaj === "function") parcoursMaj();
+}
+// Recherche en cours (busy(true, true)) : bloc « Meilleure correspondance », DPE écartés, export et enregistrement de la recherche
+// précédente retirés ; son tableau reste visible, estompé et marqué aria-busy (css/resultats.css) jusqu'aux nouveaux résultats.
+// Levé par busy(false) : résultats chargés, échec (liste déjà vidée par srchVider) ou recherche abandonnée (liste précédente rétablie).
+function srchAttente(on) {
+  on = !!on;
+  if (S.attente === on) return;
+  S.attente = on;
+  const t = $("#res");
+  if (t) { t.classList.toggle("attente", on); if (on) t.setAttribute("aria-busy", "true"); else t.removeAttribute("aria-busy"); }
+  if ($("#resBar")) $("#resBar").hidden = on || !S.rows.length;
+  try { renderVerdict(); } catch (err) { console.error("bloc meilleure correspondance", err); $("#verdict").hidden = true; }
+  renderEcartes(S.ecartesN);
+}
+
+function resetResults() {
+  ++S.token;
+  srchVider(); busy(false);
+  formEffacerErreurs(form);
   setStatus(""); // pas de message d'erreur avant validation du formulaire (srchErreurs l'affiche alors sous le champ)
 }
 
@@ -785,7 +823,7 @@ async function srchResolve() {
   if (String(el.numero.value).trim()) return; // un numéro de DPE suffit : pas de résolution (un échec ne doit pas bloquer)
   const toResolve = srchLocTokens(el.loc.value).some(srchWantsCommune);
   if (!(adr && !(el.lat.value && el.lon.value)) && !toResolve) return;
-  ++S.token; busy(true); // pas de double soumission pendant la résolution ; une recherche en vol est périmée
+  ++S.token; busy(true, true); // pas de double soumission pendant la résolution ; une recherche en vol est périmée ; liste « en cours »
   try {
     if (adr && !(el.lat.value && el.lon.value)) {
       setStatus("Recherche de l'adresse…");

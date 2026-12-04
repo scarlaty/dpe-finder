@@ -263,11 +263,14 @@
       <button type="button" class="sec" id="resCsv">Exporter (CSV)</button>
       <button type="button" class="sec" id="resSave">Enregistrer cette recherche</button>
     </div>
-    <div class="sortbar"><label for="sortSel">Trier par</label><select id="sortSel"></select></div>
-    <div class="tbl"><table id="res" hidden>
-      <thead><tr></tr></thead>
-      <tbody></tbody>
-    </table></div>
+    <!-- Liste des résultats : conteneur de requêtes de taille (css/resultats.css) ; cartes, tableau allégé ou complet selon SA largeur -->
+    <div class="res-liste">
+      <div class="sortbar"><label for="sortSel">Trier par</label><select id="sortSel"></select></div>
+      <div class="tbl"><table id="res" hidden>
+        <thead><tr></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
   </section>
   <section class="panel" id="favView" aria-live="off"></section>
   <section class="panel vue" id="estView" aria-labelledby="estTitle"></section>
