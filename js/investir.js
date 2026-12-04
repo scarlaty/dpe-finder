@@ -102,7 +102,9 @@ function invDepartement(insee) {
 // etiq + classe GES etiqGes → { etiq, affichee, ges, corrigee, libelle, note }. Sans la fonction : lettre lue telle quelle.
 function invEtiqAnnonce(etiq, etiqGes) {
   let f = typeof etiquetteAnnonce === "function" ? etiquetteAnnonce : null;
-  if (!f && typeof require === "function") for (const m of ["./rules.js", "./site.js"]) { try { f = require(m).etiquetteAnnonce; } catch { f = null; } if (f) break; }
+  // Node : rules.js (site, tests) puis site.js (copie lib/ de l'extension) ; chemins littéraux (web-ext lint refuse require(variable))
+  if (!f && typeof require === "function") { try { f = require("./rules.js").etiquetteAnnonce; } catch { f = null; } }
+  if (!f && typeof require === "function") { try { f = require("./site.js").etiquetteAnnonce; } catch { f = null; } }
   if (f) return f(etiq, etiqGes);
   const e = String(etiq ?? "").trim().toUpperCase(), l = e.length === 1 && INV_ETIQ.includes(e) ? e : "";
   return { etiq: l, affichee: l, ges: "", corrigee: false, libelle: "", note: "" };
