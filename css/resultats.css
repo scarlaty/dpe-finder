@@ -133,6 +133,7 @@
   .res-liste > .tbl { overflow-x:visible; } /* seul le tableau des résultats devient cartes ; les autres .tbl défilent en interne */
   #res { display:block; width:100%; }
   #res[hidden] { display:none; }
+  #res td.conf-vide { display:none; } /* carte sans score (recherche sans valeur à comparer) : ni tiret orphelin ni écart en tête */
   #res tbody { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap:12px; } /* cartes d'une rangée : même hauteur (étirées) */
   #res thead { display:none; }
   /* Carte en grille nommée : moitiés égales pour GES / Établi le et Construit / Surface (colonne de 64 px pour la grande classe énergie,
@@ -202,6 +203,7 @@
   .res-liste > .tbl { overflow-x:visible; } /* seul le tableau des résultats devient cartes ; les autres .tbl défilent en interne */
   #res { display:block; width:100%; }
   #res[hidden] { display:none; }
+  #res td.conf-vide { display:none; } /* carte sans score (recherche sans valeur à comparer) : ni tiret orphelin ni écart en tête */
   #res tbody { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap:12px; } /* cartes d'une rangée : même hauteur (étirées) */
   #res thead { display:none; }
   /* Carte en grille nommée : moitiés égales pour GES / Établi le et Construit / Surface (colonne de 64 px pour la grande classe énergie,
