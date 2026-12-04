@@ -105,6 +105,8 @@ function route(force) {
       // Fiche ouverte (#/bien/…) : sur mobile, la fiche passe avant le formulaire (css/a11y.css, body[data-fiche]).
       document.body.dataset.fiche = /^#\/bien\//.test(hash) ? "1" : "";
       document.body.classList.remove("form-ouvert");
+      // Accueil (js/accueil.js) : décidé par routeDpe pour #/dpe (avec ou sans critères) ; toute autre vue le retire.
+      if (!/^#\/dpe(?:\?|$)/.test(hash)) accueil(false);
       setPageTitle(VIEW_TITLES[r.view] || (/^#\/bien\//.test(hash) ? "Fiche DPE" : t ? t.label : "")); // titre d'onglet et d'historique
       const sub = document.getElementById("subtitle");
       if (sub && t && t.sub) sub.textContent = t.sub;
@@ -133,9 +135,13 @@ async function routeComparer(query) {
   $("#favTitle")?.focus({ preventScroll:true });
 }
 
+// Accueil de la vue « Retrouver un DPE » (js/accueil.js) : affiché sans critère ni résultat, retiré dès qu'une recherche est lancée.
+// js/accueil.js absent ou en échec : l'attribut est tenu ici (sinon l'accueil, posé par défaut dans index.html, masquerait les résultats).
+const accueil = on => { if (typeof accueilAfficher === "function") accueilAfficher(on); else document.body.dataset.accueil = on ? "1" : ""; };
 async function routeDpe(query, force) {
   // Retour depuis une fiche vers la liste déjà chargée : pas de nouvelle requête.
   if (!force && S.listHash && S.listHash === location.hash) {
+    accueil(false);
     ++S.token; busy(false); // invalide toute requête en vol (recherche, élargissement, « Charger plus »)
     if (S.d) fillForm(S.d); // le formulaire peut contenir une saisie abandonnée (recherche annulée)
     closeDetail(true);
@@ -148,7 +154,8 @@ async function routeDpe(query, force) {
   delete params.elargi;
   fillForm(params);
   const orig = formData();
-  if (!orig.loc && !orig.numero && !orig.lat) { resetResults(); return; }
+  if (!orig.loc && !orig.numero && !orig.lat) { resetResults(); accueil(true); return; }
+  accueil(false);
   const step = n >= 1 ? wideningPlan(orig)[n - 1] : null;
   if (!step && "elargi" in Object.fromEntries(new URLSearchParams(query))) {
     // elargi hors plage : on relance la recherche d'origine et on normalise le hash (sans elargi)
@@ -282,7 +289,8 @@ async function piedInit() {
 // Lien d'évitement : le hash sert au routeur, le lien est donc géré ici (focus sur le titre de la vue affichée, sinon sur <main>).
 function skipToContent(e) {
   e.preventDefault();
-  const v = document.body.dataset.view, cible = (v === "dpe" ? (document.body.dataset.fiche === "1" && !$("#detail").hidden ? $("#dTitle") : $("#f"))
+  const v = document.body.dataset.view, cible = (v === "dpe" ? (document.body.dataset.fiche === "1" && !$("#detail").hidden ? $("#dTitle")
+      : document.body.dataset.accueil === "1" ? $("#accTitre") : $("#f"))
     : $$(`main > section`).find(s => s.offsetParent !== null && s.id !== "dpePanel")?.querySelector("h2")) || $("main");
   if (!cible.hasAttribute("tabindex")) cible.setAttribute("tabindex", "-1");
   cible.focus();

@@ -25,9 +25,10 @@
 <link rel="stylesheet" href="css/technique.css">
 <link rel="stylesheet" href="css/comparateur-communes.css">
 <link rel="stylesheet" href="css/tension.css">
+<link rel="stylesheet" href="css/accueil.css">
 <link rel="stylesheet" href="css/a11y.css">
 </head>
-<body>
+<body data-accueil="1">
 <a class="skip" href="#contenu">Aller au contenu</a>
 <div id="printHead" aria-hidden="true"></div>
 <!-- Bandeau décoratif des 7 couleurs officielles du DPE (A à G) -->
@@ -41,16 +42,28 @@
   <div id="parcours" hidden></div>
 </header>
 <main id="contenu">
+  <!-- Accueil (vue « Retrouver un DPE » sans critère ni résultat, body[data-accueil="1"], js/accueil.js) : le bloc Annonce du
+       formulaire devient la zone de collage du bandeau d'accueil ; le reste du formulaire, la carte et les résultats sont masqués
+       jusqu'à la première recherche (ou « Saisir les critères à la main »). Éléments .acc : affichés sur l'accueil seulement. -->
+  <div id="accFond" class="acc" aria-hidden="true"></div>
+  <div id="accIntro" class="acc">
+    <p class="acc-surtitre">Diagnostic de performance énergétique</p>
+    <h2 id="accTitre" tabindex="-1">Le vrai DPE derrière l'annonce.</h2>
+    <p class="acc-chapo">Collez le texte d'une annonce immobilière : DPE Finder retrouve le diagnostic officiel le plus probable dans la base de l'ADEME, vérifie sa validité et vous dit si le logement peut être loué.</p>
+  </div>
   <form id="f">
     <fieldset class="annonce">
       <legend>Annonce</legend>
-      <label for="annonce">Coller le texte de l'annonce</label>
-      <textarea id="annonce" rows="4" aria-describedby="annonceMsg" placeholder="Collez ici le texte de l'annonce : consommation, GES, surface, code postal…"></textarea>
+      <label for="annonce">Texte de l'annonce</label>
+      <textarea id="annonce" rows="4" aria-describedby="annonceMsg" placeholder="Ex. : Appartement 32,5 m², Lyon 3e, DPE G (531 kWh/m²/an), GES C (21)…"></textarea>
       <div class="inline">
+        <!-- Désactivé jusqu'à l'exécution de js/search.js (comme #go) : lecture de l'annonce puis recherche. -->
+        <button type="button" id="accGo" class="acc-seul" disabled autocomplete="off"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Retrouver le DPE</button>
         <button type="button" id="fill" class="sec">Remplir</button>
-        <button type="button" id="example" class="sec">Essayer avec un exemple</button>
+        <button type="button" id="example" class="sec">Essayer avec un exemple<span class="acc-seul"> (Lyon 3e)</span></button>
       </div>
       <p id="annonceMsg" class="hint" role="status"></p>
+      <p class="acc-seul acc-manuel">Pas d'annonce sous la main ? <button type="button" id="accManuel" class="lien">Saisir les critères à la main</button></p>
     </fieldset>
     <div class="modebar" role="group" aria-label="Mode de saisie">
       <button type="button" class="seg" data-mode="simple" aria-pressed="true">Mode simple</button>
@@ -145,6 +158,31 @@
     </details>
     <p class="hint">Janvier 2026 : l'ADEME a recalculé les DPE avec le nouveau coefficient de l'électricité. Saisissez la valeur de l'annonce telle quelle : les valeurs d'avant et d'après recalcul sont reconnues. Le GES, lui, n'a pas changé.</p>
   </form>
+  <ul id="accConfiance" class="acc">
+    <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 5 5 9-10"/></svg>Gratuit, sans compte</li>
+    <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 5 5 9-10"/></svg>Données publiques officielles</li>
+    <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 5 5 9-10"/></svg>Sans cookie ni traceur, favoris gardés dans votre navigateur</li>
+  </ul>
+  <!-- Exemple de résultat : valeurs réelles de l'exemple intégré (EXAMPLE, js/search.js), dessinées en HTML et CSS. Le bouton
+       charge cet exemple (même action que « Essayer avec un exemple »). -->
+  <div id="accExemple" class="acc">
+    <button type="button" id="accExBtn" class="acc-carte" aria-label="Exemple de résultat, bien réel à Lyon 3e : 3 boulevard Eugène Deruelle, DPE très probable, étiquette G, 531 kWh/m²/an, location interdite, DPE valide, GES C, 21 kg CO₂ par m² et par an. Voir cet exemple">
+      <span class="acc-carte-tete" aria-hidden="true">
+        <span><span class="acc-carte-sur">Exemple de résultat</span><span class="acc-carte-adr">3 boulevard Eugène Deruelle, Lyon 3e</span></span>
+        <span class="bdg green">Très probable</span>
+      </span>
+      <span class="acc-echelle" aria-hidden="true">
+        <span class="A">A</span><span class="B">B</span><span class="C">C</span><span class="D">D</span><span class="E">E</span><span class="F">F</span>
+        <span class="G acc-cur">G <span class="acc-val">· 531 kWh/m²/an</span></span>
+      </span>
+      <span class="acc-pilules" aria-hidden="true">
+        <span class="acc-pil rouge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>Location interdite</span>
+        <span class="acc-pil vert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m5 12 5 5 9-10"/></svg>DPE valide</span>
+        <span class="acc-pil">GES C · 21 kg CO₂/m²/an</span>
+      </span>
+      <span class="acc-carte-pied" aria-hidden="true">Voir cet exemple <span class="acc-fleche">→</span></span>
+    </button>
+  </div>
 
 <section class="panel" id="dpePanel">
     <button type="button" id="showForm" class="sec">Modifier la recherche</button>
@@ -223,6 +261,46 @@
   <section class="panel vue" id="proView" aria-labelledby="proTitle"></section>
   <section class="panel vue" id="comView" aria-labelledby="comTitle"></section>
   <section class="panel vue" id="ccmView" aria-labelledby="ccmTitle"></section>
+  <section id="accOutils" class="acc" aria-labelledby="accOutilsTitre">
+    <h2 id="accOutilsTitre">Une annonce, trois réponses</h2>
+    <p class="acc-sous">Du diagnostic au rendement, avec les données publiques.</p>
+    <ul class="acc-cartes">
+      <li>
+        <span class="acc-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+        <h3><a href="#/dpe" data-acc="coller">Retrouver le DPE</a></h3>
+        <p>Le diagnostic officiel le plus probable, sa validité et la possibilité de louer, avec le recalcul 2026 pris en compte.</p>
+      </li>
+      <li>
+        <span class="acc-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 12 12 4l9 8"/><path d="M5 10v10h14V10"/></svg></span>
+        <h3><a href="#/estimer">Estimer le prix</a></h3>
+        <p>Le prix au m² comparé aux ventes réelles du quartier (DVF), avec l'effet de l'étiquette énergie.</p>
+      </li>
+      <li>
+        <span class="acc-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 19h16"/><path d="M6 15l4-4 3 3 5-6"/></svg></span>
+        <h3><a href="#/investir">Calculer la rentabilité</a></h3>
+        <p>Loyer de marché, encadrement des loyers, rendements brut et net, cash-flow.</p>
+      </li>
+    </ul>
+  </section>
+  <section id="accExtension" class="acc" aria-labelledby="accExtTitre">
+    <div class="acc-ext-texte">
+      <p class="acc-surtitre">Extension Chrome, Edge et Firefox</p>
+      <h2 id="accExtTitre">Le DPE s'affiche directement sur l'annonce.</h2>
+      <p>Sur Leboncoin, SeLoger et PAP, un panneau repliable compare le prix au m² aux ventes DVF, garde l'historique des prix et, si vous l'activez, retrouve les DPE officiels probables. Rien à copier-coller.</p>
+      <p class="acc-ext-note">Gratuite, installation manuelle (pas encore sur les magasins d'extensions ; temporaire sous Firefox).</p>
+      <div class="acc-ext-act">
+        <a class="acc-btn-blanc" href="extension.html#telecharger">Installer l'extension</a>
+        <a class="acc-btn-contour" href="extension.html#a-quoi-sert">En savoir plus</a>
+      </div>
+    </div>
+    <div class="acc-panneau" role="img" aria-label="Illustration simplifiée du panneau de l'extension sur une annonce : DPE officiel probable G, prix au m² comparé à la médiane de la commune">
+      <span class="acc-pan-annonce" aria-hidden="true"><i></i><i></i></span>
+      <span class="acc-pan-corps" aria-hidden="true">
+        <span class="acc-pan-ligne"><span class="acc-pan-g">G</span><span><b>DPE officiel probable</b><span class="acc-pan-doux">531 kWh/m²/an · Très probable</span></span></span>
+        <span class="acc-pilules"><span class="acc-pil rouge">Location interdite</span><span class="acc-pil">−12 % vs médiane commune</span></span>
+      </span>
+    </div>
+  </section>
 </main>
 <footer id="pied">
   <p><b>Sources</b> : <a href="https://data.ademe.fr/datasets/dpe03existant" target="_blank" rel="noopener">ADEME</a> (DPE, audits) · <a href="https://app.dvf.etalab.gouv.fr/" target="_blank" rel="noopener">DVF</a> (DGFiP, Etalab) · <a href="https://www.insee.fr/fr/statistiques/serie/010567059" target="_blank" rel="noopener">INSEE</a> (indices des prix, recensement) · <a href="https://geoservices.ign.fr/" target="_blank" rel="noopener">IGN</a> (Géoplateforme) · <a href="https://www.data.gouv.fr/" target="_blank" rel="noopener">data.gouv.fr</a> (loyers, copropriétés, communes, zonages A/B/C et TLV) — Licence Ouverte 2.0 · <a href="https://loyerconforme.com/open-data/encadrement-des-loyers" target="_blank" rel="noopener">Loyer Conforme</a> (encadrement des loyers) — ODbL.<span id="piedMaj"></span></p>
@@ -261,6 +339,7 @@
 <script src="js/router.js" defer></script>
 <script src="js/fraicheur.js" defer></script>
 <script src="js/search.js" defer></script>
+<script src="js/accueil.js" defer></script>
 <script src="js/parcelle.js" defer></script>
 <script src="js/detail.js" defer></script>
 <script src="js/market.js" defer></script>
