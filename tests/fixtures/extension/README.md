@@ -2,7 +2,7 @@
 
 Pages d'annonces **réduites et anonymisées** (ou synthétiques), utilisées par `tests/extension.test.js` (adaptateurs Leboncoin et
 SeLoger), `tests/extension-portails-dvf.test.js` (PAP, vente DVF) et par
-l'essai de l'extension dans Chromium (`scripts/extension/essai-navigateur.js`, pages servies par interception, sans requête vers les
+les essais de l'extension dans Chromium et Firefox (`scripts/extension/essai-navigateur.js`, `essai-firefox.js`, pages servies par interception, sans requête vers les
 portails).
 
 | Fichier | Origine | Contenu |

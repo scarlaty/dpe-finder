@@ -118,8 +118,10 @@ choisir le dossier `extension/`. Chrome signale deux clés inconnues (`backgroun
 Firefox) : avertissements sans conséquence ; le paquet Chrome (`dist/extension-chrome.zip`) ne les contient pas.
 
 **Firefox 140 ou plus** : `about:debugging#/runtime/this-firefox` → « Charger un module complémentaire temporaire » → choisir
-`extension/manifest.json` (l'extension disparaît au redémarrage de Firefox). Si Firefox n'a pas accordé l'accès aux sites, le menu de
-l'extension affiche un bouton « Accorder l'accès » (Firefox permet de retirer ces autorisations à tout moment).
+`extension/manifest.json` (l'extension disparaît au redémarrage de Firefox). Les hôtes obligatoires (`host_permissions`) sont
+accordés à l'installation du module temporaire, sans action de l'utilisateur (mesuré sous Firefox 161, `scripts/extension/essai-firefox.js`) ;
+s'ils sont retirés ensuite (about:addons → Permissions, ou bouton Extensions de la barre d'outils), le panneau n'apparaît plus sur le
+portail concerné et le menu de l'extension affiche un bouton « Accorder l'accès ».
 
 **Paquets** : `node scripts/extension/pack.js` → `dist/extension-chrome.zip` et `dist/extension-firefox.zip` (dossier ignoré par
 git ; un manifeste adapté à chaque navigateur ; le paquet Chrome sert aussi à Edge). À chaque publication du site, le workflow
@@ -203,6 +205,21 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
   `permissions.request`) ; un second lancement avec le manifeste réel vérifie l'état d'une installation neuve (rien d'accordé, rien
   demandé à ces hôtes, panneau qui propose l'accès) ; un service worker figé y est simulé (réponses retardées de 9 s dans la copie
   de l'extension) : annonce affichée en moins de 3 s, historique affiché à la réponse tardive.
+- Essai dans Firefox (WebDriver BiDi natif de Firefox, sans Playwright ni geckodriver ; Node 22 ou plus ; mêmes fixtures, portails
+  interceptés par `network.addIntercept`) : `[FIREFOX=<firefox.exe>] node scripts/extension/essai-firefox.js [--visible]`. Firefox
+  est lancé avec un profil temporaire (sans écran par défaut), fermé et le profil supprimé à la fin, même en cas d'échec. Sous-ensemble
+  de l'essai Chromium : page de fond (`background.scripts`) chargée, hôtes obligatoires accordés à l'installation, panneau et données
+  lues (Leboncoin, SeLoger deux formats, PAP), contenu hostile inerte, historique (visite précédente, baisse de prix), DPE probables
+  (ADEME simulée), « Retrouver le DPE de ce bien », badges des résultats (Leboncoin, SeLoger), menu, aucune erreur (console des
+  onglets, scripts de contenu, page de fond, menu ; la comparaison avec la commune est acceptée sans données si le réseau manque).
+  2e lancement : paquet zip de la copie d'essai avec les autorisations du manifeste réel, installé comme module temporaire (comme un
+  utilisateur, `about:debugging`) : hôtes obligatoires accordés sans action, facultatifs non accordés, panneau affiché, page de fond
+  suspendue (délai d'inactivité ramené à 3 s) puis réveillée par une annonce, accès à Leboncoin retiré → « Accorder l'accès » dans le
+  menu et plus de panneau. Dans la copie d'essai seulement : scripts d'essai (lecture du Shadow DOM fermé par
+  `openOrClosedShadowRoot`, propre aux scripts de contenu de Firefox ; ADEME simulée ; erreurs relevées dans `storage.session`), les
+  pages `moz-extension://` étant inaccessibles à BiDi sans `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` (positionné par l'essai) et non
+  navigables par BiDi (ouvertes par l'extension). Résultat (Firefox 161, Windows 11, décembre 2026) : 51 vérifications réussies sur 3
+  lancements, aucun défaut propre à Firefox. Non lancé en CI.
 
 ## Limites
 
@@ -234,9 +251,9 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
   les vraies pages (hydratation React, mise en page) — essai manuel à faire avant publication (connexion lente émulée, console de
   la page sans erreur d'hydratation). Injection à `document_start` : panneau ajouté à `<html>` avant l'exécution des scripts de la
   page (sans risque pour Leboncoin, racine `#__next` ; SeLoger à vérifier) ; environ 240 Ko de scripts évalués avant l'analyse de
-  chaque page des portails (+25 à 50 ms sur `domInteractive` mesurés sous Chromium de bureau). L'essai navigateur
-  (`scripts/extension/essai-navigateur.js`) n'utilise que Chromium : Firefox (`document_start`, `readystatechange`,
-  `requestIdleCallback` dans un script de contenu) reste à essayer à la main. Pas de
+  chaque page des portails (+25 à 50 ms sur `domInteractive` mesurés sous Chromium de bureau). Sous Firefox, l'essai
+  `scripts/extension/essai-firefox.js` vérifie panneau et badges sur les fixtures (pages rapides) ; la page lente, le service
+  worker figé, la navigation interne (SPA), le repli du panneau et la section « Investir » ne sont essayés que sous Chromium. Pas de
   badges sur les pages de résultats de PAP (non prises en charge).
 - Vente DVF : seulement pour les annonces placées à la rue près (Leboncoin avec adresse, PAP ; pas SeLoger, placé au quartier) ;
   « correspondance probable » seulement (un bien voisin de même type et de surface proche peut être pris pour celui de l'annonce ;
@@ -247,4 +264,6 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
   automatique (le site le propose via « Voir tous les résultats ») ; lots identiques d'un même immeuble signalés ex aequo ; critères
   trop pauvres (un seul critère chiffré avec des ex aequo, ou plus d'ex aequo que de DPE affichés) : aucun DPE mis en avant, renvoi au
   site ; lecture tronquée (DPE plus anciens non lus) signalée, sans « meilleure correspondance » affirmée.
-- Non testé automatiquement sous Firefox (essai manuel à faire avant publication) ; non publiée sur les magasins d'extensions.
+- Sous Firefox : essai automatisé sur fixtures (`scripts/extension/essai-firefox.js`, lancé à la main, pas en CI), pas d'essai sur
+  de vraies pages ni de la boîte de dialogue `permissions.request` depuis le menu (essai manuel à faire avant publication) ; non
+  publiée sur les magasins d'extensions.
