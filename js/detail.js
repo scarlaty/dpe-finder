@@ -292,7 +292,7 @@ function showDetail(r, tab = "bien") {
   ensureTab("historique"); // chargé d'emblée : l'alerte « DPE refait » doit se voir sans ouvrir l'onglet
   // Une colonne (mobile, tablette) : la fiche est amenée en haut de l'écran (formulaire replié, css/a11y.css) ; deux colonnes : au plus près.
   const uneColonne = window.matchMedia?.("(max-width:900px)").matches;
-  $("#detail").scrollIntoView({ behavior:uneColonne ? "auto" : "smooth", block:uneColonne ? "start" : "nearest" });
+  $("#detail").scrollIntoView({ behavior:uneColonne || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:uneColonne ? "start" : "nearest" });
   $("#dTitle").focus({ preventScroll:true });
   dtabsMaj();
 }

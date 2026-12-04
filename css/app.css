@@ -45,15 +45,15 @@ legend { font-weight:700; margin-bottom:6px; }
 label { display:block; font-size:14px; font-weight:600; color:var(--muted); margin:8px 0 4px; }
 label.chk, .prochk { font-weight:400; } /* libellés de cases à cocher : texte courant */
 input, select, textarea { width:100%; min-height:44px; padding:8px 12px; border:1.5px solid var(--input-line); border-radius:var(--radius); font:inherit; background:var(--card); color:var(--ink); }
-input:focus, select:focus, textarea:focus { outline:none; border-color:var(--focus); box-shadow:0 0 0 4px rgba(31,79,184,.16); }
-input:not([type=checkbox]):not([type=radio]):focus-visible, select:focus-visible, textarea:focus-visible { outline:none; } /* cases et radios gardent l'anneau */
+input:focus, select:focus, textarea:focus { outline:2px solid transparent; border-color:var(--focus); box-shadow:0 0 0 4px rgba(31,79,184,.16); }
+input:not([type=checkbox]):not([type=radio]):focus-visible, select:focus-visible, textarea:focus-visible { outline:2px solid transparent; } /* contour transparent : visible en mode contraste élevé (forced-colors), où halo et bordure sont remplacés ; cases et radios gardent l'anneau */
 input[type=file] { padding:8px; }
 .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .row3 { display:grid; grid-template-columns:2fr 1fr; gap:10px; }
-button { width:100%; min-height:44px; padding:9px 16px; border:0; border-radius:var(--radius); background:var(--accent); color:#fff; font:inherit; font-weight:700; cursor:pointer; box-shadow:var(--shadow-btn); }
+button { width:100%; min-height:44px; padding:9px 16px; border:0; border-radius:var(--radius); background:var(--accent); color:#fff; font:inherit; font-weight:700; cursor:pointer; }
 button:hover:not(:disabled) { background:var(--accent-hover); }
 button:disabled { opacity:.6; cursor:wait; }
-#go { min-height:48px; font-size:17px; margin-top:4px; }
+#go { min-height:48px; font-size:17px; margin-top:4px; box-shadow:var(--shadow-btn); } /* ombre : bouton principal seulement (pas les boutons d'onglets, de tri, d'icônes) */
 .hint { font-size:14px; color:var(--muted); }
 #map { height:340px; border-radius:var(--radius-card); margin-bottom:12px; border:1px solid var(--line); }
 #status { margin:0 0 8px; color:var(--muted); }
