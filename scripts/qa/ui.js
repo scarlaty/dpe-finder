@@ -9,8 +9,9 @@
 //   --enregistrer : interroge réellement les API (ADEME, Géoplateforme, DVF, geo.api, INSEE, Loyer Conforme, data.gouv.fr…) et
 //                   le site publié (data/communes), puis réécrit les fixtures. À relancer quand un parcours ou une API change.
 //
-// Parcours vérifiés : accueil (sonde de fraîcheur, zone de collage et « Retrouver le DPE », saisie à la main, exemple de résultat,
-// bandeau « J'ai une annonce », menu Outils pro), recherche autour d'une adresse,
+// Parcours vérifiés : accueil (sonde de fraîcheur, zone de collage et « Retrouver le DPE », saisie à la main et retour « ← Retour
+// à l'accueil », exemple de résultat, bandeau « J'ai une annonce », menu Outils pro), liens directs sans affichage furtif de
+// l'accueil (réseau lent simulé, état relevé à chaque trame), menu replié « Menu » en 390 px, recherche autour d'une adresse,
 // fiche et ses 7 onglets (mode simple / détaillé), Estimer (et, en 390 px, sa bascule « Mode détaillé »), Investir à Lille (extrait d'encadrement du site, puis repli sur Loyer
 // Conforme quand l'extrait est absent), Commune (Outils pro → Passoires), comparateur de communes, comparateur de biens, mobile
 // 390 × 844 ; sur chaque page : console sans erreur (hors erreur explicitement attendue), aucune violation de la politique de
@@ -287,7 +288,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
   const srv = await demarrerServeur();
   const base = `http://127.0.0.1:${srv.address().port}/`;
   const browser = await chromium.launch({ headless: !VISIBLE, ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
-  let numero = "", numero2 = "";
+  let numero = "", numero2 = "", hashExemple = "";
   try {
     const vues = new Set();
     const ctx = await nouveauContexte(browser, base, { viewport: { width: 1280, height: 900 } }, { vues });
@@ -338,6 +339,19 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       verifier(await page.isVisible("#f-loc") && await page.isVisible("#go") && await page.isVisible("#map") && await page.isHidden("#accTitre")
         && await page.evaluate(() => document.activeElement && document.activeElement.id === "f-loc"),
         "accueil : « Saisir les critères à la main » → formulaire complet et carte, focus sur la localisation");
+      // « ← Retour à l'accueil » en tête du formulaire (aucune recherche lancée) : retour à l'accueil, focus sur la zone de collage,
+      // adresse inchangée (#/dpe, aucune entrée d'historique).
+      const histAvant = await page.evaluate(() => history.length);
+      verifier(await page.isVisible("#accRetour"), "saisie à la main : « ← Retour à l'accueil » affiché en tête du formulaire");
+      await page.click("#accRetour");
+      await attendre(page, () => document.body.dataset.accueil === "1");
+      verifier(await page.isVisible("#accTitre") && await page.isHidden("#f-loc") && await page.isHidden("#accRetour")
+        && await page.evaluate(() => document.activeElement && document.activeElement.id === "annonce"),
+        "« ← Retour à l'accueil » → accueil rétabli, focus sur la zone de collage");
+      verifier(await page.evaluate(() => location.hash) === "#/dpe" && await page.evaluate(() => history.length) === histAvant,
+        "« ← Retour à l'accueil » : adresse #/dpe inchangée, aucune entrée d'historique ajoutée");
+      await page.click("#accManuel");
+      await attendre(page, () => document.body.dataset.accueil !== "1");
       // Bandeau du parcours « J'ai une annonce » : étape 1, puis bouton « trouver le DPE » une fois l'annonce collée.
       await attendre(page, () => { const b = document.getElementById("parcours"); return b && !b.hidden && b.offsetParent !== null && /étape 1 sur 4/.test(b.innerText); });
       verifier(/Coller une annonce/.test(await texte(page, "#parcours")), "bandeau de parcours : étape 1, invitation à coller une annonce");
@@ -346,6 +360,10 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       verifier(true, "bandeau de parcours : annonce collée → « trouver le DPE »");
       await page.fill("#annonce", "");
       await attendre(page, () => /Coller une annonce/.test(document.getElementById("parcours")?.innerText || ""));
+      // Grand écran : onglets sur une ligne, bouton « Menu » (mobile) absent.
+      const navB = await page.evaluate(() => ({ lignes: new Set([...document.querySelectorAll("#tabs > a, #tabs > .tabpro")].map(e => Math.round(e.getBoundingClientRect().top))).size,
+        bouton: document.getElementById("navBtn").offsetParent !== null }));
+      verifier(navB.lignes === 1 && !navB.bouton, "grand écran : onglets sur une ligne, sans bouton « Menu »", JSON.stringify(navB));
       // Menu « Outils pro » : bouton de divulgation, Prospection et Passoires.
       verifier(await page.getAttribute("#proMenuBtn", "aria-expanded") === "false" && await page.isHidden("#proMenu"), "Outils pro : menu fermé par défaut");
       await page.click("#proMenuBtn");
@@ -365,6 +383,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       const n = await page.$$eval("#res tbody tr[data-num]", trs => trs.length);
       verifier(n > 0, `résultats autour de l'adresse (${n} lignes)`);
       verifier(await page.isHidden("#accTitre") && await page.isVisible("#map"), "résultats : accueil masqué, carte affichée");
+      verifier(await page.isHidden("#accRetour"), "résultats : « ← Retour à l'accueil » retiré une fois la recherche lancée");
       verifier(new URL(page.url()).search === "", "recherche sans rechargement de la page (pas de ?loc=…)", page.url());
       verifier(/^#\/dpe\?.*adr=.*lat=.*lon=/.test(new URL(page.url()).hash), "recherche inscrite dans le lien (adresse, coordonnées)", page.url());
       const nums = await page.$$eval("#res tbody tr[data-num]", trs => trs.map(t => t.dataset.num));
@@ -524,6 +543,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       await page.waitForSelector("#res tbody tr[data-num]", { timeout: DELAI });
       const etat = await page.evaluate(() => ({ accueil: document.body.dataset.accueil, hash: location.hash, carte: document.getElementById("map").getBoundingClientRect().width,
         taille: map.getSize().x, adr: document.querySelector("#res tbody tr[data-num]").innerText }));
+      hashExemple = etat.hash; // recherche dont les réponses sont enregistrées : rejouée en lien direct (8 bis)
       verifier(etat.accueil !== "1" && /loc=69003/.test(etat.hash) && /conso=531/.test(etat.hash), "exemple : recherche inscrite dans le lien, accueil retiré", JSON.stringify(etat));
       verifier(etat.carte > 0 && Math.abs(etat.taille - etat.carte) <= 2, "exemple : carte Leaflet mesurée à sa taille visible", JSON.stringify(etat));
       verifier(/Deruelle/.test(etat.adr) && /Très probable/.test(etat.adr), "exemple : 3 boulevard Eugène Deruelle, « Très probable » (valeurs de la carte d'accueil)", etat.adr.slice(0, 200));
@@ -549,6 +569,36 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       const petits = await pm.$$eval("#accGo, #example, #accManuel, #accExBtn, #accOutils a, #accExtension a", els => els.filter(e => e.offsetParent !== null)
         .filter(e => { const r = (e.closest("li") || e).getBoundingClientRect(); return r.height < 44; }).map(e => e.id || e.textContent.trim()));
       verifier(!petits.length, "mobile : cibles de l'accueil d'au moins 44 px", petits.join(", "));
+      // En-tête d'une seule ligne : logo et bouton « Menu » (divulgation), onglets repliés ; zone de collage haut dans l'écran.
+      const ent = await pm.evaluate(() => ({ haut: Math.round(document.querySelector("header").getBoundingClientRect().height), tabs: document.getElementById("tabs").offsetParent !== null,
+        bouton: document.getElementById("navBtn").offsetParent !== null, exp: document.getElementById("navBtn").getAttribute("aria-expanded"),
+        ctl: document.getElementById("navBtn").getAttribute("aria-controls"), collage: Math.round(document.getElementById("annonce").getBoundingClientRect().top) }));
+      verifier(ent.bouton && !ent.tabs && ent.exp === "false" && ent.ctl === "tabs" && ent.haut <= 80 && ent.collage <= 420,
+        "mobile : en-tête sur une ligne (bouton « Menu » replié), zone de collage haut dans l'écran", JSON.stringify(ent));
+      await pm.click("#navBtn");
+      const ouvert = await pm.evaluate(() => { const els = [...document.querySelectorAll("#tabs > a, #tabs > .tabpro > button")];
+        return { exp: document.getElementById("navBtn").getAttribute("aria-expanded"), n: els.length, visibles: els.filter(e => e.offsetParent !== null).length,
+          petits: els.filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent.trim()), large: Math.max(...els.map(e => e.getBoundingClientRect().right)) <= innerWidth };
+      });
+      verifier(ouvert.exp === "true" && ouvert.n === 7 && ouvert.visibles === 7 && !ouvert.petits.length && ouvert.large,
+        "mobile : « Menu » déplie les 7 entrées (cibles ≥ 44 px, dans la largeur), aria-expanded", JSON.stringify(ouvert));
+      await pm.click("#proMenuBtn");
+      const pro = await pm.evaluate(() => { const r = document.getElementById("proMenu").getBoundingClientRect();
+        const dessus = [[r.left + 8, r.top + 8], [r.right - 8, r.top + 8], [r.left + 8, r.bottom - 8], [r.right - 8, r.bottom - 8]]
+          .map(([x, y]) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest("#proMenu")); });
+        return { r: [r.left, r.top, r.right, r.bottom].map(Math.round), W: innerWidth, H: innerHeight, dessus };
+      });
+      verifier(pro.r[0] >= 0 && pro.r[2] <= pro.W && pro.r[3] <= pro.H && pro.dessus.every(Boolean),
+        "mobile : « Outils pro » ouvert entièrement visible (ni rogné ni recouvert)", JSON.stringify(pro));
+      await pm.keyboard.press("Escape");
+      verifier(await pm.isHidden("#proMenu") && await pm.getAttribute("#navBtn", "aria-expanded") === "true", "mobile : Échap referme d'abord « Outils pro »");
+      await pm.keyboard.press("Escape");
+      verifier(await pm.getAttribute("#navBtn", "aria-expanded") === "false" && await pm.isHidden("#tabs")
+        && await pm.evaluate(() => document.activeElement && document.activeElement.id === "navBtn"), "mobile : Échap referme le menu, focus rendu au bouton « Menu »");
+      await pm.click("#navBtn");
+      await pm.click('#tabs a[data-tab="estimer"]');
+      await attendre(pm, () => location.hash.startsWith("#/estimer") && document.body.dataset.view === "estimer");
+      verifier(await pm.getAttribute("#navBtn", "aria-expanded") === "false" && await pm.isHidden("#tabs"), "mobile : lien du menu suivi, menu refermé");
       if (!numero) throw new Error("aucun numéro de DPE (recherche en échec)");
       await pm.goto(base + "index.html#/bien/" + encodeURIComponent(numero));
       await attendre(pm, () => !document.getElementById("detail").hidden && document.getElementById("dTitle").textContent.trim() !== "");
@@ -592,6 +642,57 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
     });
     await finContexte("mobile", pm, journalM);
     await ctxM.close();
+
+    // 8 bis. Lien direct sans affichage furtif de l'accueil (js/amorce.js, css/accueil.css body:not([data-route-pret])). Réseau lent
+    //        simulé : js/router.js retardé de 800 ms (les scripts defer suivants l'attendent), pour que le navigateur peigne avant le
+    //        routeur ; total bien en deçà du filet de sécurité CSS (8 s), qui fausserait sinon le relevé.
+    //        Un script d'initialisation relève l'état de la page à chaque requestAnimationFrame (juste avant chaque rendu) : sur un
+    //        lien direct, aucune trame ne doit montrer l'accueil ; sur l'accueil, il doit être visible dès la première trame.
+    const ctxA = await nouveauContexte(browser, base, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await ctxA.route(/\/js\/router\.js/, async route => { await new Promise(r => setTimeout(r, 800)); return route.fallback(); });
+    await ctxA.addInitScript(() => {
+      window.__trames = [];
+      const vis = el => { if (!el) return false; const s = getComputedStyle(el), r = el.getBoundingClientRect(); return s.display !== "none" && s.visibility === "visible" && r.height > 0; };
+      const releve = () => {
+        if (document.body) window.__trames.push({ t: Math.round(performance.now()), heros: vis(document.getElementById("accTitre")) || vis(document.getElementById("annonce")) && document.body.dataset.accueil === "1",
+          form: vis(document.getElementById("f-loc")), pret: document.body.dataset.routePret || "" });
+        if (performance.now() < 8000) requestAnimationFrame(releve);
+      };
+      requestAnimationFrame(releve);
+    });
+    const pa = await ctxA.newPage();
+    const journalA = [];
+    await surveiller(pa, journalA);
+    await parcours("lien direct sans accueil furtif", pa, journalA, async () => {
+      const liens = ["#/estimer?insee=59350&type=A&surf=45", "#/commune?insee=59350&type=A", "#/favoris"];
+      if (hashExemple) liens.push(hashExemple);
+      if (numero) liens.push("#/bien/" + encodeURIComponent(numero));
+      for (const h of liens) {
+        await pa.goto("about:blank");
+        await pa.goto(base + "index.html" + h);
+        await attendre(pa, () => document.body.dataset.routePret === "1" && document.readyState === "complete");
+        const tr = await pa.evaluate(() => window.__trames);
+        const heros = tr.filter(t => t.heros), avantRoute = tr.filter(t => !t.pret);
+        verifier(tr.length > 0 && !heros.length, `lien direct ${h.slice(0, 22)} : accueil jamais affiché (${tr.length} trames, dont ${avantRoute.length} avant le routeur)`,
+          JSON.stringify(heros.slice(0, 3)));
+        verifier(!avantRoute.some(t => t.form), `lien direct ${h.slice(0, 22)} : formulaire non affiché avant le routeur`);
+        // Focus posé par la vue sur son titre : contenu rendu visible AVANT la vue (un élément masqué ne prend pas le focus).
+        if (h === "#/favoris") verifier(await pa.evaluate(() => document.activeElement && document.activeElement.id === "favTitle"),
+          "lien direct #/favoris : focus sur le titre de la vue", await pa.evaluate(() => document.activeElement && (document.activeElement.id || document.activeElement.tagName)));
+      }
+      await pa.goto("about:blank");
+      await pa.goto(base + "index.html");
+      await attendre(pa, () => document.readyState === "complete");
+      // Premier rendu (Paint Timing) : l'accueil y est déjà (relevé rAF de la même trame, à 3 trames près : une trame d'en-tête seul peut précéder l'amorce), bien avant la fin des
+      // scripts (DOMContentLoaded) ; il ne disparaît plus ensuite.
+      const tr = await pa.evaluate(() => window.__trames), mes = await pa.evaluate(() => ({ dcl: performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd,
+        fcp: (performance.getEntriesByName("first-contentful-paint")[0] || {}).startTime }));
+      const i = tr.findIndex(t => t.heros);
+      verifier(i >= 0 && mes.fcp && tr[i].t <= mes.fcp + 50 && tr[i].t < mes.dcl && tr.slice(i).every(t => t.heros),
+        "accueil : visible dès le premier rendu, avant l'exécution des scripts (DOMContentLoaded)", JSON.stringify({ premier: tr[i], fcp: Math.round(mes.fcp || 0), dcl: Math.round(mes.dcl) }));
+    });
+    await finContexte("lien direct", pa, journalA);
+    await ctxA.close();
 
     // 9. Extrait d'encadrement absent (site publié sans extraits : source injoignable à la publication) → repli sur Loyer Conforme.
     //    La 404 de data/encadrement/index.json est attendue et seule tolérée.
