@@ -305,7 +305,7 @@ if (typeof document !== "undefined") {
 @media screen and (min-width:701px) {
   .pasbloc table td:not([data-label="Adresse"]):not([data-label="Complément"]):not([data-label="Location"]) { overflow-wrap:normal; white-space:nowrap; }
 }
-.pasbloc .pasnotes { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
+.pasbloc .pasnotes { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); font-size:14px; color:var(--muted); }
 .pasbloc .pasnotes p { margin:4px 0; }
 .pasbloc .pascout { margin:10px 0; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card); max-width:640px; }
 .pasbloc .pascout input { max-width:180px; }
@@ -316,7 +316,7 @@ if (typeof document !== "undefined") {
   .pasbloc thead { display:none; }
   .pasbloc tr { border:1px solid var(--line); border-radius:8px; margin-bottom:10px; padding:6px 10px; background:var(--card); }
   .pasbloc td { display:flex; justify-content:space-between; gap:12px; border:0; padding:4px 0; text-align:right; }
-  .pasbloc td::before { content:attr(data-label); color:var(--muted); font-size:12px; font-weight:600; text-align:left; flex:none; }
+  .pasbloc td::before { content:attr(data-label); color:var(--muted); font-size:14px; font-weight:600; text-align:left; flex:none; }
   .pasbloc td:empty { display:none; }
   .pasbloc td[data-label="Adresse"] { display:block; text-align:left; font-weight:600; }
   .pasbloc td[data-label="Adresse"]::before, .pasbloc td[data-label="Fiche"]::before { display:none; }

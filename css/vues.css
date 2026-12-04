@@ -3,6 +3,6 @@
 body[data-view="estimer"] #estView, body[data-view="investir"] #invView, body[data-view="prospection"] #proView, body[data-view="commune"] #comView { display:block; }
 body[data-view="estimer"] #f, body[data-view="investir"] #f, body[data-view="prospection"] #f, body[data-view="commune"] #f,
 body[data-view="estimer"] #dpePanel, body[data-view="investir"] #dpePanel, body[data-view="prospection"] #dpePanel, body[data-view="commune"] #dpePanel { display:none; }
-.vue h2 { margin:0 0 10px; font-size:18px; }
+.vue h2 { margin:0 0 12px; font-size:22px; font-weight:800; }
 .vue h2:focus { outline:none; }
-.vue h3 { margin:16px 0 8px; font-size:14px; }
+.vue h3 { margin:18px 0 8px; font-size:17px; }

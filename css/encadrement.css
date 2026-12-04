@@ -14,7 +14,7 @@
 .enc-bloc .inv-warn { border-left:3px solid #eb8235; background:#fff6ec; padding:6px 10px; border-radius:4px; font-size:13px; }
 .enc-bloc .inv-retry { width:auto; padding:6px 12px; margin-left:6px; }
 .enc-hors { margin:6px 0; }
-.enc-abc { display:inline-block; font-weight:600; font-size:12px; padding:2px 8px; border-radius:10px; background:#e3edff; color:#123a7a; }
+.enc-abc { display:inline-block; font-weight:600; font-size:13px; padding:2px 8px; border-radius:10px; background:var(--accent-soft); color:#123a7a; }
 #invView .inv-abc { margin:6px 0 0; }
 
 #invView .inv-fin { border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:14px 0 0; }
