@@ -409,7 +409,7 @@ const COLS = [
   { k:"adr", h:"Adresse", get:r => r.adresse_ban || "",
     cell:r => `${esc(r.adresse_ban)}${r.numero_dpe === S.best ? ` <span class="bdg best">Meilleure correspondance</span>` : ""}<br><span class="hint">${esc([r.type_batiment, r.numero_dpe, complOf(r),
       Number.isFinite(r._geo_distance) ? `à ${Math.round(r._geo_distance)} m` : ""].filter(Boolean).join(" · "))}</span>` },
-  { k:"surf", h:"Surface", get:r => r.surface_habitable_logement, cell:r => `${r.surface_habitable_logement ?? ""} m²` },
+  { k:"surf", h:"Surface", get:r => r.surface_habitable_logement, cell:r => r.surface_habitable_logement != null && r.surface_habitable_logement !== "" && Number.isFinite(Number(r.surface_habitable_logement)) ? `${esc(r.surface_habitable_logement)} m²` : `<span class="hint" title="Surface non renseignée">–</span>` },
   { k:"dpe", h:"DPE / GES", hc:"DPE·GES", get:r => r.etiquette_dpe || null,
     cell:r => `<span class="dpe-e"><span class="sr">Étiquette énergie </span>${lbl(r.etiquette_dpe) || "–"}</span><span class="dpe-g"><span class="sr">, étiquette GES </span>${lbl(r.etiquette_ges) || "–"}</span>` },
   { k:"conso", h:"Conso", get:r => r.conso_5_usages_par_m2_ep,
@@ -463,7 +463,7 @@ function renderTable() {
     tr.tabIndex = 0;
     tr.dataset.num = r.numero_dpe;
     tr.className = (r.numero_dpe === S.sel ? "sel " : "") + (r.numero_dpe === S.best ? "best" : "");
-    tr.innerHTML = COLS.map(c => `<td data-label="${c.h}">${c.cell(r)}</td>`).join("");
+    tr.innerHTML = COLS.map(c => `<td data-label="${c.h}"${c.h === "Confiance" && !r._conf?.level ? ' class="conf-vide"' : ""}>${c.cell(r)}</td>`).join(""); // conf-vide : cellule masquée sur les cartes (pas de tiret ni d'écart orphelin)
     tr.addEventListener("click", e => {
       if (e.target.closest("button[data-fav]")) { favToggleRow(r); return; }
       if (!e.target.closest("a")) Router.openBien(r.numero_dpe);

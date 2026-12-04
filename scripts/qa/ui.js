@@ -13,8 +13,9 @@
 // à l'accueil », exemple de résultat, bandeau « J'ai une annonce », menu Outils pro), liens directs sans affichage furtif de
 // l'accueil (réseau lent simulé, état relevé à chaque trame), menu replié « Menu » en 390 px, recherche autour d'une adresse,
 // résultats (bloc « Meilleure correspondance » cohérent avec la ligne, absent sans confiance, en-têtes sur une ligne, cartes en 390 px
-// avec libellés complets et étoile dans l'ordre de tabulation, aucun défilement horizontal de 768 à 1366 px, recherche suivante en cours
-// puis en échec sans rien de la précédente),
+// avec libellés complets et étoile dans l'ordre de tabulation, aucun défilement horizontal de 768 à 1366 px, pastilles du bloc sur deux
+// lignes au plus, cartes deux par rangée aux rangées d'actions alignées, repli des navigateurs sans requêtes de conteneur émulé
+// (scripts/qa/sans-conteneur.js), recherche suivante en cours puis en échec sans rien de la précédente),
 // fiche et ses 7 onglets (mode simple / détaillé), Estimer (et, en 390 px, sa bascule « Mode détaillé »), Investir à Lille (extrait d'encadrement du site, puis repli sur Loyer
 // Conforme quand l'extrait est absent), Commune (Outils pro → Passoires), comparateur de communes, comparateur de biens, mobile
 // 390 × 844 ; sur chaque page : console sans erreur (hors erreur explicitement attendue), aucune violation de la politique de
@@ -26,6 +27,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const R = require("./reseau.js");
+const { sansRequetesConteneur } = require("./sans-conteneur.js");
 
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 const RACINE = path.join(__dirname, "..", "..");
@@ -283,6 +285,37 @@ function debordants() {
     out.push(`${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${el.classList.length ? "." + [...el.classList].join(".") : ""} (+${Math.round(r.right - W)} px)`);
   }
   return out.slice(0, 8).join(", ");
+}
+
+// Dans la page : nombre de lignes de texte des pastilles Location / Validité du bloc « Meilleure correspondance » (hauteur intérieure
+// divisée par la hauteur de ligne) et largeur du bloc. longs : pire cas mesuré avec les libellés les plus longs que produit
+// js/rules.js (« Expiré depuis le 30 septembre 2024 »), texte des pastilles remplacé le temps de la mesure puis rétabli.
+function lignesPastilles(longs) {
+  const v = document.getElementById("verdict"), pils = [...v.querySelectorAll(".vrd-dl .vrd-pil")], avant = pils.map(p => p.innerHTML);
+  if (longs) pils.forEach((p, i) => { [...p.childNodes].filter(n => !(n.nodeType === 1 && n.matches("svg, .vrd-ic"))).forEach(n => n.remove());
+    p.append(["Location interdite depuis 2025", "Expiré depuis le 30 septembre 2024"][i] || ""); });
+  const r = { bloc: Math.round(v.getBoundingClientRect().width), pil: pils.map(p => {
+    const cs = getComputedStyle(p);
+    return Math.round((p.getBoundingClientRect().height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / parseFloat(cs.lineHeight));
+  }) };
+  if (longs) pils.forEach((p, i) => { p.innerHTML = avant[i]; });
+  return r;
+}
+// Dans la page : cartes des résultats groupées par rangée (même haut) ; pour chaque rangée d'au moins deux cartes, écarts entre les
+// cartes (haut, bas, haut de la rangée d'actions = cellule Favori, bas des liens).
+function rangeesCartes() {
+  const par = new Map();
+  for (const tr of document.querySelectorAll("#res tbody tr[data-num]")) {
+    const y = Math.round(tr.getBoundingClientRect().top);
+    if (!par.has(y)) par.set(y, []);
+    par.get(y).push(tr);
+  }
+  const ecart = xs => Math.round(Math.max(...xs) - Math.min(...xs));
+  return [...par.values()].filter(r => r.length > 1).map(r => {
+    const b = r.map(tr => ({ carte: tr.getBoundingClientRect(), fav: tr.querySelector('td[data-label="Favori"]').getBoundingClientRect(), liens: tr.querySelector('td[data-label="Liens"]').getBoundingClientRect() }));
+    return { n: r.length, bas: ecart(b.map(x => x.carte.bottom)), actions: ecart(b.map(x => x.fav.top)), liens: ecart(b.map(x => x.liens.top)),
+      pied: ecart(b.map(x => x.carte.bottom - x.liens.bottom)) };
+  });
 }
 
 const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, " ").trim()).catch(() => "");
@@ -609,16 +642,22 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
     // 7 quinquies. Largeurs intermédiaires (formulaire à gauche, colonne des résultats étroite jusqu'à environ 1350 px) : jamais de
     //              défilement horizontal du tableau ni de la page ; cartes, tableau allégé ou complet selon la largeur de la liste.
     await parcours("Résultats : largeurs intermédiaires", page, journal, async () => {
-      for (const w of [768, 814, 900, 1024, 1100, 1190, 1280, 1350, 1366]) { // 814, 1190, 1350 : liste d'environ 740 et 900 px (seuils)
+      // 814, 1190, 1350 : liste d'environ 740 et 900 px (seuils) ; 1256, 1310 : bloc d'environ 806 et 860 px (seuil « vrd »)
+      for (const w of [768, 814, 900, 1024, 1100, 1190, 1256, 1280, 1310, 1350, 1366]) {
         await page.setViewportSize({ width: w, height: 900 });
         const m = await attendre(page, w0 => innerWidth === w0, w).then(() => page.evaluate(() => {
-          const t = document.querySelector(".tbl:has(> #res)"), vis = s => [...document.querySelectorAll(s)].filter(e => e.offsetParent !== null).length;
+          const t = document.querySelector(".res-liste > .tbl"), vis = s => [...document.querySelectorAll(s)].filter(e => e.offsetParent !== null).length;
           return { tbl: t.scrollWidth - t.clientWidth, page: document.documentElement.scrollWidth - document.documentElement.clientWidth, liste: t.clientWidth,
             mode: getComputedStyle(document.querySelector("#res tbody tr")).display, th: vis("#res thead th"), tri: document.querySelector(".sortbar").offsetParent !== null };
         }));
-        const attendu = m.liste < 740 ? "flex" : "table-row";
-        verifier(m.tbl <= 1 && m.page <= 1 && m.mode === attendu && (m.mode === "flex" || m.th === (m.liste < 900 ? 10 : 12)) && m.tri === m.liste < 900,
-          `${w} px : liste de ${m.liste} px sans défilement horizontal (${m.mode === "flex" ? "cartes" : m.th === 12 ? "tableau complet" : "tableau allégé, menu « Trier par »"})`, JSON.stringify(m));
+        const attendu = m.liste < 740 ? "grid" : "table-row";
+        verifier(m.tbl <= 1 && m.page <= 1 && m.mode === attendu && (m.mode === "grid" || m.th === (m.liste < 900 ? 10 : 12)) && m.tri === m.liste < 900,
+          `${w} px : liste de ${m.liste} px sans défilement horizontal (${m.mode === "grid" ? "cartes" : m.th === 12 ? "tableau complet" : "tableau allégé, menu « Trier par »"})`, JSON.stringify(m));
+        // Bloc « Meilleure correspondance » (conteneur de requêtes « vrd », css/resultats.css) : pastilles Location / Validité sur
+        // deux lignes au plus, quelle que soit la largeur de la colonne des résultats.
+        const v = await page.evaluate(lignesPastilles), vl = await page.evaluate(lignesPastilles, true);
+        verifier(v.pil.length === 2 && [...v.pil, ...vl.pil].every(n => n >= 1 && n <= 2), `${w} px : bloc de ${v.bloc} px, pastilles Location / Validité sur deux lignes au plus (libellés de l'exemple et les plus longs)`,
+          JSON.stringify({ ...v, longs: vl.pil }));
       }
       await page.setViewportSize({ width: 1280, height: 900 });
     });
@@ -671,6 +710,58 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       await attendre(page, () => !document.getElementById("verdict").hidden && document.querySelectorAll("#res tbody tr[data-num]").length > 0);
       verifier(await page.isVisible("#resEcartes"), "« Réessayer » : exemple rechargé (bloc et DPE écartés)");
     }, { tolerer: [/503/] });
+    // 7 septies. Cartes en deux colonnes (liste de 612 à 739 px) : cartes d'une rangée de même hauteur, rangées d'actions (étoile,
+    //            Fiche, DPE officiel, Carte) alignées en bas des cartes ; recherche autour de l'adresse (plusieurs résultats).
+    await parcours("Cartes : rangées d'actions alignées", page, journal, async () => {
+      if (!hashAdresse) throw new Error("recherche par adresse absente : parcours non testé");
+      await page.evaluate(h => { location.hash = h; }, hashAdresse);
+      // Recherche par adresse : sans meilleure correspondance, donc sans bloc (celui de l'exemple affiché avant disparaît)
+      await attendre(page, h => location.hash === h && document.getElementById("verdict").hidden && !document.getElementById("res").hasAttribute("aria-busy")
+        && document.querySelectorAll("#res tbody tr[data-num]").length > 3, hashAdresse);
+      for (const w of [768, 1100]) { // listes de 694 et 650 px
+        await page.setViewportSize({ width: w, height: 900 });
+        await attendre(page, w0 => innerWidth === w0, w);
+        const r = await page.evaluate(rangeesCartes);
+        const ko = r.filter(x => x.n !== 2 || x.bas > 1 || x.actions > 1 || x.liens > 1 || x.pied > 1);
+        verifier(r.length >= 2 && !ko.length, `${w} px : cartes deux par rangée (${r.length} rangées), même hauteur, rangées d'actions alignées en bas`,
+          JSON.stringify(ko.length ? ko.slice(0, 4) : r.slice(0, 2)));
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+    });
+    // 7 octies. Navigateur sans requêtes de conteneur (Safari < 16, Firefox < 110), émulé : css/resultats.css servie telle qu'il la lit
+    //           (scripts/qa/sans-conteneur.js : blocs @container et déclarations container retirés, @supports not rendu vrai).
+    //           Cartes jusqu'à 700 px d'écran, au-delà tableau complet défilant dans sa boîte (jamais la page) ; pastilles du bloc
+    //           sur deux lignes au plus.
+    await parcours("Repli sans requêtes de conteneur", page, journal, async () => {
+      if (!hashExemple) throw new Error("exemple absent : parcours non testé");
+      const feuille = /\/css\/resultats\.css(\?.*)?$/;
+      await page.route(feuille, async route => { const r = await route.fetch(); return route.fulfill({ response: r, body: sansRequetesConteneur(await r.text()) }); });
+      try {
+        await page.evaluate(h => { location.hash = h; }, hashExemple);
+        await page.reload();
+        await page.waitForSelector("#res tbody tr[data-num]", { timeout: DELAI });
+        await attendre(page, () => !document.getElementById("verdict").hidden);
+        const regles = await page.evaluate(() => [...document.styleSheets].filter(s => /\/css\/resultats\.css/.test(s.href || "")).map(s => {
+          let n = 0, cartes = 0;
+          const tour = rs => { for (const r of rs) { if (r.constructor.name === "CSSContainerRule") n++; if (r.constructor.name === "CSSStyleRule" && /^#res tr \{ display: grid;/.test(r.cssText)) cartes++; if (r.cssRules) tour(r.cssRules); } };
+          tour(s.cssRules); return { conteneur: n, cartes }; }));
+        verifier(regles.length === 1 && regles[0].conteneur === 0 && regles[0].cartes === 1, "repli : feuille des résultats sans aucune règle @container (émulation), cartes dans le seul repli", JSON.stringify(regles));
+        for (const w of [390, 700, 701, 1024, 1100, 1256, 1330, 1350]) { // 1330 / 1350 : de part et d'autre de la borne du repli (1339 px)
+          await page.setViewportSize({ width: w, height: 900 });
+          await attendre(page, w0 => innerWidth === w0, w);
+          const m = await page.evaluate(() => { const t = document.querySelector(".res-liste > .tbl");
+            return { mode: getComputedStyle(document.querySelector("#res tbody tr")).display, page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+              tbl: t.scrollWidth - t.clientWidth }; });
+          const v = await page.evaluate(lignesPastilles, true); // libellés les plus longs
+          const cartes = w <= 700;
+          verifier(m.mode === (cartes ? "grid" : "table-row") && m.page <= 1 && (!cartes || m.tbl <= 1) && v.pil.every(n => n >= 1 && n <= 2),
+            `repli ${w} px : ${cartes ? "cartes" : "tableau défilant dans sa boîte"}, page sans défilement horizontal, pastilles du bloc (libellés les plus longs) sur deux lignes au plus`, JSON.stringify({ ...m, ...v }));
+        }
+      } finally { await page.unroute(feuille); }
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.reload();
+      await page.waitForSelector("#res tbody tr[data-num]", { timeout: DELAI });
+    });
     await finContexte("bureau", page, journal);
     await ctx.close();
 
@@ -734,7 +825,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
           carte: getComputedStyle(tr).display, carre: Math.round(carre.width), verdict: !document.getElementById("verdict").hidden, petits: cibles.filter(c => c.h < 44 || c.w < 44) };
       });
       verifier(res.deb <= 1, "mobile : résultats sans défilement horizontal", `${res.deb} px de trop : ${await pm.evaluate(debordants)}`);
-      verifier(res.entete === "none" && res.carte === "flex" && res.carre >= 56 && res.verdict, "mobile : résultats en cartes (grande classe énergie), bloc « Meilleure correspondance » affiché", JSON.stringify(res));
+      verifier(res.entete === "none" && res.carte === "grid" && res.carre >= 56 && res.verdict, "mobile : résultats en cartes (grande classe énergie), bloc « Meilleure correspondance » affiché", JSON.stringify(res));
       verifier(!res.petits.length, "mobile : actions des résultats et du bloc d'au moins 44 × 44 px", JSON.stringify(res.petits));
       // Carte : ordre de tabulation (balisage) = ordre visuel (WCAG 2.4.3, 1.3.2) : l'étoile vient après les données, avant les liens
       // sur la même rangée ; chaque élément focalisable est plus bas, ou sur la même rangée et plus à droite, que le précédent.
