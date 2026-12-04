@@ -65,7 +65,7 @@
   // suivante (navigation interne) le garde même si le stockage, relu à chaque analyse, est encore à l'ancienne valeur.
   let replieLocal = null;
   const actions = {
-    replier: v => { replieLocal = v; envoyer({ t: "prefs", set: { replie: v } }).then(r => { if (r && replieLocal === v) replieLocal = null; }); },
+    replier: v => { replieLocal = v; envoyer({ t: "prefs", set: { replie: v } }).then(r => { if (r && !r.erreur && r.replie === v && replieLocal === v) replieLocal = null; }); },
     fermer: () => { fermee = cleAffichee; ExtPanneau.retirer(); },
     ouvrir: url => { envoyer({ t: "ouvrir", url }); },
     relire: () => { cleAffichee = null; analyser(); },
@@ -148,6 +148,7 @@
     if (lu && lu.horsVente) { ExtPanneau.retirer(); return; }
     if (!lu || (!lu.annonce.prix && !lu.annonce.surface)) {
       cleAffichee = null; // nouvelle tentative possible (bouton, ou prochain signal de navigation)
+      if (fermee === cle) return; // masqué (×) pendant la lecture : il ne réapparaît pas
       ExtPanneau.rendre({ annonce: null, relire: true, message: "Annonce non lue : page encore en chargement ou format non reconnu." }, actions);
       return;
     }
@@ -164,9 +165,15 @@
     afficher();
     // Adaptateur dégradé : compteur local par portail (service worker), rien n'est envoyé ailleurs
     const histo = await suivre(envoyer({ t: "vu", annonce: transmis, ...(lu.degrade ? { degrade: true } : {}) }),
-      () => { if (valide() && vue.histo && vue.histo.attente) { vue.histo = { attente: true, lent: true }; afficher(); } });
+      () => {
+        if (!valide() || !(vue.histo && vue.histo.attente)) return;
+        // La commune attend « vu » (cleHisto) : elle est signalée « lente » elle aussi
+        vue.histo = { attente: true, lent: true }; if (!vue.marche) vue.marche = { attente: true, lent: true };
+        afficher();
+      });
     if (!valide()) return;
     vue.histo = histo && !histo.erreur ? histo : { erreur: (histo && histo.erreur) || "stockage indisponible" };
+    if (vue.marche && vue.marche.attente) vue.marche = undefined; // service worker réveillé : « lent » de nouveau après DELAI_SW seulement
     // DPE officiels probables (content/dpe.js) : demandés au service worker sans attendre la comparaison avec la commune.
     if (typeof ExtDpe !== "undefined") ExtDpe.demarrer(vue, { valide, rendre: () => ExtPanneau.rendre(vue, actions) });
     afficher();
@@ -174,7 +181,7 @@
     // SeLoger ancien format (id de l'URL ≠ référence du JSON, qui sert de clé). « marche » part donc après la réponse à « vu ».
     const cleHisto = vue.histo && vue.histo.entree && typeof vue.histo.entree.cle === "string" ? vue.histo.entree.cle : `${a.site}:${a.id}`;
     const m = await suivre(envoyer({ t: "marche", annonce: { cp: a.cp, ville: a.ville, insee: inseeIndice }, cle: cleHisto }),
-      () => { if (valide() && !vue.marche) { vue.marche = { attente: true, lent: true }; afficher(); } });
+      () => { if (valide() && (!vue.marche || !vue.marche.lent)) { vue.marche = { attente: true, lent: true }; afficher(); } });
     if (!valide()) return;
     if (!m) vue.marche = { erreur: "indisponible", message: "Données de la commune indisponibles." };
     else if (m.erreur) vue.marche = m;

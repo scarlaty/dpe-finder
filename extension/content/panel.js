@@ -83,9 +83,10 @@ function extDomPret(f) {
 function extLirePrefs() {
   return new Promise(res => {
     try {
-      setTimeout(() => res(null), 1000);
+      const t = setTimeout(() => res(null), 1000);
       const api = globalThis.browser ?? globalThis.chrome;
       Promise.resolve(api.storage.local.get("prefs")).then(r => {
+        clearTimeout(t);
         const p = r && r.prefs && typeof r.prefs === "object" ? r.prefs : {};
         res({ replie: !!p.replie, badges: p.badges !== false, investir: !!p.investir });
       }, () => res(null));
@@ -93,12 +94,12 @@ function extLirePrefs() {
   });
 }
 
-const EXT_LIB_SOURCE ={ json: "données de la page", jsonld: "données structurées", dom: "affichage", texte: "texte de l'annonce" };
+const EXT_LIB_SOURCE = { json: "données de la page", jsonld: "données structurées", dom: "affichage", texte: "texte de l'annonce" };
 const extPct = v => (v >= 0 ? "" : "−") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %";
 const extJ = n => n <= 0 ? "aujourd'hui" : n === 1 ? "1 jour" : `${n} jours`;
 // Réponse du service worker attendue depuis plus de 3 s (service worker figé : Windows 11, mode « efficacité ») : affichée à son arrivée
 const EXT_LENT = "L'extension tarde à répondre (économie d'énergie du système ?) : affiché dès sa réponse.";
-const EXT_SANS_CP ="Code postal non lu sur l'annonce : recherche du DPE impossible depuis le panneau.";
+const EXT_SANS_CP = "Code postal non lu sur l'annonce : recherche du DPE impossible depuis le panneau.";
 const extNb = v => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }).replace(/[  ]/g, " ");
 
 const ExtPanneau = {

@@ -16,7 +16,7 @@ const ANNONCE = { site: "lbc", id: "3000000001", source: "json", prix: 249900, s
 const vider = () => new Promise(r => setImmediate(r)); // microtâches du contexte vm (file commune) et réponses déjà résolues
 
 function contenu({ prefs, stockageMuet = false } = {}) {
-  const messages = [], lecturesStockage = [], rendus = [];
+  const messages = [], lecturesStockage = [], rendus = [], ecoutes = [];
   let maintenant = 0;
   const minuteries = [];
   const setTimeout = (f, ms = 0) => { const m = { f, t: maintenant + ms, actif: true }; minuteries.push(m); return m; };
@@ -37,7 +37,7 @@ function contenu({ prefs, stockageMuet = false } = {}) {
     runtime: {
       // Réponse laissée en attente : le test la donne (repondre), comme un service worker figé puis réveillé
       sendMessage: msg => new Promise(res => messages.push({ msg: JSON.parse(JSON.stringify(msg)), repondre: res })),
-      onMessage: { addListener() {} },
+      onMessage: { addListener: f => ecoutes.push(f) },
     },
     storage: { local: { get: k => { lecturesStockage.push(k); return stockageMuet ? new Promise(() => {}) : Promise.resolve(prefs === undefined ? {} : { prefs }); } } },
   };
@@ -50,7 +50,12 @@ function contenu({ prefs, stockageMuet = false } = {}) {
   vm.runInContext("ExtPanneau.rendre = function (vue) { this.hote = { isConnected: true }; __rendu(vue, this.replie); }; ExtPanneau.retirer = function () { this.hote = null; };", ctx);
   vm.runInContext(fs.readFileSync(path.join(EXT, "content/detect.js"), "utf8"), ctx, { filename: "content/detect.js" }); // départ immédiat (interactive)
   const envoyes = t => messages.filter(m => m.msg.t === t);
-  return { ctx, messages, envoyes, lecturesStockage, rendus, avancer, location };
+  // Navigation interne : message « url » du service worker (tabs.onUpdated), puis anti-rebond de 400 ms
+  const naviguer = async href => { location.href = href; for (const f of ecoutes) f({ t: "url" }); avancer(400); await vider(); };
+  // Actions du panneau (boutons), relevées à chaque rendu
+  const actions = () => vm.runInContext("ExtPanneau.__actions", ctx);
+  vm.runInContext("{ const r = ExtPanneau.rendre; ExtPanneau.rendre = function (vue, a) { this.__actions = a; return r.call(this, vue, a); }; }", ctx);
+  return { ctx, messages, envoyes, lecturesStockage, rendus, avancer, location, naviguer, actions };
 }
 
 test("panneau : préférence « replié » lue dans le stockage, sans message au service worker", async () => {
@@ -152,4 +157,50 @@ test("panneau masqué (×) pendant l'attente de « vu » : il ne réapparaît pa
   c.envoyes("vu")[0].repondre({ entree: { cle: "lbc:3000000001", prix: [] }, resume: {}, rapproche: { fortes: [], faibles: [] } });
   await vider();
   assert.equal(c.rendus.length, n);
+});
+
+test("panneau masqué (×) pendant la lecture, lecture échouée : « Annonce non lue » ne le fait pas réapparaître", async () => {
+  const c = contenu({ stockageMuet: true });
+  c.ctx.extLire = () => null; // lecture impossible
+  await vider();
+  c.avancer(1000); await vider(); // préférences par défaut : « Lecture de l'annonce… » rendu, puis lectures successives (ETAPES)
+  assert.equal(c.rendus.length, 1);
+  c.actions().fermer();
+  c.avancer(20000); await vider();
+  assert.equal(c.rendus.length, 1);
+});
+
+test("panneau : « vu » lent → historique ET commune signalés « lents » ; « vu » reçu → commune de nouveau en simple attente", async () => {
+  const c = contenu();
+  await vider();
+  c.avancer(3000); await vider();
+  const lent = c.rendus[c.rendus.length - 1].vue;
+  assert.deepEqual(lent.histo, { attente: true, lent: true }); assert.deepEqual(lent.marche, { attente: true, lent: true });
+  c.envoyes("vu")[0].repondre({ entree: { cle: "lbc:3000000001", prix: [] }, resume: {}, rapproche: { fortes: [], faibles: [] } });
+  await vider();
+  assert.equal(c.rendus[c.rendus.length - 1].vue.marche, undefined);
+  c.avancer(3000); await vider();
+  assert.deepEqual(c.rendus[c.rendus.length - 1].vue.marche, { attente: true, lent: true });
+});
+
+test("panneau : repli choisi sur la page gardé à l'annonce suivante tant que le service worker ne l'a pas enregistré", async () => {
+  const c = contenu({ prefs: { replie: false } });
+  await vider();
+  vm.runInContext("ExtPanneau.replie = true", c.ctx); c.actions().replier(true); // bouton ▾ (panel.js : bascule, puis action)
+  const pref = c.envoyes("prefs");
+  assert.equal(pref.length, 1); assert.deepEqual(pref[0].msg, { t: "prefs", set: { replie: true } });
+  // Stockage encore à « déplié » (service worker figé) : l'annonce suivante reste repliée
+  await c.naviguer("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000002");
+  const r2 = c.rendus.filter(r => r.vue.annonce === null);
+  assert.equal(r2.length, 2); assert.equal(r2[1].replie, true);
+  // Réponse en erreur (écriture échouée) : le choix local est gardé
+  pref[0].repondre({ erreur: "quota" });
+  await c.naviguer("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000003");
+  assert.equal(c.rendus.filter(r => r.vue.annonce === null)[2].replie, true);
+  // Nouvelle préférence enregistrée (réponse conforme) : le stockage fait foi de nouveau
+  vm.runInContext("ExtPanneau.replie = false", c.ctx); c.actions().replier(false);
+  c.envoyes("prefs")[1].repondre({ replie: false, badges: true, investir: false });
+  await vider();
+  await c.naviguer("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000004");
+  assert.equal(c.rendus.filter(r => r.vue.annonce === null)[3].replie, false);
 });
