@@ -12,6 +12,7 @@
 // Parcours vérifiés : accueil (sonde de fraîcheur, zone de collage et « Retrouver le DPE », saisie à la main et retour « ← Retour
 // à l'accueil », exemple de résultat, bandeau « J'ai une annonce », menu Outils pro), liens directs sans affichage furtif de
 // l'accueil (réseau lent simulé, état relevé à chaque trame), menu replié « Menu » en 390 px, recherche autour d'une adresse,
+// résultats (bloc « Meilleure correspondance » cohérent avec la ligne, absent sans confiance, en-têtes sur une ligne, cartes en 390 px),
 // fiche et ses 7 onglets (mode simple / détaillé), Estimer (et, en 390 px, sa bascule « Mode détaillé »), Investir à Lille (extrait d'encadrement du site, puis repli sur Loyer
 // Conforme quand l'extrait est absent), Commune (Outils pro → Passoires), comparateur de communes, comparateur de biens, mobile
 // 390 × 844 ; sur chaque page : console sans erreur (hors erreur explicitement attendue), aucune violation de la politique de
@@ -386,6 +387,9 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       verifier(await page.isHidden("#accRetour"), "résultats : « ← Retour à l'accueil » retiré une fois la recherche lancée");
       verifier(new URL(page.url()).search === "", "recherche sans rechargement de la page (pas de ?loc=…)", page.url());
       verifier(/^#\/dpe\?.*adr=.*lat=.*lon=/.test(new URL(page.url()).hash), "recherche inscrite dans le lien (adresse, coordonnées)", page.url());
+      // Sans valeur à comparer (adresse seule) : aucune meilleure correspondance, donc pas de bloc qui l'affirmerait.
+      verifier(await page.$eval("#verdict", b => b.hidden && !b.innerHTML.trim()) && !(await page.$("#res tbody tr.best")),
+        "recherche par adresse : pas de bloc « Meilleure correspondance » sans confiance");
       const nums = await page.$$eval("#res tbody tr[data-num]", trs => trs.map(t => t.dataset.num));
       numero = nums[0]; numero2 = nums[1] || "";
     });
@@ -549,6 +553,44 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       verifier(/Deruelle/.test(etat.adr) && /Très probable/.test(etat.adr), "exemple : 3 boulevard Eugène Deruelle, « Très probable » (valeurs de la carte d'accueil)", etat.adr.slice(0, 200));
       verifier(await page.isHidden("#accExBtn") && await page.isVisible("#go"), "exemple : formulaire complet affiché, exemple de l'accueil masqué");
       verifier(await page.evaluate(() => document.activeElement && document.activeElement.id === "example"), "exemple : focus conservé sur un bouton visible (« Essayer avec un exemple »)");
+      // Bloc « Meilleure correspondance » (js/search.js, renderVerdict) : mêmes valeurs que la ligne marquée du tableau.
+      const v = await page.evaluate(() => {
+        const box = document.getElementById("verdict"), tr = document.querySelector("#res tbody tr.best");
+        const cell = l => tr && tr.querySelector(`td[data-label="${l}"]`).innerText.replace(/\s+/g, " ").trim();
+        return { visible: !!box && !box.hidden && box.offsetParent !== null, titre: box && box.querySelector("h2")?.textContent || "",
+          section: box && box.tagName === "SECTION" && box.getAttribute("aria-labelledby") === "vrdSur vrdTitre",
+          echelle: box && box.querySelector(".vrd-echelle")?.getAttribute("aria-label") || "", on: box && box.querySelector(".vrd-barre.on")?.textContent || "",
+          texte: box ? box.innerText.replace(/\s+/g, " ") : "", num: tr && tr.dataset.num, conso: cell("Conso"), ges: cell("GES"), date: cell("Établi le"),
+          ecartes: document.getElementById("resEcartes")?.innerText.replace(/\s+/g, " ").trim() || "", statut: document.getElementById("status").textContent };
+      });
+      verifier(v.visible && v.section && /Deruelle/.test(v.titre), "exemple : bloc « Meilleure correspondance » (section titrée) avec l'adresse", JSON.stringify(v).slice(0, 400));
+      verifier(/^Étiquette énergie G, 531 kWh\/m²\/an$/.test(v.echelle) && /^G · 531 kWh\/m²\/an$/.test(v.on.trim()) && /Très probable/.test(v.texte),
+        "exemple : classe G et 531 kWh/m²/an en texte sur l'échelle A → G, confiance « Très probable »", `${v.echelle} | ${v.on}`);
+      verifier(v.num && v.texte.includes(v.num) && v.conso.startsWith("531") && /\b21 kg CO₂\/m²\/an/.test(v.texte) && v.ges.includes("21") && v.texte.includes(v.date),
+        "exemple : bloc et ligne du tableau cohérents (n° ADEME, conso, GES, date)", JSON.stringify({ num: v.num, conso: v.conso, ges: v.ges, date: v.date }));
+      verifier(/^5 autres DPE écartés/.test(v.ecartes) && /5 autres écartés/.test(v.statut), "exemple : DPE écartés annoncés dans le statut et détaillés dans un bloc", `${v.statut} | ${v.ecartes}`);
+      const entetes = await page.evaluate(() => ({ h: [...document.querySelectorAll("#res thead th")].map(th => Math.round(th.getBoundingClientRect().height)),
+        // Nombre de lignes du libellé visible (texte hors .sr) : bas distincts des fragments de texte ; 1 = une seule ligne
+        lignes: [...document.querySelectorAll("#res thead th")].map(th => {
+          const bas = new Set(), w = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
+          for (let n = w.nextNode(); n; n = w.nextNode()) {
+            if (!n.textContent.trim() || n.parentElement.closest(".sr")) continue;
+            const r = document.createRange(); r.selectNodeContents(n);
+            for (const x of r.getClientRects()) bas.add(Math.round(x.bottom));
+          }
+          return bas.size; }),
+        defile: document.querySelector(".tbl").scrollWidth - document.querySelector(".tbl").clientWidth,
+        tri: [...document.querySelectorAll("#res th .sortbtn")].map(b => Math.round(b.getBoundingClientRect().height)) }));
+      verifier(entetes.lignes.every(n => n === 1) && Math.max(...entetes.h) <= 56 && entetes.defile <= 1 && entetes.tri.every(h => h >= 24),
+        "tableau : en-têtes sur une ligne, boutons de tri ≥ 24 px, pas de défilement horizontal à 1280 px", JSON.stringify(entetes));
+      // Favori depuis le bloc : bouton de la ligne synchronisé (favRefreshButtons), libellé visible mis à jour ; état rétabli ensuite.
+      await page.click("#verdict .vrd-fav");
+      const fav = await page.evaluate(() => ({ bloc: document.querySelector("#verdict .vrd-fav").getAttribute("aria-pressed"), tx: document.querySelector("#verdict .vrd-fav .tx").textContent,
+        ligne: document.querySelector("#res tbody tr.best button[data-fav]").getAttribute("aria-pressed") }));
+      await page.click("#verdict .vrd-fav");
+      verifier(fav.bloc === "true" && fav.ligne === "true" && fav.tx === "Retirer des favoris", "exemple : « Ajouter aux favoris » du bloc coche aussi la ligne", JSON.stringify(fav));
+      const est = await page.getAttribute("#verdict a.vrd-estimer", "href");
+      verifier(/^#\/estimer\?/.test(est || "") && /surf=32\.5/.test(est) && /etiq=G/.test(est), "exemple : « Estimer le prix de ce bien » ouvre Estimer prérempli (surface, étiquette)", est);
     });
     await finContexte("bureau", page, journal);
     await ctx.close();
@@ -599,6 +641,22 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       await pm.click('#tabs a[data-tab="estimer"]');
       await attendre(pm, () => location.hash.startsWith("#/estimer") && document.body.dataset.view === "estimer");
       verifier(await pm.getAttribute("#navBtn", "aria-expanded") === "false" && await pm.isHidden("#tabs"), "mobile : lien du menu suivi, menu refermé");
+      // Retour à l'accueil (le menu a mené à Estimer) pour les résultats de l'exemple.
+      await pm.goto(base + "index.html#/dpe");
+      await pm.waitForSelector("#accExBtn", { state: "visible", timeout: DELAI });
+      // Résultats de l'exemple en 390 px : lignes du tableau en cartes, sans défilement horizontal, actions d'au moins 44 px.
+      await pm.click("#accExBtn");
+      await pm.waitForSelector("#res tbody tr[data-num]", { timeout: DELAI });
+      const res = await pm.evaluate(() => {
+        const tr = document.querySelector("#res tbody tr[data-num]"), carre = tr.querySelector(".dpe-e .lbl").getBoundingClientRect();
+        const cibles = [...document.querySelectorAll("#res tbody a, #res tbody button, #verdict a, #verdict button")].filter(e => e.offsetParent !== null && !e.closest("dd")) // « voir le DPE officiel » du bloc : lien dans le texte (exception WCAG 2.5.8)
+          .map(e => { const r = e.getBoundingClientRect(); return { t: e.textContent.trim().slice(0, 20), w: Math.round(r.width), h: Math.round(r.height) }; });
+        return { deb: document.documentElement.scrollWidth - document.documentElement.clientWidth, entete: getComputedStyle(document.querySelector("#res thead")).display,
+          carte: getComputedStyle(tr).display, carre: Math.round(carre.width), verdict: !document.getElementById("verdict").hidden, petits: cibles.filter(c => c.h < 44 || c.w < 44) };
+      });
+      verifier(res.deb <= 1, "mobile : résultats sans défilement horizontal", `${res.deb} px de trop : ${await pm.evaluate(debordants)}`);
+      verifier(res.entete === "none" && res.carte === "flex" && res.carre >= 56 && res.verdict, "mobile : résultats en cartes (grande classe énergie), bloc « Meilleure correspondance » affiché", JSON.stringify(res));
+      verifier(!res.petits.length, "mobile : actions des résultats et du bloc d'au moins 44 × 44 px", JSON.stringify(res.petits));
       if (!numero) throw new Error("aucun numéro de DPE (recherche en échec)");
       await pm.goto(base + "index.html#/bien/" + encodeURIComponent(numero));
       await attendre(pm, () => !document.getElementById("detail").hidden && document.getElementById("dTitle").textContent.trim() !== "");

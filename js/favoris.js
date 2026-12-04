@@ -274,7 +274,10 @@ function favRefreshButtons() {
   for (const b of $$("button[data-fav]")) {
     const on = FavUI.store.has(b.dataset.fav), adr = b.dataset.adr || "";
     b.setAttribute("aria-pressed", String(on));
-    b.textContent = on ? "★" : "☆";
+    // Bouton avec libellé visible (.ic + .tx, bloc « meilleure correspondance » de js/search.js) ; sinon étoile seule.
+    const ic = b.querySelector(".ic"), tx = b.querySelector(".tx");
+    if (ic && tx) { ic.textContent = on ? "★" : "☆"; tx.textContent = on ? "Retirer des favoris" : "Ajouter aux favoris"; }
+    else b.textContent = on ? "★" : "☆";
     b.setAttribute("aria-label", (on ? "Retirer des favoris" : "Ajouter aux favoris") + (adr ? " : " + adr : ""));
   }
   const d = $("#dFav");

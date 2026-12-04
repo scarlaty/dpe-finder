@@ -171,20 +171,12 @@ tr.best td { background:#f1faf3; }
 .note.red { background:var(--danger-bg); color:var(--danger); }
 #dTitle:focus { outline:none; }
 
-/* --- Mobile : cartes empilées, cibles tactiles >= 44 px --- */
+/* --- Mobile : cibles tactiles >= 44 px (tableau des résultats en cartes : css/resultats.css) --- */
 @media (max-width:700px) {
   .sortbar { display:block; }
   .sortbar[hidden], #res[hidden] { display:none; }
   #map { height:250px; }
   #satmap { height:250px; }
-  .tbl:has(> #res) { overflow-x:visible; } /* seul le tableau des résultats devient cartes ; les autres .tbl défilent en interne */
-  #res,#res tbody, #res tr, #res td { display:block; width:100%; }
-  #res thead { display:none; }
-  #res tr { border:1px solid var(--line); border-radius:var(--radius-card); margin-bottom:12px; padding:8px 14px; background:var(--card); }
-  #res td { display:flex; justify-content:space-between; gap:12px; border:0; padding:4px 0; text-align:right; }
-  #res td::before { content:attr(data-label); color:var(--muted); font-size:14px; font-weight:600; text-align:left; flex:none; }
-  #res td[data-label="Adresse"] { display:block; text-align:left; }
-  #res td[data-label="Adresse"]::before { display:none; }
   .cmp, .kpis { grid-template-columns:1fr; }
   #lbClose { right:4px; }
 }
@@ -194,13 +186,10 @@ tr.best td { background:#f1faf3; }
   #tabs a { padding:10px 14px; }
   #tabs { gap:2px; }
   .sortbtn { min-height:44px; }
-  #res td a { display:inline-block; padding:10px 6px; }
 }
 
 main > * { min-width:0; }
 #mkBody { overflow-x:auto; }
-/* Liens des tableaux (DPE, carte) : cible d'au moins 24 px (WCAG 2.5.8) ; 44 px au toucher (ci-dessus). */
-@media (min-width:701px) and (pointer:fine) { #res td a { display:inline-block; min-height:24px; padding:2px 0; } }
 
 /* --- Fiche : bandeau résumé fixe + sous-onglets --- */
 .dsticky { position:sticky; top:0; z-index:1100; background:var(--card); padding:4px 0 0; margin:-4px 0 12px; border-bottom:1px solid var(--line); }
@@ -404,5 +393,3 @@ label.chk { display:flex; gap:6px; align-items:flex-start; color:var(--ink); mar
 /* Crédits des fonds de carte (Leaflet) : 13 px au moins, comme le reste du texte. */
 .leaflet-container .leaflet-control-attribution { font-size:13px; }
 
-/* Tableau des résultats en grand écran : en-têtes sur deux lignes au besoin et cellules resserrées (police de 14 px sans défilement à 1366 px). */
-@media (min-width:701px) { #res th, #res td { padding:6px 4px; } #res th { white-space:normal; } }
