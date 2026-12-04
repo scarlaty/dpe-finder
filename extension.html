@@ -32,13 +32,13 @@
 <main>
 <p><a href="./">← DPE Finder</a></p>
 <h1>Extension navigateur DPE Finder</h1>
-<p class="doux">Chrome, Edge, Firefox · version <span data-version-extension>0.10.4</span> · paquets générés le
-  <time data-date-paquets>(date inscrite à la publication du site)</time> · page mise à jour le 3 décembre 2026.</p>
+<p class="doux">Chrome, Edge, Firefox · version <span data-version-extension>0.10.5</span> · paquets générés le
+  <time data-date-paquets>(date inscrite à la publication du site)</time> · page mise à jour le 4 décembre 2026.</p>
 
 <nav aria-label="Sur cette page">
   <ul class="sommaire">
     <li><a href="#a-quoi-sert">À quoi sert-elle ?</a></li>
-    <li><a href="#nouveautes">Nouveautés de la 0.10.4</a></li>
+    <li><a href="#nouveautes">Nouveautés de la 0.10.5</a></li>
     <li><a href="#telecharger">Télécharger</a></li>
     <li><a href="#chrome">Chrome</a></li>
     <li><a href="#edge">Edge</a></li>
@@ -86,7 +86,17 @@ quartier IRIS) ; le code INSEE à <code>tabular-api.data.gouv.fr</code> et le t�
 aucun identifiant d'annonce, aucun compte, aucune mesure d'audience. Détails :
 <a href="confidentialite.html">politique de confidentialité de l'extension</a>.</p>
 
-<h2 id="nouveautes">Nouveautés de la 0.10.4</h2>
+<h2 id="nouveautes">Nouveautés de la 0.10.5</h2>
+<ul>
+  <li><b>Panneau affiché sans attendre</b> : l'annonce lue (prix au m², étiquette, alertes) s'affiche dès la lecture de la page,
+    l'historique et la comparaison avec la commune se complètent ensuite. Sous Windows 11, le mode « efficacité » peut figer
+    plusieurs secondes la partie de l'extension qui tourne en arrière-plan : le panneau ne reste plus bloqué sur « Lecture de
+    l'annonce… » (au-delà de 3 s : « L'extension tarde à répondre… », puis la réponse est prise en compte à son arrivée).</li>
+  <li><b>Fourchette de consommation recopiée</b> : une description qui recopie l'échelle du DPE (« classe D, entre 181 et
+    250 kWh/m²/an ») n'est plus lue comme une consommation de 250 ; la recherche des DPE probables utilise alors la plage de la
+    classe. Une valeur exacte écrite ailleurs dans l'annonce reste lue. Même correction pour les émissions (kg CO2/m²/an).</li>
+</ul>
+<h3 id="nouveautes-0-10-4">Version 0.10.4</h3>
 <ul>
   <li><b>Étiquette réelle utilisée partout</b> : pour une annonce « énergie D, GES E », le panneau affiche « D affichée, E réelle
     (GES E) » et retient E pour la comparaison au marché, les badges des résultats, la section « Investir » (alerte de location)
@@ -155,19 +165,19 @@ aucun identifiant d'annonce, aucun compte, aucune mesure d'audience. Détails :
   <section class="carte" aria-labelledby="t-chrome">
     <h3 id="t-chrome">Google Chrome</h3>
     <p>Chrome, Brave et autres navigateurs Chromium récents.</p>
-    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.4.zip" download>Télécharger pour Chrome (v0.10.4, zip)</a>
+    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.5.zip" download>Télécharger pour Chrome (v0.10.5, zip)</a>
     <p><a href="#chrome">Guide d'installation Chrome</a></p>
   </section>
   <section class="carte" aria-labelledby="t-edge">
     <h3 id="t-edge">Microsoft Edge</h3>
     <p>Même paquet que Chrome (Edge repose sur le même moteur).</p>
-    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.4.zip" download>Télécharger pour Edge (v0.10.4, zip)</a>
+    <a class="bouton" href="telechargements/dpe-finder-extension-chrome-0.10.5.zip" download>Télécharger pour Edge (v0.10.5, zip)</a>
     <p><a href="#edge">Guide d'installation Edge</a></p>
   </section>
   <section class="carte" aria-labelledby="t-firefox">
     <h3 id="t-firefox">Mozilla Firefox</h3>
     <p>Firefox 140 ou plus récent ; installation temporaire seulement (voir le guide).</p>
-    <a class="bouton" href="telechargements/dpe-finder-extension-firefox-0.10.4.zip" download>Télécharger pour Firefox (v0.10.4, zip)</a>
+    <a class="bouton" href="telechargements/dpe-finder-extension-firefox-0.10.5.zip" download>Télécharger pour Firefox (v0.10.5, zip)</a>
     <p><a href="#firefox">Guide d'installation Firefox</a></p>
   </section>
 </div>
