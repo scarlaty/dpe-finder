@@ -100,7 +100,7 @@ jobs:
   extension-essai-firefox:
     name: Extension (essai réel Firefox — non bloquant)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20  # attentes cumulées au pire ≈ 14 min (deux lancements de Firefox)
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
