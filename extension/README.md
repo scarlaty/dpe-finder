@@ -211,8 +211,9 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
   de l'essai Chromium : page de fond (`background.scripts`) chargée, hôtes obligatoires accordés à l'installation, panneau et données
   lues (Leboncoin, SeLoger deux formats, PAP), contenu hostile inerte, historique (visite précédente, baisse de prix), DPE probables
   (ADEME simulée), « Retrouver le DPE de ce bien », badges des résultats (Leboncoin, SeLoger), menu, aucune erreur (console des
-  onglets, scripts de contenu, page de fond, menu). 2e lancement : paquet zip au manifeste réel installé comme module temporaire (comme
-  un utilisateur, `about:debugging`) : hôtes obligatoires accordés sans action, facultatifs non accordés, panneau affiché, page de fond
+  onglets, scripts de contenu, page de fond, menu ; la comparaison avec la commune est acceptée sans données si le réseau manque).
+  2e lancement : paquet zip de la copie d'essai avec les autorisations du manifeste réel, installé comme module temporaire (comme un
+  utilisateur, `about:debugging`) : hôtes obligatoires accordés sans action, facultatifs non accordés, panneau affiché, page de fond
   suspendue (délai d'inactivité ramené à 3 s) puis réveillée par une annonce, accès à Leboncoin retiré → « Accorder l'accès » dans le
   menu et plus de panneau. Dans la copie d'essai seulement : scripts d'essai (lecture du Shadow DOM fermé par
   `openOrClosedShadowRoot`, propre aux scripts de contenu de Firefox ; ADEME simulée ; erreurs relevées dans `storage.session`), les

@@ -7,15 +7,19 @@
 //   [FIREFOX=<chemin de firefox.exe>] node scripts/extension/essai-firefox.js [--visible]
 // Copie de l'extension : manifeste Firefox de pack.js (background.scripts), plus, dans la copie seulement (rien dans l'extension
 // livrée) : autorisations facultatives accordées d'avance, script d'essai en tête de la page de fond (ADEME simulée, erreurs
-// relevées dans storage.session), script de contenu d'essai en tête des scripts de contenu (lecture du Shadow DOM fermé par
-// Element.openOrClosedShadowRoot, propre aux scripts de contenu de Firefox ; erreurs relevées) et page vide essai/page.html (stockage
-// et autorisations lus depuis une page de l'extension).
+// relevées dans storage.session, ouverture de la page d'essai), script de contenu d'essai en tête des scripts de contenu (lecture du
+// Shadow DOM fermé par Element.openOrClosedShadowRoot, propre aux scripts de contenu de Firefox ; erreurs relevées), script d'essai en
+// tête du menu (essai/pages.js : erreurs relevées, réponses de permissions.contains comptées) et page vide essai/page.html (stockage
+// et autorisations lus depuis une page de l'extension). Les pages moz-extension:// exigent MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 (positionné
+// pour le Firefox lancé) et ne sont pas navigables par BiDi : ouvertes par l'extension (tabs.create).
 // Vérifie : page de fond chargée, hôtes obligatoires accordés à l'installation, panneau (Leboncoin, SeLoger, PAP) et données lues,
 // historique (visite précédente reconnue, baisse de prix), DPE probables (ADEME simulée), badges des pages de résultats (Leboncoin,
-// SeLoger), menu (annonces listées, aucune demande d'accès), console sans erreur. Puis 2e lancement avec le manifeste Firefox réel
-// (aucune autorisation facultative ajoutée) : hôtes obligatoires accordés, panneau affiché, hôtes facultatifs non accordés.
+// SeLoger), menu (annonces listées, aucune demande d'accès), console sans erreur. Puis 2e lancement : paquet zip de la copie d'essai
+// avec les autorisations du manifeste réel (aucune autorisation facultative ajoutée), installé comme module temporaire : hôtes
+// obligatoires accordés, facultatifs non accordés, panneau affiché, page de fond suspendue (délai d'inactivité ramené à 3 s) puis
+// relancée par une annonce, accès à Leboncoin retiré → « Accorder l'accès » dans le menu, plus de script de contenu sur Leboncoin.
 // Processus : Firefox lancé avec un profil temporaire, fermé (browser.close) puis, au besoin, arrêté de force (processus dont la ligne
-// de commande contient ce profil) ; profil et copie supprimés, même en cas d'échec ou d'interruption (Ctrl+C).
+// de commande contient ce profil) ; profil et copie supprimés, même en cas d'échec ou d'interruption (Ctrl+C, SIGTERM, SIGHUP).
 "use strict";
 const fs = require("node:fs");
 const os = require("node:os");
@@ -77,6 +81,10 @@ const PAGES_ESSAI = `// ESSAI (scripts/extension/essai-firefox.js) : copie d'ess
   console.error = (...a) => { noter(a.map(x => (x && x.stack) || String(x)).join(" ")); err(...a); };
   addEventListener("error", e => noter("erreur : " + e.message + " (" + e.filename + ":" + e.lineno + ")"));
   addEventListener("unhandledrejection", e => noter("promesse rejetée : " + ((e.reason && e.reason.stack) || e.reason)));
+  // Réponses de permissions.contains comptées (window.__essaiContains), une fois traitées par le menu (« Accorder l'accès »)
+  globalThis.__essaiContains = 0;
+  const contient = api.permissions.contains.bind(api.permissions);
+  api.permissions.contains = (...a) => contient(...a).finally(() => setTimeout(() => { globalThis.__essaiContains++; }, 0));
 })();
 `;
 // Script de contenu d'essai (en tête) : sur l'événement « dpef-essai » envoyé par la page (BiDi), lit le panneau et les badges (Shadow
@@ -132,6 +140,7 @@ const CS_ESSAI = `// ESSAI (scripts/extension/essai-firefox.js) : copie d'essai 
 // accorder : autorisations facultatives passées dans host_permissions (Firefox automatisé ne permet pas de valider la boîte de
 // dialogue de permissions.request ; le code les vérifie de la même façon, permissions.contains).
 function copieFirefox({ accorder = true } = {}) {
+  arreterSiInterrompu();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dpef-ff-ext-"));
   fs.cpSync(path.join(RACINE, "extension"), dir, { recursive: true });
   const m = manifestePour("firefox", JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")));
@@ -182,10 +191,13 @@ const supprimer = d => { try { fs.rmSync(d, { recursive: true, force: true, maxR
 
 // Processus Firefox dont la ligne de commande contient le profil temporaire (ceux de l'essai seulement, jamais ceux de l'utilisateur).
 function processusDuProfil(profil) {
+  if (!profil) return [];
   const marque = path.basename(profil);
   if (process.platform === "win32") {
+    // Marque passée par l'environnement (pas d'interpolation dans la commande)
     const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
-      `Get-CimInstance Win32_Process -Filter "Name='firefox.exe'" | Where-Object { $_.CommandLine -like '*${marque}*' } | ForEach-Object { $_.ProcessId }`], { encoding: "utf8" });
+      "Get-CimInstance Win32_Process -Filter \"Name='firefox.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:DPEF_MARQUE) } | ForEach-Object { $_.ProcessId }"],
+      { encoding: "utf8", env: { ...process.env, DPEF_MARQUE: marque } });
     return (r.stdout || "").split(/\s+/).filter(Boolean).map(Number);
   }
   const r = spawnSync("pgrep", ["-f", marque], { encoding: "utf8" });
@@ -197,20 +209,26 @@ class Firefox {
   // suivi.f est renseigné avant le lancement : Firefox fermé par nettoyer() même si le lancement échoue ensuite.
   // extension : { type: "path", path } (dossier) ou { type: "archivePath", path } (paquet zip) ; prefs : préférences ajoutées.
   static async lancer(suivi, extension, prefs = {}) {
+    arreterSiInterrompu();
     const f = suivi.f = new Firefox();
     f.profil = fs.mkdtempSync(path.join(os.tmpdir(), "dpef-ff-profil-"));
     fs.writeFileSync(path.join(f.profil, "user.js"), Object.entries({ ...PREFS, ...prefs }).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join("\n") + "\n");
     const port = await portLibre();
+    arreterSiInterrompu(); // Ctrl+C pendant l'attente : pas de lancement
     f.sortie = "";
     // -wait-for-browser : sous Windows, le processus lancé (« launcher ») attend la fin du navigateur au lieu de rendre la main
     f.proc = spawn(FIREFOX, [...(visible ? [] : ["-headless"]), "-no-remote", "-wait-for-browser", "-profile", f.profil, `--remote-debugging-port=${port}`, "about:blank"],
       { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: "1", MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" } });
     f.proc.stdout.on("data", d => { f.sortie += d; }); f.proc.stderr.on("data", d => { f.sortie += d; });
-    f.proc.on("error", e => { f.sortie += `\n(lancement : ${e.message})`; });
+    let echec = null;
+    f.proc.on("error", e => { echec = `lancement impossible (${FIREFOX}) : ${e.message}`; });
+    f.proc.on("exit", c => { echec = echec || `Firefox arrêté au démarrage (code ${c})`; });
     const t0 = Date.now();
     while (!/WebDriver BiDi listening/.test(f.sortie)) {
+      if (echec) throw new Error(`${echec} ${f.sortie.slice(-500)}`);
       if (Date.now() - t0 > 30000) throw new Error(`Firefox ne répond pas (BiDi) : ${f.sortie.slice(-500)}`);
       await pause(200);
+      arreterSiInterrompu();
     }
     f.ws = new WebSocket(`ws://127.0.0.1:${port}/session`);
     await new Promise((r, j) => { f.ws.onopen = r; f.ws.onerror = () => j(new Error("connexion BiDi impossible")); });
@@ -231,7 +249,7 @@ class Firefox {
       const id = ++this.n;
       const t = setTimeout(() => { if (this.attente.delete(id)) j(new Error(`${method} : pas de réponse en ${ms} ms`)); }, ms);
       this.attente.set(id, { r: v => { clearTimeout(t); r(v); }, j: e => { clearTimeout(t); j(e); } });
-      this.ws.send(JSON.stringify({ id, method, params }));
+      try { this.ws.send(JSON.stringify({ id, method, params })); } catch (e) { this.attente.delete(id); clearTimeout(t); j(e); }
     });
   }
   // Expression évaluée dans le contexte (page ou page de l'extension) : résultat sérialisé en JSON (chaîne) puis relu.
@@ -248,10 +266,13 @@ class Firefox {
   }
   aller(ctx, url) { return this.envoyer("browsingContext.navigate", { context: ctx, url, wait: "complete" }); }
   async fermer() {
+    if (!this.profil) return; // lancement interrompu avant la création du profil
     try { if (this.ws && this.ws.readyState === 1) await this.envoyer("browser.close", {}, 10000); } catch { /* déjà fermé */ }
     try { this.ws && this.ws.close(); } catch { /* idem */ }
+    // Fin du processus lancé (-wait-for-browser : celle du navigateur sous Windows), puis processus restants du profil
+    if (this.proc && this.proc.exitCode === null && this.proc.signalCode === null) await Promise.race([new Promise(r => this.proc.once("exit", r)), pause(10000)]);
     const t0 = Date.now();
-    while (Date.now() - t0 < 10000 && processusDuProfil(this.profil).length) await pause(300);
+    while (Date.now() - t0 < 5000 && processusDuProfil(this.profil).length) await pause(300);
     const restants = processusDuProfil(this.profil);
     if (restants.length) { console.log(`    (${restants.length} processus Firefox de l'essai arrêtés de force)`); tuer(restants); await pause(1000); }
     try { this.proc.kill(); } catch { /* déjà arrêté */ }
@@ -285,7 +306,7 @@ const pourId = (badges, id) => badges.filter(b => b.href && b.href.includes(id))
 async function intercepterPortails(f, requetes) {
   await f.envoyer("session.subscribe", { events: ["network.beforeRequestSent", "log.entryAdded"] });
   await f.envoyer("network.addIntercept", { phases: ["beforeRequestSent"],
-    urlPatterns: ["www.leboncoin.fr", "www.seloger.com", "www.pap.fr"].map(hostname => ({ type: "pattern", protocol: "https", hostname })) });
+    urlPatterns: ["www.leboncoin.fr", "www.seloger.com", "www.pap.fr", "leboncoin.fr", "seloger.com", "pap.fr"].map(hostname => ({ type: "pattern", protocol: "https", hostname })) });
   f.ecouteurs.push((m, p) => {
     if (m !== "network.beforeRequestSent" || !p.isBlocked) return;
     const u = new URL(p.request.url), fn = PAGES[u.pathname], doc = p.request.destination === "document" || p.navigation;
@@ -316,6 +337,16 @@ async function nouvelOnglet(f, avant, ms = ATTENTE) {
   }
   return null;
 }
+// « Accorder l'accès » du menu (#autorisation, masqué au départ, affiché selon la réponse de permissions.contains) : état lu une fois
+// la liste affichée et cette réponse traitée (compteur de essai/pages.js) ; null si l'un ou l'autre manque après 10 s.
+async function autorisationMenu(f, pop) {
+  for (let i = 0; i < 50; i++) {
+    const v = await f.evaluer(pop, () => document.querySelector("#liste li") && window.__essaiContains > 0 ? document.querySelector("#autorisation").hidden : null).catch(() => null);
+    if (v !== null) return v;
+    await pause(200);
+  }
+  return null;
+}
 // Page de l'extension (essai/page.html) : stockage, autorisations, journaux de la copie d'essai.
 const dansExtension = (f, ctxExt, fn, ...args) => f.evaluer(ctxExt, fn, ...args);
 // Onglet dont l'adresse est url (pages de l'extension : ouvertes par l'extension, BiDi refusant d'y naviguer).
@@ -336,9 +367,32 @@ async function ongletExtension(f, ext, chemin) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-let enCours = []; // { f, dirExt, paquet } à nettoyer (y compris sur Ctrl+C)
-async function nettoyer() { for (const { f, dirExt, paquet } of enCours.splice(0)) { if (f) await f.fermer(); if (dirExt) supprimer(dirExt); if (paquet) supprimer(paquet); } }
-process.on("SIGINT", () => { nettoyer().finally(() => process.exit(130)); });
+// Nettoyage : Firefox fermés, copies, paquets et profils supprimés. Appels mis en file (un Ctrl+C pendant le nettoyage de fin d'étape
+// attend celui-ci) ; chaque entrée nettoyée même si une autre échoue.
+const enCours = []; // { f, dirExt, paquet } à nettoyer (y compris sur Ctrl+C)
+let fileNettoyage = Promise.resolve();
+function nettoyer() {
+  fileNettoyage = fileNettoyage.then(async () => {
+    for (const { f, dirExt, paquet } of enCours.splice(0)) {
+      try { if (f) await f.fermer(); } catch (e) { console.log(`    (fermeture de Firefox : ${e.message})`); }
+      if (dirExt) supprimer(dirExt);
+      if (paquet) supprimer(paquet);
+    }
+  });
+  return fileNettoyage;
+}
+// Interruption (Ctrl+C, fermeture de la console) : plus aucun lancement ni copie (arreterSiInterrompu), nettoyage attendu puis sortie.
+let interrompu = false;
+class Interruption extends Error {}
+function arreterSiInterrompu() { if (interrompu) throw new Interruption("essai interrompu"); }
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(sig, () => {
+    if (interrompu) return console.log("    (nettoyage en cours…)");
+    interrompu = true;
+    console.log(`\n${sig} : fermeture de Firefox et nettoyage…`);
+    nettoyer().finally(() => process.exit(130));
+  });
+}
 
 async function essaiPrincipal() {
   const dirExt = copieFirefox();
@@ -388,6 +442,7 @@ async function essaiPrincipal() {
     verifier(!!p && /\d[\d ]* €\/m²/.test(p.texte), "Leboncoin : prix au m² affiché", p && p.texte.slice(0, 300));
     verifier(!!p && /Baisse de 15 100 €/.test(p.texte), "historique : visite précédente reconnue, baisse de prix", p && p.texte);
     verifier(!!p && (/vs médiane commune/.test(p.texte) || /Trop peu de ventes|Pas de données/.test(p.texte)), "Leboncoin : comparaison avec la commune (geo.api.gouv.fr, données du site)", p && p.texte.match(/Prix au m² et ventes[^]*?Historique/)?.[0]);
+    if (p && !/vs médiane commune/.test(p.texte)) console.log("    (comparaison avec la commune : pas de données — réseau, ou trop peu de ventes)");
     verifier(!!p && p.boutons.includes("Retrouver le DPE de ce bien"), "bouton « Retrouver le DPE de ce bien »");
     const h1 = await dansExtension(f, ext, async () => (await browser.storage.local.get("historique")).historique.annonces["lbc:3000000001"]);
     verifier(!!h1 && h1.prix.length === 2 && h1.prix[1].p === 249900 && h1.der !== "2026-10-01", "stockage : 2e visite enregistrée (deux prix)", JSON.stringify(h1 && h1.prix));
@@ -468,9 +523,7 @@ async function essaiPrincipal() {
     }
     verifier(!!menu && menu.n === 4, "menu : 4 annonces listées", JSON.stringify(menu).slice(0, 300));
     verifier(!!menu && /−15 100 €/.test(menu.texte || ""), "menu : baisse affichée");
-    // « Accorder l'accès » masqué au départ, affiché au besoin à la réponse de permissions.contains (après la liste) : relu plus tard
-    await pause(1500);
-    const autorisation = await f.evaluer(pop, () => document.querySelector("#autorisation").hidden).catch(() => null);
+    const autorisation = await autorisationMenu(f, pop);
     verifier(autorisation === true, "menu : aucune demande d'accès (« Accorder l'accès » masqué)");
 
     // 7. Erreurs : console des onglets (BiDi), scripts de contenu, page de fond et menu (journaux de la copie d'essai)
@@ -503,10 +556,10 @@ const DELAI_INACTIVITE = 3000;
 async function essaiManifesteReel() {
   const dirExt = copieFirefox({ accorder: false });
   const paquet = path.join(dirExt, "..", `${path.basename(dirExt)}.zip`);
-  fs.writeFileSync(paquet, zip(lister(dirExt).map(nom => ({ nom, donnees: fs.readFileSync(path.join(dirExt, ...nom.split("/"))) }))));
   const suivi = { f: null, dirExt, paquet };
   enCours.push(suivi);
   try {
+    fs.writeFileSync(paquet, zip(lister(dirExt).map(nom => ({ nom, donnees: fs.readFileSync(path.join(dirExt, ...nom.split("/"))) }))));
     const f = await Firefox.lancer(suivi, { type: "archivePath", path: paquet }, { "extensions.background.idle.timeout": DELAI_INACTIVITE });
     await intercepterPortails(f, []);
     const ext = await ongletOuvert(f, `${BASE_EXT}essai/page.html`);
@@ -525,35 +578,32 @@ async function essaiManifesteReel() {
     const nAdeme = await dansExtension(f, ext, async () => ((await browser.storage.session.get("essaiAdeme")).essaiAdeme || []).length);
     verifier(nAdeme === 0, "manifeste réel : aucune requête vers l'ADEME sans autorisation");
     // Page de fond suspendue puis réveillée : annonce rechargée après le délai d'inactivité, historique reçu (2e visite du jour)
-    const demarrages = async () => ((await dansExtension(f, ext, async () => (await browser.storage.session.get("essaiDemarrages")).essaiDemarrages)) || []).length;
-    const d0 = await demarrages();
+    // (runtime.onSuspend ne peut rien écrire de façon fiable : la suspension est déduite d'un redémarrage survenu après la navigation,
+    // aucun n'ayant eu lieu pendant l'inactivité qui la précède)
+    const demarrages = async () => (await dansExtension(f, ext, async () => (await browser.storage.session.get("essaiDemarrages")).essaiDemarrages)) || [];
+    const d0 = (await demarrages()).length;
     await pause(DELAI_INACTIVITE + 4000);
+    const d0bis = (await demarrages()).length;
+    const tNav = Date.now();
     await f.aller(p, "https://www.leboncoin.fr/ad/ventes_immobilieres/3000000001");
     r = await attendre(f, p, x => pan(x) && /249 900 €/.test(pan(x).texte) && histoFini(pan(x)) && marcheFini(pan(x)));
     const d1 = await demarrages();
-    verifier(d1 > d0 && !!pan(r) && histoFini(pan(r)) && marcheFini(pan(r)), "page de fond suspendue puis relancée par l'annonce : historique et comparaison affichés",
-      `démarrages ${d0} → ${d1} ; ${pan(r) && pan(r).texte.slice(0, 300)}`);
+    verifier(d0bis === d0 && d1.length > d0 && d1[d1.length - 1] >= tNav && !!pan(r) && histoFini(pan(r)) && marcheFini(pan(r)),
+      "page de fond suspendue, relancée par l'annonce : historique et comparaison affichés",
+      `démarrages ${d0} → ${d0bis} → ${d1.length} (dernier ${d1[d1.length - 1] - tNav} ms après la navigation) ; ${pan(r) && pan(r).texte.slice(0, 300)}`);
     const pop = await ongletExtension(f, ext, "popup/popup.html");
-    // « Accorder l'accès » (#autorisation, masqué au départ) : affiché ou non après la liste, à la réponse de permissions.contains.
-    // masque : valeur attendue de hidden, relue jusqu'à 10 s ; true : relue encore après 1,5 s (réponse tardive qui l'afficherait).
-    const menu = async masque => {
-      let v = null;
-      for (let i = 0; i < 50 && v !== masque; i++) {
-        v = await f.evaluer(pop, () => document.querySelector("#liste li") ? document.querySelector("#autorisation").hidden : null).catch(() => null);
-        if (v !== masque) await pause(200);
-      }
-      if (v === true) { await pause(1500); v = await f.evaluer(pop, () => document.querySelector("#autorisation").hidden).catch(() => null); }
-      return v;
-    };
-    verifier(await menu(true) === true, "manifeste réel : menu sans « Accorder l'accès »");
+    verifier(await autorisationMenu(f, pop) === true, "manifeste réel : menu sans « Accorder l'accès »");
     // Accès à Leboncoin retiré par l'utilisateur : menu « Accorder l'accès », plus de script de contenu sur Leboncoin
     const retire = await dansExtension(f, ext, () => browser.permissions.remove({ origins: ["https://www.leboncoin.fr/*"] }));
     await f.envoyer("browsingContext.reload", { context: pop, wait: "complete" });
-    verifier(retire === true && await menu(false) === false, "accès à Leboncoin retiré : le menu propose « Accorder l'accès »");
+    verifier(retire === true && await autorisationMenu(f, pop) === false, "accès à Leboncoin retiré : le menu propose « Accorder l'accès »");
     await f.aller(p, "https://www.leboncoin.fr/ad/ventes_immobilieres/3000000001");
     await pause(3000);
-    const hote = await f.evaluer(p, () => !!document.querySelector("dpe-finder-panneau"));
-    verifier(hote === false, "accès à Leboncoin retiré : pas de panneau (script de contenu non injecté)");
+    // Page bien servie (fixture), sans hôte du panneau, et aucun script de contenu de l'extension (essai/cs.js ne répond pas)
+    const etatPage = await f.evaluer(p, () => ({ titre: document.title, hote: !!document.querySelector("dpe-finder-panneau") }));
+    const repCS = await essaiCS(f, p, { t: "lire" });
+    verifier(/58 m² Vouvray/.test(etatPage.titre) && !etatPage.hote && repCS === null, "accès à Leboncoin retiré : pas de panneau (script de contenu non injecté)",
+      `${JSON.stringify(etatPage)} ${JSON.stringify(repCS)}`);
   } catch (e) {
     verifier(false, "déroulement de l'essai (manifeste réel)", e.stack || String(e));
   } finally {
@@ -562,8 +612,16 @@ async function essaiManifesteReel() {
 }
 
 (async () => {
-  await essaiPrincipal();
-  await essaiManifesteReel();
+  if (typeof WebSocket !== "function") { console.error("WebSocket global absent : Node 22 ou plus requis."); process.exit(1); }
+  try {
+    await essaiPrincipal();
+    arreterSiInterrompu();
+    await essaiManifesteReel();
+    arreterSiInterrompu();
+  } catch (e) {
+    if (e instanceof Interruption) return; // sortie par le gestionnaire du signal, une fois le nettoyage terminé
+    throw e;
+  }
   console.log(`\n${ok.length} vérifications réussies, ${ko.length} en échec.`);
   process.exit(ko.length ? 1 : 0);
 })();
