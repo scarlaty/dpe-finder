@@ -95,7 +95,7 @@ window.addEventListener("resize", dtabsMaj);
 $("#dTabsWrap")?.addEventListener("click", e => {
   const b = e.target.closest(".dtabs-fl"); if (!b) return;
   const t = $("#dTabs");
-  t.scrollBy({ left:(b.classList.contains("g") ? -1 : 1) * Math.max(120, t.clientWidth * 0.7), behavior:"smooth" });
+  t.scrollBy({ left:(b.classList.contains("g") ? -1 : 1) * Math.max(120, t.clientWidth * 0.7), behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); // mouvement réduit respecté
 });
 // Le focus quitte la liste d'onglets : le tabindex 0 revient à l'onglet actif.
 $("#dTabs").addEventListener("focusout", e => {

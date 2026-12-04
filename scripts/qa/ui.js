@@ -47,7 +47,7 @@ function verifier(cond, quoi, detail = "") {
 // ---------- Serveur HTTP local (fichiers du dépôt ; data/communes depuis les fixtures) ----------
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".csv": "text/csv; charset=utf-8",
-  ".webmanifest": "application/manifest+json", ".txt": "text/plain; charset=utf-8" };
+  ".webmanifest": "application/manifest+json", ".txt": "text/plain; charset=utf-8", ".woff2": "font/woff2" };
 function fichierLocal(chemin) {
   const rel = decodeURIComponent(chemin.split("?")[0]).replace(/^\/+/, "") || "index.html";
   const base = rel.startsWith("data/communes/") ? path.join(FX, "communes") : RACINE;

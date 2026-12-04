@@ -247,9 +247,9 @@ function immStyle() {
 .imm-bars { display:grid; grid-template-columns:auto 1fr auto; gap:4px 8px; align-items:center; margin:8px 0; }
 .imm-track { background:var(--bg); border-radius:4px; height:18px; overflow:hidden; border:1px solid var(--line); }
 .imm-bar { height:100%; min-width:0; }
-.imm-n { font-variant-numeric:tabular-nums; font-size:12px; color:var(--muted); min-width:64px; }
+.imm-n { font-variant-numeric:tabular-nums; font-size:14px; color:var(--muted); min-width:64px; }
 .imm-bars .me { outline:2px solid var(--accent); border-radius:4px; }
-.imm tr.imm-cur td { background:#e3edff; }
+.imm tr.imm-cur td { background:var(--accent-soft, #eaf0fb); }
 .imm details { margin:6px 0; border:1px solid var(--line); border-radius:8px; padding:6px 10px; }
 .imm summary { cursor:pointer; font-weight:600; }
 .imm .imm-retry { width:auto; padding:4px 12px; margin-left:8px; }

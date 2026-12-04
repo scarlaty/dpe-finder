@@ -164,7 +164,7 @@ function histStyle() {
     + ".hist-item:before { content:''; position:absolute; left:-21px; top:9px; width:10px; height:10px; border-radius:50%; background:var(--card); border:2px solid var(--muted); }"
     + ".hist-item.cur:before { background:var(--accent); border-color:var(--accent); }"
     + ".hist-item .d { font-weight:600; }"
-    + ".hist-item .m { color:var(--muted); font-size:12px; }"
+    + ".hist-item .m { color:var(--muted); font-size:14px; }"
     + ".hist-alert { border:2px solid #eb8235; background:#fff7ed; border-radius:8px; padding:10px 12px; margin:0 0 10px; }"
     + ".hist-alert b { display:block; margin-bottom:2px; }"
     + ".hist-h { margin:12px 0 4px; font-size:13px; color:var(--muted); font-weight:600; }"

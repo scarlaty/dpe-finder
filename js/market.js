@@ -474,7 +474,7 @@ function renderMarket({ token, r, ll, R, typeLabel, idx, index, idxErr, all, com
     const m = markers[tr.dataset.i];
     tr.addEventListener("mouseenter", () => m.setStyle({ radius:10 }).bringToFront());
     tr.addEventListener("mouseleave", () => m.setStyle({ radius:list[tr.dataset.i].prob ? 8 : 5 }));
-    const focusSale = () => { map.setView(m.getLatLng(), 19); m.openTooltip(); $("#map").scrollIntoView({ behavior:"smooth" }); };
+    const focusSale = () => { map.setView(m.getLatLng(), 19); m.openTooltip(); $("#map").scrollIntoView({ behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
     tr.addEventListener("click", focusSale);
     tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); focusSale(); } });
   });

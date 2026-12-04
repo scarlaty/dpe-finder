@@ -3,12 +3,12 @@
 #invView .inv-form fieldset { margin:0 0 12px; min-width:0; }
 #invView .row > div { min-width:0; }
 #invView .inv-ac { position:relative; }
-#invView #invComList { position:absolute; z-index:20; left:0; right:0; margin:2px 0 0; padding:0; list-style:none; background:var(--card); border:1px solid var(--line); border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,.12); max-height:260px; overflow-y:auto; }
+#invView #invComList { position:absolute; z-index:20; left:0; right:0; margin:2px 0 0; padding:0; list-style:none; background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow-pop); max-height:260px; overflow-y:auto; }
 #invView #invComList[hidden] { display:none; }
 #invView #invComList li { padding:8px 10px; cursor:pointer; }
-#invView #invComList li[aria-selected="true"], #invView #invComList li:hover { background:#e3edff; }
+#invView #invComList li[aria-selected="true"], #invView #invComList li:hover { background:var(--accent-soft); }
 #invView .inv-warn { border-left:3px solid #eb8235; background:#fff6ec; padding:6px 10px; border-radius:4px; margin:8px 0; font-size:13px; }
-#invView .inv-alert { border:1px solid #f0b40f; background:#fffbe6; border-radius:6px; padding:8px 12px; margin:10px 0; font-size:13px; }
+#invView .inv-alert { border:1px solid var(--dpe-e); background:#fffbe6; border-radius:var(--radius); padding:8px 12px; margin:10px 0; font-size:13px; }
 #invView .inv-alert.interdit, #invView .inv-alert.bientot { border-color:#d7221f; background:#fff1f0; }
 #invView .inv-repere { margin:0 0 8px; padding-left:18px; }
 #invView .inv-mentions { padding-left:18px; margin:14px 0 0; }
@@ -17,7 +17,7 @@
 .inv-fiche h3 { margin:0 0 6px; font-size:14px; }
 .inv-fiche p { margin:4px 0; }
 .inv-fiche .inv-warn { border-left:3px solid #eb8235; background:#fff6ec; padding:6px 10px; border-radius:4px; font-size:13px; }
-.inv-fiche .inv-alert { border:1px solid #f0b40f; background:#fffbe6; border-radius:6px; padding:6px 10px; font-size:13px; }
+.inv-fiche .inv-alert { border:1px solid var(--dpe-e); background:#fffbe6; border-radius:var(--radius); padding:6px 10px; font-size:13px; }
 .inv-fiche .inv-alert.interdit, .inv-fiche .inv-alert.bientot { border-color:#d7221f; background:#fff1f0; }
 .inv-fiche .inv-retry { width:auto; padding:6px 12px; }
 @media screen and (max-width:700px){
@@ -38,5 +38,5 @@
 @media screen and (max-width:700px) {
   #invView .row { grid-template-columns:minmax(0,1fr); }
 }
-#invView .inv-badge { display:inline-block; font-weight:600; font-size:12px; padding:2px 8px; border-radius:10px; background:#fff1f0; color:#9b1c1a; border:1px solid #d7221f; }
+#invView .inv-badge { display:inline-block; font-weight:600; font-size:13px; padding:2px 8px; border-radius:10px; background:#fff1f0; color:#9b1c1a; border:1px solid #d7221f; }
 #invView .inv-badge.ignore { background:#d7221f; color:#fff; }

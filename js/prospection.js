@@ -321,7 +321,7 @@ if (typeof module !== "undefined") module.exports = { PRO_JOURS, PRO_CAP, PRO_PA
 // ---------------------------------------------------------------------------
 // Interface (navigateur uniquement)
 // ---------------------------------------------------------------------------
-const PRO_COLORS = { A: "#007a55", B: "#52b153", C: "#78bd76", D: "#f4e70f", E: "#f0b40f", F: "#eb8235", G: "#d7221f", "?": "#8a94a3" };
+const PRO_COLORS = { A: "#009c6d", B: "#52b153", C: "#a5cc74", D: "#f4e70f", E: "#f0b50f", F: "#eb8235", G: "#d7221f", "?": "#8a94a3" };
 const PRO = { pts: [], needFit: false, pendingTouch: null, token: 0, countToken: 0, cur: null, state: null, map: null, layer: null, store: null, counts: {}, busy: false, combo: null };
 
 if (typeof document !== "undefined") {
