@@ -76,10 +76,29 @@ function extDomPret(f) {
   document.addEventListener("DOMContentLoaded", une);
 }
 
-const EXT_LIB_SOURCE = { json: "données de la page", jsonld: "données structurées", dom: "affichage", texte: "texte de l'annonce" };
+// Préférences d'affichage (panneau replié, section « Investir » ouverte) lues directement dans storage.local, clé « prefs » seule :
+// pas d'aller-retour au service worker, qui peut être figé plusieurs secondes (Windows 11 : processus de l'extension en mode
+// « efficacité », EcoQoS ; gels de 8 à 11 s observés) alors que l'affichage en dépend. Mêmes valeurs par défaut que le message
+// « prefs » de bg.js, seul à les écrire. null si le stockage est indisponible (extension rechargée) ou muet au-delà de 1 s.
+function extLirePrefs() {
+  return new Promise(res => {
+    try {
+      setTimeout(() => res(null), 1000);
+      const api = globalThis.browser ?? globalThis.chrome;
+      Promise.resolve(api.storage.local.get("prefs")).then(r => {
+        const p = r && r.prefs && typeof r.prefs === "object" ? r.prefs : {};
+        res({ replie: !!p.replie, badges: p.badges !== false, investir: !!p.investir });
+      }, () => res(null));
+    } catch { res(null); }
+  });
+}
+
+const EXT_LIB_SOURCE ={ json: "données de la page", jsonld: "données structurées", dom: "affichage", texte: "texte de l'annonce" };
 const extPct = v => (v >= 0 ? "" : "−") + Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %";
 const extJ = n => n <= 0 ? "aujourd'hui" : n === 1 ? "1 jour" : `${n} jours`;
-const EXT_SANS_CP = "Code postal non lu sur l'annonce : recherche du DPE impossible depuis le panneau.";
+// Réponse du service worker attendue depuis plus de 3 s (service worker figé : Windows 11, mode « efficacité ») : affichée à son arrivée
+const EXT_LENT = "L'extension tarde à répondre (économie d'énergie du système ?) : affiché dès sa réponse.";
+const EXT_SANS_CP ="Code postal non lu sur l'annonce : recherche du DPE impossible depuis le panneau.";
 const extNb = v => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }).replace(/[  ]/g, " ");
 
 const ExtPanneau = {
@@ -100,7 +119,8 @@ const ExtPanneau = {
     document.documentElement.append(this.hote);
   },
   retirer() { if (this.hote) this.hote.remove(); this.hote = null; this.racine = null; this.boite = null; },
-  // vue : { annonce, lecture, histo, marche, message }
+  // vue : { annonce, lecture, histo, marche, message } ; histo et marche { attente: true[, lent: true] } : réponse du service worker
+  // attendue (lent : plus de 3 s, content/detect.js), la suite s'affiche à son arrivée.
   rendre(vue, actions) {
     this.monter();
     const b = this.boite;
@@ -177,7 +197,7 @@ const ExtPanneau = {
     const out = [extH("h3", null, "Prix au m² et ventes DVF")];
     const zone = extH("div", { "aria-live": "polite" });
     out.push(zone);
-    if (!m) { zone.append(extH("p", { class: "h" }, "Chargement des ventes DVF de la commune…")); return out; }
+    if (!m || m.attente) { zone.append(extH("p", { class: "h" }, "Chargement des ventes DVF de la commune…", m && m.lent ? ` ${EXT_LENT}` : "")); return out; }
     if (m.erreur) { zone.append(extH("p", { class: "h" }, m.message || m.erreur)); return out; }
     const r = m.resultat;
     if (!r || r.statut === "impossible") { zone.append(extH("p", { class: "h" }, r ? r.message : "Comparaison impossible.")); return out; }
@@ -217,6 +237,7 @@ const ExtPanneau = {
   blocHisto(a, h, actions) {
     const out = [extH("h3", null, "Historique (vu sur cet ordinateur)")];
     if (!h) { out.push(extH("p", { class: "h" }, "Historique indisponible.")); return out; }
+    if (h.attente) { out.push(extH("p", { class: "h" }, "Chargement de l'historique…", h.lent ? ` ${EXT_LENT}` : "")); return out; }
     if (h.erreur) { out.push(extH("p", { class: "h" }, "Historique indisponible : " + h.erreur)); return out; }
     const s = h.resume, e = h.entree;
     if (s.enLigneJours != null)

@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
-// Script de contenu principal : détecte une page d'annonce (Leboncoin, SeLoger, PAP), lit la page affichée, enregistre la vue (service
-// worker), affiche le panneau puis la comparaison avec la commune.
+// Script de contenu principal : détecte une page d'annonce (Leboncoin, SeLoger, PAP), lit la page affichée et affiche aussitôt le
+// panneau (sans attendre le service worker), puis enregistre la vue (service worker : historique) et ajoute la comparaison avec la commune.
 // Navigation interne (SPA) : message « url » du service worker (tabs.onUpdated), popstate, changement de <title>, et vérification de
 // l'URL chaque seconde ; anti-rebond ; le panneau est refait quand l'id d'annonce change. Aucune requête vers le portail.
 // ---------------------------------------------------------------------------
@@ -21,6 +21,12 @@
     try { api.runtime.sendMessage(msg).then(res, () => res(null)); }
     catch { res(null); }
   });
+  // Le service worker peut être figé plusieurs secondes (Windows 11 : processus de l'extension en mode « efficacité », EcoQoS ; gels
+  // de 8 à 11 s observés). L'affichage de l'annonce n'en dépend pas : préférences lues dans le stockage (extLirePrefs), annonce
+  // rendue dès sa lecture. Une réponse attendue plus de DELAI_SW ms fait passer la partie concernée à l'état « lent » (lent()), sans
+  // abandonner l'attente : la réponse tardive est prise en compte (message envoyé une seule fois : la vue n'est jamais comptée deux fois).
+  const DELAI_SW = 3000;
+  const suivre = (p, lent) => { const t = setTimeout(lent, DELAI_SW); return p.then(r => { clearTimeout(t); return r; }); };
 
   // Blocs de la page propres à l'annonce (titre, description, localisation, critères) : le texte n'est jamais lu dans toute la page,
   // qui contient aussi les annonces « similaires » et leurs DPE.
@@ -55,8 +61,11 @@
   // Empreinte de l'affichage : tant qu'elle est celle de l'annonce lue précédemment, l'affichage n'a pas encore changé.
   const signature = inst => JSON.stringify([inst.criteres, inst.prixTexte, inst.titre, inst.texteVisible.slice(0, 2000)]);
 
+  // Repli choisi sur cette page, tant que le service worker (seul à écrire les préférences) ne l'a pas enregistré : une annonce
+  // suivante (navigation interne) le garde même si le stockage, relu à chaque analyse, est encore à l'ancienne valeur.
+  let replieLocal = null;
   const actions = {
-    replier: v => { envoyer({ t: "prefs", set: { replie: v } }); },
+    replier: v => { replieLocal = v; envoyer({ t: "prefs", set: { replie: v } }).then(r => { if (r && replieLocal === v) replieLocal = null; }); },
     fermer: () => { fermee = cleAffichee; ExtPanneau.retirer(); },
     ouvrir: url => { envoyer({ t: "ouvrir", url }); },
     relire: () => { cleAffichee = null; analyser(); },
@@ -111,9 +120,9 @@
       if (!ok && tok === jeton && cleAffichee === cle) cleAffichee = null;
       return ok;
     };
-    const prefs = await envoyer({ t: "prefs" });
+    const prefs = await extLirePrefs(); // stockage, pas le service worker : « Lecture de l'annonce… » affiché sans l'attendre
     if (!valide()) return;
-    ExtPanneau.replie = !!(prefs && prefs.replie);
+    ExtPanneau.replie = replieLocal ?? !!(prefs && prefs.replie);
     const vue = { annonce: null, message: "Lecture de l'annonce…" };
     ExtPanneau.rendre(vue, actions);
     // innerText dépend des styles : à l'état « interactive », des feuilles de style peuvent être encore en chargement (connexion
@@ -147,19 +156,25 @@
     const { description, lat, lng, inseeIndice, precPos, ...transmis } = a;
     const pos = extPosApprox(a); // position arrondie (≈ 100 m), seulement si le portail la donne à la rue près : écart annonce / vente DVF
     if (pos) transmis.pos = pos;
-    vue.annonce = a; vue.lecture = lu;
+    vue.annonce = a; vue.lecture = lu; vue.histo = { attente: true };
     vueCourante = vue; opsCourantes = { valide, rendre: () => ExtPanneau.rendre(vue, actions) };
+    // Rendu (et remontage, si la page a retiré le panneau) sauf si l'utilisateur l'a masqué (×) pour cette annonce entre-temps
+    const afficher = () => { if (fermee !== cle) ExtPanneau.rendre(vue, actions); };
+    // Annonce affichée dès sa lecture (prix, surface, prix au m², boutons vers le site) : l'historique et la commune suivent.
+    afficher();
     // Adaptateur dégradé : compteur local par portail (service worker), rien n'est envoyé ailleurs
-    const histo = await envoyer({ t: "vu", annonce: transmis, ...(lu.degrade ? { degrade: true } : {}) });
+    const histo = await suivre(envoyer({ t: "vu", annonce: transmis, ...(lu.degrade ? { degrade: true } : {}) }),
+      () => { if (valide() && vue.histo && vue.histo.attente) { vue.histo = { attente: true, lent: true }; afficher(); } });
     if (!valide()) return;
     vue.histo = histo && !histo.erreur ? histo : { erreur: (histo && histo.erreur) || "stockage indisponible" };
     // DPE officiels probables (content/dpe.js) : demandés au service worker sans attendre la comparaison avec la commune.
     if (typeof ExtDpe !== "undefined") ExtDpe.demarrer(vue, { valide, rendre: () => ExtPanneau.rendre(vue, actions) });
-    ExtPanneau.rendre(vue, actions);
+    afficher();
     // cleHisto : clé de l'entrée enregistrée (code INSEE validé gardé dans l'historique). Elle peut différer de la clé de l'URL :
-    // SeLoger ancien format (id de l'URL ≠ référence du JSON, qui sert de clé).
+    // SeLoger ancien format (id de l'URL ≠ référence du JSON, qui sert de clé). « marche » part donc après la réponse à « vu ».
     const cleHisto = vue.histo && vue.histo.entree && typeof vue.histo.entree.cle === "string" ? vue.histo.entree.cle : `${a.site}:${a.id}`;
-    const m = await envoyer({ t: "marche", annonce: { cp: a.cp, ville: a.ville, insee: inseeIndice }, cle: cleHisto });
+    const m = await suivre(envoyer({ t: "marche", annonce: { cp: a.cp, ville: a.ville, insee: inseeIndice }, cle: cleHisto }),
+      () => { if (valide() && !vue.marche) { vue.marche = { attente: true, lent: true }; afficher(); } });
     if (!valide()) return;
     if (!m) vue.marche = { erreur: "indisponible", message: "Données de la commune indisponibles." };
     else if (m.erreur) vue.marche = m;
@@ -170,7 +185,7 @@
     }
     // Section « Investir » (content/investir.js) : prête une fois la commune identifiée (ou non).
     if (typeof ExtInvestir !== "undefined") ExtInvestir.demarrer(vue, { valide, rendre: () => ExtPanneau.rendre(vue, actions) });
-    ExtPanneau.rendre(vue, actions);
+    afficher();
     // Panneau masqué (×) pendant la recherche du quartier : il ne réapparaît pas
     const rerendre = () => { if (ExtPanneau.hote && ExtPanneau.hote.isConnected) ExtPanneau.rendre(vue, actions); };
     await quartier(vue, valide, rerendre);
