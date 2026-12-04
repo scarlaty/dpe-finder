@@ -108,7 +108,10 @@ test("fourchette de consommation ou d'émissions (échelle du DPE recopiée) : p
     "consommation de 181 kWh/m² à 250 kWh/m², classe D", "Classe D 181-250 kWh/m²/an", "Classe D : 181 – 250 kWhEP/m².an",
     "GES : E entre 51 et 70 kgéqCO2/m²/an", "Émissions de 51 kg CO2/m² à 70 kg CO2/m²", "Classe énergie D (181) à 250 kWh/m²/an",
     "DPE : D (181)-250 kWh/m²/an", "GES : E (51) à 70 kg CO2/m²/an", "Consommation : entre 181 kWh/m²/an à 250 kWh/m²/an",
-    "DPE classe F 331-420 kWh/m²/an"])
+    "DPE classe F 331-420 kWh/m²/an", "Conso : 181 à 250 kWh/m²/an", "Conso. 181 à 250 kWh/m²/an",
+    "Consommation annuelle de 181 à 250 kWh/m²/an", "Consommation d'énergie primaire de 181 à 250 kWh/m²/an",
+    "Étiquette D, de 181 à 250 kWh/m²/an", "Bien de classe D, soit 181 à 250 kWh/m²/an", "de 181 à 250 kWh/m²/an",
+    "181 à 250 kWh/m²/an", "181 - 250 kWh/m²/an", "Émissions annuelles 51 à 70 kg CO2/m²/an", "DPE : D (181) à 250"])
     assert.deepEqual(v(s), [undefined, undefined], s);
   assert.deepEqual(parseAnnonce("DPE : D (consommation entre 181 et 250 kWh/m²/an), GES : C").values.etiq, "D");
   // Valeur exacte
@@ -131,7 +134,9 @@ test("fourchette de consommation ou d'émissions (échelle du DPE recopiée) : p
     ["Bilan : 150 - 230 kWh/m²/an", "230"], ["Appartement 3 pièces 65 m² - 75 - 230 kWh/m²/an", "230"],
     // valeur entre parenthèses après l'étiquette (repli), suivie d'un nombre d'une autre unité ou sans unité : gardée
     ["DPE : D (150) - 200 m² de terrain", "150"], ["DPE : D (230) - 300 m²", "230"], ["DPE : D [230] - 250", "230"],
-    ["Classe énergie D (230 kWh/m²/an) à 250 kWh", "230"], ["DPE : D (181) à 250", "181"]])
+    ["Classe énergie D (230 kWh/m²/an) à 250 kWh", "230"],
+    // deux états du logement : pas une fourchette
+    ["DPE 180 kWh/m²/an à 250 kWh/m²/an après travaux", "180"], ["Consommation 181 à 250 kWh/m²/an avant travaux", "250"]])
     assert.equal(parseAnnonce(s).values.conso, c, s);
   assert.equal(parseAnnonce("GES : E (55) - 60 m²").values.ges, "55");
   assert.deepEqual(v("DPE 230 kWh/m²/an - 45 kg CO2/m²/an"), ["230", "45"]);
