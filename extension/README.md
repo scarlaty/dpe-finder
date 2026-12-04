@@ -264,6 +264,6 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
   automatique (le site le propose via « Voir tous les résultats ») ; lots identiques d'un même immeuble signalés ex aequo ; critères
   trop pauvres (un seul critère chiffré avec des ex aequo, ou plus d'ex aequo que de DPE affichés) : aucun DPE mis en avant, renvoi au
   site ; lecture tronquée (DPE plus anciens non lus) signalée, sans « meilleure correspondance » affirmée.
-- Sous Firefox : essai automatisé sur fixtures (`scripts/extension/essai-firefox.js`, lancé à la main, pas en CI), pas d'essai sur
+- Sous Firefox : essai automatisé sur fixtures (`scripts/extension/essai-firefox.js`, lancé à la main et en CI, non bloquant, sous Linux), pas d'essai sur
   de vraies pages ni de la boîte de dialogue `permissions.request` depuis le menu (essai manuel à faire avant publication) ; non
   publiée sur les magasins d'extensions.

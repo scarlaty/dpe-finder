@@ -6,7 +6,9 @@ name: Tests d'interface
 #  - extension : web-ext lint du paquet Firefox (celui déposé sur AMO), avertissements compris : bloquant ;
 #  - extension : essai réel dans Chromium (scripts/extension/essai-navigateur.js). Les portails sont simulés, mais le service worker
 #    interroge réellement des API publiques (geo.api.gouv.fr, site publié, data.gouv.fr, Loyer Conforme, IGN, DVF) : NON bloquant
-#    (continue-on-error), pour qu'une panne d'un service tiers ne bloque pas une PR ; son résultat reste visible dans l'exécution.
+#    (continue-on-error), pour qu'une panne d'un service tiers ne bloque pas une PR ; son résultat reste visible dans l'exécution ;
+#  - extension : essai réel dans Firefox (scripts/extension/essai-firefox.js, Firefox de l'image ubuntu-latest, WebDriver BiDi natif,
+#    portails interceptés, ADEME simulée ; geo.api.gouv.fr et le site publié interrogés réellement) : NON bloquant, pour la même raison.
 # Aucun secret n'est utilisé ; jeton en lecture seule, non conservé par checkout.
 on:
   pull_request:
@@ -94,3 +96,21 @@ jobs:
           node "$RUNNER_TEMP/pw/node_modules/playwright-core/cli.js" install --with-deps chromium
       - name: Essai de l'extension
         run: node scripts/extension/essai-navigateur.js
+
+  extension-essai-firefox:
+    name: Extension (essai réel Firefox — non bloquant)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20  # attentes cumulées au pire ≈ 14 min (deux lancements de Firefox)
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Firefox préinstallé sur l'image ubuntu-latest (version affichée pour lire un échec) ; aucun téléchargement
+      - name: Version de Firefox
+        run: firefox --version
+      - name: Essai de l'extension dans Firefox
+        run: node scripts/extension/essai-firefox.js
