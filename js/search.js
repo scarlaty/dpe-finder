@@ -195,7 +195,7 @@ function highlight(el) {
 }
 function fillFromAnnonce() {
   const text = $("#annonce").value.trim(), msg = $("#annonceMsg");
-  if (!text) { msg.textContent = "Collez d'abord le texte de l'annonce."; return; }
+  if (!text) { msg.textContent = "Collez d'abord le texte de l'annonce."; return 0; }
   const { values, found } = parseAnnonce(text);
   const keys = found.filter(k => form.elements[k]);
   // Repartir de zéro : les critères d'une annonce précédente ne doivent pas rester appliqués.
@@ -210,9 +210,12 @@ function fillFromAnnonce() {
   syncMode();
   srchVerifGes();
   const s = keys.length > 1 ? "s" : "";
+  // Accueil (js/accueil.js) : formulaire masqué, la suite est le bouton « Retrouver le DPE » plutôt que la vérification des champs.
+  const suite = document.body.dataset.accueil === "1" ? " : lancez « Retrouver le DPE »." : " — vérifiez.";
   msg.textContent = keys.length
-    ? `${keys.length} champ${s} détecté${s} : ${keys.map(k => FIELD_LABELS[k] || k).join(", ")} — vérifiez.${keepLoc ? ` Localisation conservée (${oldLoc}) : l'annonce n'en indique pas.` : ""}`
+    ? `${keys.length} champ${s} détecté${s} : ${keys.map(k => FIELD_LABELS[k] || k).join(", ")}${suite}${keepLoc ? ` Localisation conservée (${oldLoc}) : l'annonce n'en indique pas.` : ""}`
     : "Aucune information reconnue dans ce texte. Saisissez les valeurs à la main.";
+  return keys.length; // nombre de champs remplis (bouton « Retrouver le DPE » de l'accueil)
 }
 
 // ---------------------------------------------------------------------------
@@ -551,6 +554,7 @@ form.addEventListener("submit", async e => {
 // window.srchPret : soumission branchée (lu par js/glossaire.js : parcours guidé et message de chargement incomplet).
 $("#go").disabled = false;
 window.srchPret = true;
+if ($("#accGo")) $("#accGo").disabled = false; // « Retrouver le DPE » de l'accueil (js/accueil.js) : même règle que #go
 $("#resCsv").addEventListener("click", exportResults);
 $("#resSave").addEventListener("click", favSaveSearch);
 $("#fill").addEventListener("click", fillFromAnnonce);

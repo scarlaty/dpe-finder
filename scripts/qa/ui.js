@@ -9,7 +9,8 @@
 //   --enregistrer : interroge réellement les API (ADEME, Géoplateforme, DVF, geo.api, INSEE, Loyer Conforme, data.gouv.fr…) et
 //                   le site publié (data/communes), puis réécrit les fixtures. À relancer quand un parcours ou une API change.
 //
-// Parcours vérifiés : accueil (sonde de fraîcheur, bandeau « J'ai une annonce », menu Outils pro), recherche autour d'une adresse,
+// Parcours vérifiés : accueil (sonde de fraîcheur, zone de collage et « Retrouver le DPE », saisie à la main, exemple de résultat,
+// bandeau « J'ai une annonce », menu Outils pro), recherche autour d'une adresse,
 // fiche et ses 7 onglets (mode simple / détaillé), Estimer (et, en 390 px, sa bascule « Mode détaillé »), Investir à Lille (extrait d'encadrement du site, puis repli sur Loyer
 // Conforme quand l'extrait est absent), Commune (Outils pro → Passoires), comparateur de communes, comparateur de biens, mobile
 // 390 × 844 ; sur chaque page : console sans erreur (hors erreur explicitement attendue), aucune violation de la politique de
@@ -313,8 +314,32 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
         const affiche = await page.$("#fraicheur") !== null;
         verifier(affiche === attendu && etatPage === diag.etat, `sonde de fraîcheur : avertissement ${attendu ? "affiché" : "absent"} (meta.json v${meta.v}, ${meta.genere}${meta.verifie ? `, contrôlé ${meta.verifie}` : ""})`);
       }
+      // Accueil (sans critère) : promesse, zone de collage et exemple de résultat ; formulaire complet, carte et bandeau du parcours
+      // masqués. « Retrouver le DPE » sans localisation lisible : formulaire rendu visible, erreur sous la localisation (aucune requête).
+      await attendre(page, () => document.body.dataset.accueil === "1");
+      verifier(await page.isVisible("#accTitre") && await page.isVisible("#annonce") && await page.isVisible("#accGo") && await page.isVisible("#accExBtn"),
+        "accueil : promesse, zone de collage, « Retrouver le DPE » et exemple de résultat visibles");
+      verifier(await page.isHidden("#map") && await page.isHidden("#go") && await page.isHidden("#f-loc") && await page.isHidden("#parcours"),
+        "accueil : carte, formulaire complet et bandeau du parcours masqués");
+      verifier(await page.$eval("#accGo", b => !b.disabled), "accueil : « Retrouver le DPE » actif une fois js/search.js exécuté");
+      verifier((await page.$$eval("h1", hs => hs.length)) === 1, "accueil : un seul titre de niveau 1");
+      verifier(!!(await page.$('#accExtension a[href^="extension.html"]')) &&!(await page.$('#accExtension a[href*="chrome.google"], #accExtension a[href*="addons.mozilla"]')),
+        "accueil : bandeau de l'extension vers extension.html (aucun lien de magasin)");
+      await page.fill("#annonce", "Appartement de 45 m², DPE D (210 kWh/m²/an), GES 30 kg");
+      await page.click("#accGo");
+      await attendre(page, () => document.body.dataset.accueil !== "1" && document.getElementById("f-loc").getAttribute("aria-invalid") === "true");
+      verifier(await page.isVisible("#f-loc") && await page.isVisible("#map") && await page.inputValue("#f-conso") === "210",
+        "accueil : « Retrouver le DPE » sans commune → formulaire rempli, erreur sous la localisation");
+      await page.goto(base + "index.html#/"); // hash inconnu → #/dpe sans critère : retour à l'accueil
+      await attendre(page, () => document.body.dataset.accueil === "1");
+      await page.fill("#annonce", "");
+      await page.click("#accManuel");
+      await attendre(page, () => document.body.dataset.accueil !== "1");
+      verifier(await page.isVisible("#f-loc") && await page.isVisible("#go") && await page.isVisible("#map") && await page.isHidden("#accTitre")
+        && await page.evaluate(() => document.activeElement && document.activeElement.id === "f-loc"),
+        "accueil : « Saisir les critères à la main » → formulaire complet et carte, focus sur la localisation");
       // Bandeau du parcours « J'ai une annonce » : étape 1, puis bouton « trouver le DPE » une fois l'annonce collée.
-      await attendre(page, () => { const b = document.getElementById("parcours"); return b && !b.hidden && /étape 1 sur 4/.test(b.innerText); });
+      await attendre(page, () => { const b = document.getElementById("parcours"); return b && !b.hidden && b.offsetParent !== null && /étape 1 sur 4/.test(b.innerText); });
       verifier(/Coller une annonce/.test(await texte(page, "#parcours")), "bandeau de parcours : étape 1, invitation à coller une annonce");
       await page.fill("#annonce", "Appartement T2 de 45 m² à Lille, DPE D, 210 000 €");
       await attendre(page, () => /Étape suivante : trouver le DPE/.test(document.getElementById("parcours")?.innerText || ""));
@@ -339,6 +364,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       await page.waitForSelector("#res tbody tr[data-num]", { timeout: DELAI });
       const n = await page.$$eval("#res tbody tr[data-num]", trs => trs.length);
       verifier(n > 0, `résultats autour de l'adresse (${n} lignes)`);
+      verifier(await page.isHidden("#accTitre") && await page.isVisible("#map"), "résultats : accueil masqué, carte affichée");
       verifier(new URL(page.url()).search === "", "recherche sans rechargement de la page (pas de ?loc=…)", page.url());
       verifier(/^#\/dpe\?.*adr=.*lat=.*lon=/.test(new URL(page.url()).hash), "recherche inscrite dans le lien (adresse, coordonnées)", page.url());
       const nums = await page.$$eval("#res tbody tr[data-num]", trs => trs.map(t => t.dataset.num));
@@ -472,6 +498,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
     //        recherche (donc sans réseau) ; avertissement retiré pour un couple cohérent.
     await parcours("Recherche : étiquettes incohérentes", page, journal, async () => {
       await page.goto(base + "index.html#/dpe");
+      await page.click("#accManuel"); // accueil (sans critère) : formulaire complet affiché à la demande
       await page.waitForSelector(".seg[data-mode=expert]");
       await page.click(".seg[data-mode=expert]"); // étiquettes : champs du mode expert
       await page.waitForSelector("#f-etiq");
@@ -487,6 +514,22 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       verifier(await page.isHidden("#f-etiqWarn"), "recherche : énergie E / GES D cohérent, pas d'avertissement");
       await page.selectOption("#f-etiq", ""); await page.selectOption("#f-etiqGes", "");
     });
+    // 7 quater. Accueil : la carte « Exemple de résultat » charge l'exemple intégré (Lyon 3e) ; l'accueil laisse place au formulaire,
+    //           à la carte (mesurée une fois visible) et aux résultats.
+    await parcours("Accueil : exemple de résultat", page, journal, async () => {
+      await page.goto(base + "index.html#/favoris");
+      await page.goto(base + "index.html#/dpe");
+      await attendre(page, () => document.body.dataset.accueil === "1");
+      await page.click("#accExBtn");
+      await page.waitForSelector("#res tbody tr[data-num]", { timeout: DELAI });
+      const etat = await page.evaluate(() => ({ accueil: document.body.dataset.accueil, hash: location.hash, carte: document.getElementById("map").getBoundingClientRect().width,
+        taille: map.getSize().x, adr: document.querySelector("#res tbody tr[data-num]").innerText }));
+      verifier(etat.accueil !== "1" && /loc=69003/.test(etat.hash) && /conso=531/.test(etat.hash), "exemple : recherche inscrite dans le lien, accueil retiré", JSON.stringify(etat));
+      verifier(etat.carte > 0 && Math.abs(etat.taille - etat.carte) <= 2, "exemple : carte Leaflet mesurée à sa taille visible", JSON.stringify(etat));
+      verifier(/Deruelle/.test(etat.adr) && /Très probable/.test(etat.adr), "exemple : 3 boulevard Eugène Deruelle, « Très probable » (valeurs de la carte d'accueil)", etat.adr.slice(0, 200));
+      verifier(await page.isHidden("#accExBtn") && await page.isVisible("#go"), "exemple : formulaire complet affiché, exemple de l'accueil masqué");
+      verifier(await page.evaluate(() => document.activeElement && document.activeElement.id === "example"), "exemple : focus conservé sur un bouton visible (« Essayer avec un exemple »)");
+    });
     await finContexte("bureau", page, journal);
     await ctx.close();
 
@@ -499,7 +542,13 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       await pm.goto(base + "index.html#/dpe");
       await pm.waitForSelector("#f");
       const deb = await pm.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      verifier(deb <= 1, "mobile : accueil sans défilement horizontal", `${deb} px de trop`);
+      verifier(deb <= 1, "mobile : accueil sans défilement horizontal", `${deb} px de trop : ${await pm.evaluate(debordants)}`);
+      // Zone de collage et bouton principal dans le premier écran ; boutons de l'accueil d'au moins 44 px de haut.
+      const bas = await pm.$eval("#accGo", b => b.getBoundingClientRect().bottom);
+      verifier(await pm.isVisible("#annonce") && bas <= 844, "mobile : zone de collage et « Retrouver le DPE » dans le premier écran", `bouton à ${Math.round(bas)} px`);
+      const petits = await pm.$$eval("#accGo, #example, #accManuel, #accExBtn, #accOutils a, #accExtension a", els => els.filter(e => e.offsetParent !== null)
+        .filter(e => { const r = (e.closest("li") || e).getBoundingClientRect(); return r.height < 44; }).map(e => e.id || e.textContent.trim()));
+      verifier(!petits.length, "mobile : cibles de l'accueil d'au moins 44 px", petits.join(", "));
       if (!numero) throw new Error("aucun numéro de DPE (recherche en échec)");
       await pm.goto(base + "index.html#/bien/" + encodeURIComponent(numero));
       await attendre(pm, () => !document.getElementById("detail").hidden && document.getElementById("dTitle").textContent.trim() !== "");
