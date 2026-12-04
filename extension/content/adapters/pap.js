@@ -10,7 +10,7 @@
 //    non lue : elle n'apporte rien que la lettre ne donne ; prise comme plage de valeurs, elle exclurait à tort des DPE (bornes
 //    décalées d'une unité, double seuil de l'étiquette, petites surfaces, altitude, recalcul 2026 des valeurs) et entrerait dans
 //    l'empreinte forte. Consommation et émissions chiffrées : seulement si l'annonceur les écrit dans la description (lib/parse.js ;
-//    limite connue : une fourchette recopiée dans la description, « entre 181 et 250 kWh/m²/an », y est lue comme sa borne haute) ;
+//    une fourchette recopiée dans la description, « entre 181 et 250 kWh/m²/an », n'y est pas lue comme une valeur) ;
 //  - date : .item-date « Réf. : … / Publié le 01 janvier 2027 » ;
 //  - plan : #carte_mappy[data-thunderforest] = {"center":["48.81…","2.34…"],"zoom":15} (point de la rue indiquée par l'annonceur).
 // Lit seulement la page affichée (textes des <script type="application/ld+json"> et de quelques éléments, jamais exécutés).

@@ -23,12 +23,44 @@ function parseNormalize(text) {
     .replace(/[ \t]+/g, " ");
 }
 
-// Classe A-G (majuscule) après un mot-clé, éventuellement suivie d'une valeur entre parenthèses.
+// Unités d'une consommation (« kWh/m²/an », « kWhEP/m².an », « kWh ») et d'émissions (« kg CO2/m²/an », « kgéqCO2/m² »),
+// éventuellement répétées sur la borne basse d'une fourchette (« 181 kWh/m² à 250 kWh/m² »).
+const PARSE_U_KWH = "kwh\\s*(?:ep|ef)?\\s*(?:(?:/|\\.)?\\s*" + PARSE_M2 + ")?(?:\\s*(?:/|\\.|par)\\s*an\\b)?";
+const PARSE_U_KG = "kg\\s*(?:[ée]q\\.?\\s*)?(?:co\\s*[2₂]?\\s*(?:[ée]q\\.?)?)?\\s*(?:(?:/|\\.)?\\s*" + PARSE_M2 + ")?(?:\\s*(?:/|\\.|par)\\s*an\\b)?";
+// Séparateur d'une fourchette « X à Y », « X - Y », « X – Y » (« entre X et Y » à part ; « X/Y » n'en est pas une).
+const PARSE_FOURCH_SEP = "(?:à|a(?![A-Za-zÀ-ÿ])|-|–|—)";
+
+// Le nombre v, écrit en t[debut, fin) (fin : après son unité), est-il une borne de fourchette (« entre 181 et 250 kWh/m²/an »,
+// « 181 à 250 kWh », « 181-250 kWh », « 181 kWh/m² à 250 kWh/m² ») plutôt qu'une valeur exacte ? Borne haute : un nombre X juste
+// avant le séparateur (seule l'unité peut s'intercaler). Borne basse : un nombre Y juste après le séparateur, suivi de l'unité
+// uniteY (motif ; "" : aucune exigée). Plausibilité : X < Y et, hors « entre X et Y », X nul ou au moins le quart de Y
+// (« T3 - 230 kWh », « 2 - 230 kWh » restent des valeurs exactes). unite : motif de l'unité répétée sur la borne basse.
+function parseBorneFourchette(t, debut, fin, v, unite, uniteY) {
+  const plausible = (x, y, entre) => x != null && y != null && x >= 0 && x < y && (entre || x === 0 || x * 4 >= y);
+  const avant = t.slice(Math.max(0, debut - 80), debut);
+  const reA = new RegExp("(?:\\bentre\\s+(" + PARSE_N + ")\\s*(?:" + unite + ")?\\s*et|(?<![A-Za-zÀ-ÿ\\d.,])(" + PARSE_N + ")\\s*(?:" + unite + ")?\\s*" + PARSE_FOURCH_SEP + ")\\s*$", "i");
+  const mA = reA.exec(avant);
+  if (mA && plausible(parseNum(mA[1] != null ? mA[1] : mA[2]), v, mA[1] != null)) return true;
+  const entre = /\bentre\s+$/i.test(t.slice(Math.max(0, debut - 20), debut));
+  const reP = new RegExp("^(?:\\s*(?:/|\\.|par)\\s*an\\b)?\\s*" + (entre ? "et" : PARSE_FOURCH_SEP) + "\\s*(" + PARSE_N + ")(?![\\d.,])" + (uniteY ? "\\s*(?:" + uniteY + ")" : ""), "i");
+  const mP = reP.exec(t.slice(fin, fin + 80));
+  return !!(mP && plausible(v, parseNum(mP[1]), entre));
+}
+
+// Classe A-G (majuscule) après un mot-clé, éventuellement suivie d'une valeur entre parenthèses. Une borne de fourchette
+// (« D (181 à 250 kWh) », « D (181-250) ») n'est pas une valeur : val null.
 function parseLetter(t, keywords) {
   const re = new RegExp("(?:" + keywords + ")\\s*[:=\\-–]?\\s*(?:classe\\s*)?[(\\[]?\\s*([A-G])(?![\\w'’])(?:\\s*[)\\]]?\\s*[(\\[]\\s*(" + PARSE_N + "))?", "gi");
   let m;
   while ((m = re.exec(t))) {
-    if (/^[A-G]$/.test(m[1])) return { letter: m[1], val: m[2] ? parseNum(m[2]) : null };
+    if (!/^[A-G]$/.test(m[1])) continue;
+    let val = m[2] ? parseNum(m[2]) : null;
+    if (val != null) {
+      const fin = m.index + m[0].length, u = PARSE_U_KWH + "|" + PARSE_U_KG;
+      const mU = new RegExp("^\\s*(?:" + u + ")", "i").exec(t.slice(fin));
+      if (parseBorneFourchette(t, fin - m[2].length, fin + (mU ? mU[0].length : 0), val, u, "")) val = null;
+    }
+    return { letter: m[1], val };
   }
   return null;
 }
@@ -132,7 +164,8 @@ function parseAnnonce(text) {
     const mNum = t.match(/\b(\d{4}[A-Z]\d{7}[A-Z])\b/i);
     if (mNum) values.numero = mNum[1].toUpperCase();
 
-    // Consommation : valeur avec unité kWh/m²
+    // Consommation : valeur avec unité kWh/m². Une borne de fourchette (« entre 181 et 250 kWh/m²/an », recopiée de l'échelle du
+    // DPE) n'est pas la valeur du DPE : ignorée (la classe donne la plage) ; une valeur exacte écrite ailleurs reste lue.
     let conso = null;
     const reC = new RegExp("(?<![\\d.,])(" + PARSE_N + ")\\s*kwh\\s*(ep|ef)?\\s*(?:/|\\.)?\\s*" + PARSE_M2, "ig");
     let cFallback = null, cEp = null;
@@ -140,14 +173,18 @@ function parseAnnonce(text) {
       const suffix = (m[2] || "").toLowerCase();
       const before = t.slice(Math.max(0, m.index - 30), m.index);
       if (suffix === "ef" || /finale/i.test(before)) continue; // énergie finale : pas la valeur du DPE
+      if (parseBorneFourchette(t, m.index, m.index + m[0].length, parseNum(m[1]), PARSE_U_KWH, "kwh")) continue;
       if (suffix === "ep") { cEp = parseNum(m[1]); break; }
       if (cFallback == null) cFallback = parseNum(m[1]);
     }
     conso = cEp != null ? cEp : cFallback;
-    // Émissions : kg CO2 / m²
+    // Émissions : kg CO2 / m² (bornes de fourchette ignorées, comme pour la consommation)
     let ges = null;
-    const mG = t.match(new RegExp("(?<![\\d.,])(" + PARSE_N + ")\\s*kg\\s*(?:[ée]q\\.?\\s*)?co\\s*[2₂]?\\s*(?:[ée]q\\.?)?\\s*(?:/|\\.)?\\s*" + PARSE_M2, "i"));
-    if (mG) ges = parseNum(mG[1]);
+    const reG = new RegExp("(?<![\\d.,])(" + PARSE_N + ")\\s*kg\\s*(?:[ée]q\\.?\\s*)?co\\s*[2₂]?\\s*(?:[ée]q\\.?)?\\s*(?:/|\\.)?\\s*" + PARSE_M2, "ig");
+    for (const m of t.matchAll(reG)) {
+      if (parseBorneFourchette(t, m.index, m.index + m[0].length, parseNum(m[1]), PARSE_U_KG, "kg")) continue;
+      ges = parseNum(m[1]); break;
+    }
 
     // Étiquettes (la valeur entre parenthèses sert de repli)
     const dpe = parseLetter(t, "\\bDPE\\b|classe\\s+[ée]nergie|[ée]tiquette\\s+[ée]nergie|consommation\\s+[ée]nerg[ée]tique|performance\\s+[ée]nerg[ée]tique");

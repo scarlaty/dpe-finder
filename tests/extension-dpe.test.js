@@ -249,7 +249,9 @@ test("PAP : infobulles des classes = bornes de la lettre affichée (seuils 2021)
   }
   // Repli sans JSON-LD : même si une infobulle se retrouvait dans le texte lu, les valeurs de l'affichage ne sont pas retenues
   const inst = pagePap("pap-annonce-incoherente.html", PAP_LILLE, h => h.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, ""), "sans JSON-LD");
-  inst.pap.texte += "\nLogement avec une consommation annuelle d'énergie comprise entre 181 et 250 kWh/m²/an.";
+  // (la phrase de l'infobulle, une fourchette, n'est plus lue comme une valeur par l'analyseur : valeur exacte pour l'essai)
+  assert.equal(A.extDepuisTexte("Logement avec une consommation annuelle d'énergie comprise entre 181 et 250 kWh/m²/an.").conso, undefined);
+  inst.pap.texte += "\nConsommation : 216 kWh/m²/an.";
   assert.equal(A.extDepuisTexte(inst.pap.texte).conso > 0, true); // l'analyseur y lirait une valeur…
   const sans = extLire(inst).annonce;
   assert.deepEqual([sans.dpe, sans.ges, sans.conso, sans.gesVal], ["E", "E", undefined, undefined]); // … qui n'est pas gardée
@@ -286,11 +288,21 @@ test("PAP : consommation et émissions écrites dans la description (texte libre
   const di = appel("dpeCriteres", inc), oi = Object.fromEntries(new URL(appel("dpeUrl", di)).searchParams), ai = Object.fromEntries(site.buildParams(di));
   delete oi.select; delete ai.select;
   assert.deepEqual(oi, ai);
-  // LIMITE CONNUE (parseAnnonce, lib/parse.js, copie du site) : une fourchette recopiée dans la description (« entre 181 et 250
-  // kWh/m²/an », « 181 à 250 kWh/m².an ») est lue comme sa borne haute, puis cherchée comme une valeur. Comportement figé ici ;
-  // la correction (ignorer les plages dans parseAnnonce) se fera sur le site et l'extension ensemble.
-  for (const phrase of ["Classe énergie D (entre 181 et 250 kWh/m²/an).", "DPE : D (181 à 250 kWh/m².an)."])
-    assert.equal(lire1(phrase).conso, 250, phrase);
+  // Fourchette recopiée dans la description (« entre 181 et 250 kWh/m²/an », « 181 à 250 kWh/m².an ») : pas une valeur
+  // (parseAnnonce, lib/parse.js, copie du site) ; recherche sur la plage de la classe affichée (D : 148–250), comme sans description
+  const sansValeur = { loc: "59000", type: "appartement", surf: "47", etiq: "D", etiqGes: "E", consoTol: "1", gesTol: "1", surfTol: "2" };
+  for (const phrase of ["Classe énergie D (entre 181 et 250 kWh/m²/an).", "DPE : D (181 à 250 kWh/m².an).", "DPE : D, 181-250 kWh/m²/an.",
+    "GES : E (entre 51 et 70 kgéqCO2/m²/an)."]) {
+    const f = lire1(phrase);
+    assert.deepEqual([f.conso, f.gesVal], [undefined, undefined], phrase);
+    const df = appel("dpeCriteres", f);
+    assert.deepEqual(df, sansValeur, phrase);
+    const pf = new URL(appel("dpeUrl", df)).searchParams;
+    assert.deepEqual([pf.get("conso_5_usages_par_m2_ep_gte"), pf.get("conso_5_usages_par_m2_ep_lte")].map(Number), [148, 250], phrase);
+  }
+  // Fourchette et valeur exacte dans la même description : la valeur exacte est lue
+  const fx = lire1("Classe énergie D (entre 181 et 250 kWh/m²/an), consommation : 216 kWh/m²/an ; GES entre 51 et 70 kgéqCO2/m²/an, 52 kg CO2/m²/an.");
+  assert.deepEqual([fx.conso, fx.gesVal, fx.sources.conso], [216, 52, "texte"]);
 });
 
 test("liens : fiche du DPE au format du site (#/bien/<n°>), numéro vérifié", () => {
