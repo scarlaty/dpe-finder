@@ -33,17 +33,26 @@ const PARSE_FOURCH_SEP = "(?:à|a(?![A-Za-zÀ-ÿ])|-|–|—)";
 
 // Le nombre v, écrit en t[debut, fin) (fin : après son unité), est-il une borne de fourchette (« entre 181 et 250 kWh/m²/an »,
 // « 181 à 250 kWh », « 181-250 kWh », « 181 kWh/m² à 250 kWh/m² ») plutôt qu'une valeur exacte ? Borne haute : un nombre X juste
-// avant le séparateur (seule l'unité peut s'intercaler). Borne basse : un nombre Y juste après le séparateur, suivi de l'unité
-// uniteY (motif ; "" : aucune exigée). Plausibilité : X < Y et, hors « entre X et Y », X nul ou au moins le quart de Y
-// (« T3 - 230 kWh », « 2 - 230 kWh » restent des valeurs exactes). unite : motif de l'unité répétée sur la borne basse.
+// avant le séparateur (seules l'unité et une parenthèse fermante peuvent s'intercaler : « D (181) à 250 kWh »). Borne basse : un
+// nombre Y juste après le séparateur, suivi de l'unité uniteY (motif ; "" : aucune exigée). Plausibilité : X < Y et, hors
+// « entre X et/à Y », X nul ou au moins le quart de Y et non précédé d'un libellé d'autre chose (lot, surface, étage, réf.,
+// pièces…) : « T3 - 230 kWh », « 2 - 230 kWh », « Surface 120 - 230 kWh » restent des valeurs exactes. Deux valeurs pleines
+// séparées par « à » ou un tiret (« 120 kWh/m²/an à 200 kWh/m²/an ») sont prises pour une fourchette. unite : motif de l'unité
+// répétée sur la borne basse.
+const PARSE_FOURCH_LIBELLE = /(?:\blot|surface|superficie|[ée]tage|\br[ée]f\.?|r[ée]f[ée]rence|n°|num[ée]ro|pi[èe]ces?|chambres?)\s*:?\s*$/i;
 function parseBorneFourchette(t, debut, fin, v, unite, uniteY) {
   const plausible = (x, y, entre) => x != null && y != null && x >= 0 && x < y && (entre || x === 0 || x * 4 >= y);
   const avant = t.slice(Math.max(0, debut - 80), debut);
-  const reA = new RegExp("(?:\\bentre\\s+(" + PARSE_N + ")\\s*(?:" + unite + ")?\\s*et|(?<![A-Za-zÀ-ÿ\\d.,])(" + PARSE_N + ")\\s*(?:" + unite + ")?\\s*" + PARSE_FOURCH_SEP + ")\\s*$", "i");
+  const sep = "(?:" + unite + ")?\\s*[)\\]]?\\s*";
+  const reA = new RegExp("(?:\\bentre\\s+(" + PARSE_N + ")\\s*" + sep + "(?:et|" + PARSE_FOURCH_SEP + ")|(?<![A-Za-zÀ-ÿ\\d.,])(" + PARSE_N + ")\\s*" + sep + PARSE_FOURCH_SEP + ")\\s*$", "i");
   const mA = reA.exec(avant);
-  if (mA && plausible(parseNum(mA[1] != null ? mA[1] : mA[2]), v, mA[1] != null)) return true;
+  if (mA) {
+    const entreA = mA[1] != null, x = parseNum(entreA ? mA[1] : mA[2]);
+    if (plausible(x, v, entreA) && (entreA || !PARSE_FOURCH_LIBELLE.test(avant.slice(0, mA.index)))) return true;
+  }
   const entre = /\bentre\s+$/i.test(t.slice(Math.max(0, debut - 20), debut));
-  const reP = new RegExp("^(?:\\s*(?:/|\\.|par)\\s*an\\b)?\\s*" + (entre ? "et" : PARSE_FOURCH_SEP) + "\\s*(" + PARSE_N + ")(?![\\d.,])" + (uniteY ? "\\s*(?:" + uniteY + ")" : ""), "i");
+  if (!entre && PARSE_FOURCH_LIBELLE.test(avant)) return false;
+  const reP = new RegExp("^(?:\\s*(?:/|\\.|par)\\s*an\\b)?\\s*[)\\]]?\\s*" + (entre ? "(?:et|" + PARSE_FOURCH_SEP + ")" : PARSE_FOURCH_SEP) + "\\s*(" + PARSE_N + ")(?![\\d.,])" + (uniteY ? "\\s*(?:" + uniteY + ")" : ""), "i");
   const mP = reP.exec(t.slice(fin, fin + 80));
   return !!(mP && plausible(v, parseNum(mP[1]), entre));
 }

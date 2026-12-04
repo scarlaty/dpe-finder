@@ -106,7 +106,9 @@ test("fourchette de consommation ou d'émissions (échelle du DPE recopiée) : p
   // Fourchettes seules : aucune valeur (la classe donne la plage)
   for (const s of ["DPE : D (consommation entre 181 et 250 kWh/m²/an), GES : C", "Classe énergie D : 181 à 250 kWh/m².an",
     "consommation de 181 kWh/m² à 250 kWh/m², classe D", "Classe D 181-250 kWh/m²/an", "Classe D : 181 – 250 kWhEP/m².an",
-    "GES : E entre 51 et 70 kgéqCO2/m²/an", "Émissions de 51 kg CO2/m² à 70 kg CO2/m²"])
+    "GES : E entre 51 et 70 kgéqCO2/m²/an", "Émissions de 51 kg CO2/m² à 70 kg CO2/m²", "Classe énergie D (181) à 250 kWh/m²/an",
+    "DPE : D (181)-250 kWh/m²/an", "GES : E (51) à 70 kg CO2/m²/an", "Consommation : entre 181 kWh/m²/an à 250 kWh/m²/an",
+    "DPE classe F 331-420 kWh/m²/an"])
     assert.deepEqual(v(s), [undefined, undefined], s);
   assert.deepEqual(parseAnnonce("DPE : D (consommation entre 181 et 250 kWh/m²/an), GES : C").values.etiq, "D");
   // Valeur exacte
@@ -117,13 +119,15 @@ test("fourchette de consommation ou d'émissions (échelle du DPE recopiée) : p
   // Faux positifs : nombres qui ne sont pas la borne basse d'une fourchette
   for (const [s, c] of [["Appartement entre 3 et 4 pièces, DPE 230 kWh/m²/an", "230"], ["Maison 2 à 3 pièces - 230 kWh/m²/an", "230"],
     ["T3 - 230 kWh/m²/an", "230"], ["Appartement 3 - 230 kWh/m²/an", "230"], ["Surface 85 m² - 230 kWh/m²/an", "230"],
-    ["150 kWh/m² - 300 m² de terrain", "150"], ["DPE 330 kWh/m²/an - 250 kWh/m²/an en énergie finale", "330"], ["Réf 1234 - 230 kWh/m²/an", "230"]])
+    ["150 kWh/m² - 300 m² de terrain", "150"], ["DPE 330 kWh/m²/an - 250 kWh/m²/an en énergie finale", "330"], ["Réf 1234 - 230 kWh/m²/an", "230"],
+    ["Lot 40 - 120 kWh/m²/an", "120"], ["Surface 120 - 230 kWh/m²/an", "230"], ["Étage : 100 - 230 kWh/m²/an", "230"]])
     assert.equal(parseAnnonce(s).values.conso, c, s);
   assert.deepEqual(v("DPE 230 kWh/m²/an - 45 kg CO2/m²/an"), ["230", "45"]);
   // « X/Y » n'est pas une fourchette
   assert.equal(parseAnnonce("DPE : 180/250 kWh/m²/an").values.conso, "250");
   // Valeur entre parenthèses après l'étiquette (repli) : pas une borne de fourchette
   assert.deepEqual(parseAnnonce("DPE : D (181 à 250 kWh)").values.conso, undefined);
+  assert.deepEqual(parseAnnonce("DPE : D (181) à 250").values.conso, undefined);
   assert.deepEqual(parseAnnonce("DPE : D (181-250) - GES : E (51 - 70)").values, { etiq: "D", etiqGes: "E" });
   has("DPE : E (245) - GES : F (62)", { etiq: "E", conso: "245", etiqGes: "F", ges: "62" });
 });
