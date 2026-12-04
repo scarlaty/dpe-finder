@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="css/comparateur-communes.css">
 <link rel="stylesheet" href="css/tension.css">
 <link rel="stylesheet" href="css/accueil.css">
+<link rel="stylesheet" href="css/resultats.css">
 <link rel="stylesheet" href="css/a11y.css">
 </head>
 <body data-accueil="1">
@@ -255,6 +256,9 @@
         <h3 class="subh">Ventes de la parcelle (DVF)</h3><div id="dParcelle"></div></section>
       <section id="dp-travaux" class="dpanel" role="tabpanel" aria-labelledby="dt-travaux" tabindex="0" hidden><div id="dTravaux"></div></section>
     </div>
+    <!-- Meilleure correspondance (js/search.js, renderVerdict) et DPE écartés par le filtre (renderEcartes) : css/resultats.css -->
+    <section id="verdict" class="vrd" aria-labelledby="vrdSur vrdTitre" hidden></section>
+    <div id="resEcartes" class="vrd-info" hidden></div>
     <div id="resBar" class="inline" hidden>
       <button type="button" class="sec" id="resCsv">Exporter (CSV)</button>
       <button type="button" class="sec" id="resSave">Enregistrer cette recherche</button>

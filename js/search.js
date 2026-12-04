@@ -393,29 +393,41 @@ function builtYear(r) {
   if (!y) return null;
   return /avant/i.test(p) ? Number(y[0]) - 1 : Number(y[0]);
 }
+// Lien du DPE officiel (observatoire ADEME) : même adresse dans le tableau, le bloc « meilleure correspondance » et l'export CSV (RESULT_CSV).
+const urlDpeOfficiel = r => "https://observatoire-dpe-audit.ademe.fr/afficher-dpe/" + encodeURIComponent(r.numero_dpe);
+// Mini-échelle A → G (décorative : la classe est donnée en texte à côté), classe du DPE marquée. Affichée sur mobile (css/resultats.css).
+const miniEchelle = e => `<span class="mini-echelle" aria-hidden="true">${RULES_LETTRES.split("").map(x => `<i class="${x}${x === e ? " on" : ""}"></i>`).join("")}</span>`;
+// Colonnes du tableau. hc : libellé court de l'en-tête (une seule ligne), h restant le nom complet (lecteurs d'écran, tri sur mobile,
+// libellés data-label des cartes mobiles). Les éléments .m (unité, mini-échelle, classe GES, lien « Fiche ») ne s'affichent que sur
+// mobile, où chaque ligne devient une carte ; ceux qui portent du texte sont masqués par display:none ailleurs (pas de double lecture).
 const COLS = [
   { k:"conf", h:"Confiance", get:r => r._s, cell:confBadge },
   { k:"adr", h:"Adresse", get:r => r.adresse_ban || "",
     cell:r => `${esc(r.adresse_ban)}${r.numero_dpe === S.best ? ` <span class="bdg best">Meilleure correspondance</span>` : ""}<br><span class="hint">${esc([r.type_batiment, r.numero_dpe, complOf(r),
       Number.isFinite(r._geo_distance) ? `à ${Math.round(r._geo_distance)} m` : ""].filter(Boolean).join(" · "))}</span>` },
   { k:"surf", h:"Surface", get:r => r.surface_habitable_logement, cell:r => `${r.surface_habitable_logement ?? ""} m²` },
-  { k:"dpe", h:"DPE / GES", get:r => r.etiquette_dpe || null,
-    cell:r => `<span class="sr">Étiquette énergie </span>${lbl(r.etiquette_dpe) || "–"}<span class="sr">,</span> <span class="sr">étiquette GES </span>${lbl(r.etiquette_ges) || "–"}` },
-  { k:"conso", h:"Conso", get:r => r.conso_5_usages_par_m2_ep, cell:r => `${r.conso_5_usages_par_m2_ep ?? ""}${r._avant ? `<br><span class="hint">${esc(avantNote(r))}</span>` : ""}` },
-  { k:"ges", h:"GES", get:r => r.emission_ges_5_usages_par_m2, cell:r => r.emission_ges_5_usages_par_m2 ?? "" },
+  { k:"dpe", h:"DPE / GES", hc:"DPE·GES", get:r => r.etiquette_dpe || null,
+    cell:r => `<span class="dpe-e"><span class="sr">Étiquette énergie </span>${lbl(r.etiquette_dpe) || "–"}</span><span class="dpe-g"><span class="sr">, étiquette GES </span>${lbl(r.etiquette_ges) || "–"}</span>` },
+  { k:"conso", h:"Conso", get:r => r.conso_5_usages_par_m2_ep,
+    cell:r => `<span class="conso-v">${r.conso_5_usages_par_m2_ep ?? ""}<span class="m unite"> kWh/m²/an</span></span>${miniEchelle(String(r.etiquette_dpe || "").toUpperCase())}${r._avant ? `<br><span class="hint">${esc(avantNote(r))}</span>` : ""}` },
+  { k:"ges", h:"GES", get:r => r.emission_ges_5_usages_par_m2,
+    cell:r => `${r.etiquette_ges ? `<span class="m ges-cl">${lbl(r.etiquette_ges)} </span>` : ""}${r.emission_ges_5_usages_par_m2 ?? ""}<span class="m unite"> kg CO₂/m²/an</span>` },
   { k:"loc", h:"Location", get:r => LOC_RANK[r._loc.level], cell:r => locBadge(r, false) + (r._small ? " " + smallBadge(r, false) : "") },
   { k:"val", h:"Validité", get:r => r._val.until?.getTime() ?? null, cell:r => valBadge(r, false) },
   { k:"an", h:"Construit", get:builtYear, cell:r => esc(r.annee_construction || r.periode_construction) },
   { k:"date", h:"Établi le", get:r => r.date_etablissement_dpe || null, cell:r => fmtDate(r.date_etablissement_dpe) },
   { k:"fav", h:"Favori", cell:r => favBtnHtml(r) },
-  { k:"liens", h:"Liens", cell:r => `<a target="_blank" rel="noopener" href="https://observatoire-dpe-audit.ademe.fr/afficher-dpe/${encodeURIComponent(r.numero_dpe)}">DPE</a> ·
-    <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.adresse_ban || "")}">Carte</a>` },
+  { k:"liens", h:"Liens", cell:r => { const ctx = `<span class="sr"> : ${esc(r.adresse_ban || r.numero_dpe)}</span>`; // libellés identiques d'une ligne à l'autre : adresse pour les lecteurs d'écran
+    return `<span class="liens"><a class="lien m lien-fiche" href="${esc(Router.ficheHash(r.numero_dpe))}">Fiche${ctx}</a><a class="lien" target="_blank" rel="noopener" href="${urlDpeOfficiel(r)}"><span class="lien-ic" aria-hidden="true">↗</span>DPE<span class="m"> officiel</span>${ctx}<span class="sr"> (nouvel onglet)</span></a><a class="lien" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.adresse_ban || "")}"><span class="lien-ic" aria-hidden="true">↗</span>Carte${ctx}<span class="sr"> (nouvel onglet)</span></a></span>`; } },
 ];
 
 function buildHead() {
-  $("#res thead tr").innerHTML = COLS.map(c => c.get
-    ? `<th scope="col" data-k="${c.k}" aria-sort="none"><button type="button" class="sortbtn">${c.h}<span class="arr" aria-hidden="true"></span></button></th>`
-    : `<th scope="col">${c.h}</th>`).join("");
+  $("#res thead tr").innerHTML = COLS.map(c => {
+    const t = c.hc ? `<span aria-hidden="true">${c.hc}</span><span class="sr">${c.h}</span>` : c.h;
+    return c.get
+      ? `<th scope="col" data-k="${c.k}" aria-sort="none"><button type="button" class="sortbtn">${t}<span class="arr" aria-hidden="true"></span></button></th>`
+      : `<th scope="col">${t}</th>`;
+  }).join("");
   $("#sortSel").innerHTML = COLS.filter(c => c.get).map(c => `<option value="${c.k}">${c.h}</option>`).join("");
   $("#res thead").addEventListener("click", e => {
     const th = e.target.closest("th[data-k]"); if (th) setSort(th.dataset.k);
@@ -460,8 +472,99 @@ function renderTable() {
   $("#res").hidden = !S.rows.length;
   $(".sortbar").hidden = !S.rows.length;
   $("#resBar").hidden = !S.rows.length;
+  try { renderVerdict(); } catch (err) { console.error("bloc meilleure correspondance", err); $("#verdict").hidden = true; } // jamais bloquant pour la liste
   favRefreshButtons();
 }
+
+// ---------------------------------------------------------------------------
+// Bloc « Meilleure correspondance » (#verdict) au-dessus du tableau : affiché seulement quand srchMeilleur désigne un DPE (seul au
+// meilleur score, confiance « probable » ou « très probable ») ; sinon absent, le tableau seul départage. Mêmes valeurs et mêmes
+// fonctions que la ligne du tableau (confBadge, _loc, _val, avantNote…) : aucune affirmation de plus que la ligne.
+// ---------------------------------------------------------------------------
+const VRD_IC = { // icônes décoratives des pastilles (le libellé est toujours écrit à côté)
+  ok: '<path d="m5 12 5 5 9-10"/>', non: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  alerte: '<path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18v.5"/>', inconnu: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17v.5"/>',
+};
+const vrdIc = k => `<svg class="vrd-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${VRD_IC[k]}</svg>`;
+const VRD_LOC_IC = { interdit:"non", bientot:"alerte", ok:"ok", inconnu:"inconnu" };
+const vrdRow = () => S.best ? S.rows.find(r => r.numero_dpe === S.best) || null : null;
+
+// Lien « Estimer le prix de ce bien » : #/estimer prérempli comme le bouton « Estimer ce bien » de la fiche (verdictFicheBien,
+// js/verdict.js) : rayon de l'onglet Marché, prix saisi ou lu dans l'annonce collée, choix d'ajustement. Sans js/verdict.js : la fiche.
+function vrdLienEstimer(r) {
+  if (typeof verdictLienEstimer !== "function") return Router.ficheHash(r.numero_dpe);
+  const vd = typeof VdS !== "undefined" ? VdS : null, num = r.numero_dpe;
+  const lu = typeof verdictPrixAnnonce === "function" ? verdictPrixAnnonce($("#annonce")?.value, r) : null;
+  const m = vd && vd.marche && vd.marche.numero === num ? vd.marche : null;
+  return verdictLienEstimer(r, rowLL(r), { R: Number($("#mkRadius")?.value) || 300,
+    prix: vd && vd.prix.has(num) ? vd.prix.get(num) : lu && lu.coherent ? lu.compare : null,
+    adj: !(vd && vd.adjOff && vd.adjOff.has(num)), vv: m ? m.vv() : "" });
+}
+
+// Échelle A → G de l'étiquette énergie, classe du DPE agrandie avec sa consommation (texte : la couleur n'est jamais seule).
+function vrdEchelle(r) {
+  const e = String(r.etiquette_dpe || "").trim().toUpperCase(), ok = RULES_LETTRES.includes(e) && e.length === 1;
+  const c = r.conso_5_usages_par_m2_ep, aC = c != null && c !== ""; // consommation affichée comme dans la ligne, même sans étiquette
+  const nom = ok ? `Étiquette énergie ${e}${aC ? `, ${c} kWh/m²/an` : ""}` : "Étiquette énergie non renseignée";
+  return `<div class="vrd-echelle" role="img" aria-label="${esc(nom)}">${RULES_LETTRES.split("").map((x, i) =>
+    `<span class="vrd-barre ${x}${x === e ? " on" : ""}" style="--i:${i}">${x}${x === e && aC ? `<span class="vrd-val"> · ${esc(c)} kWh/m²/an</span>` : ""}</span>`).join("")}</div>`
+    + (ok ? "" : `<p class="hint">Étiquette énergie non renseignée${aC ? ` ; consommation : ${esc(c)} kWh/m²/an` : ""}.</p>`);
+}
+
+function renderVerdict() {
+  const box = $("#verdict"); if (!box) return;
+  const r = vrdRow();
+  if (!r) { box.hidden = true; box.innerHTML = ""; return; }
+  const l = r._loc, v = r._val, num = r.numero_dpe;
+  const sous = [r.type_batiment ? r.type_batiment[0].toUpperCase() + r.type_batiment.slice(1) : "",
+    r.surface_habitable_logement != null ? `${r.surface_habitable_logement} m²` : "", complOf(r),
+    Number.isFinite(r._geo_distance) ? `à ${Math.round(r._geo_distance)} m` : ""].filter(Boolean).join(" · ");
+  const vc = v.valid === true ? "green" : v.valid === false ? "red" : "grey";
+  const avant = avantNote(r), on = favHas(num), adr = r.adresse_ban || num;
+  box.innerHTML = `
+    <div class="vrd-tete">
+      <div class="vrd-titres">
+        <p class="vrd-sur" id="vrdSur">Meilleure correspondance</p>
+        <h2 id="vrdTitre">${esc(r.adresse_ban || "(adresse inconnue)")}</h2>
+        ${sous ? `<p class="vrd-sous">${esc(sous)}</p>` : ""}
+      </div>
+      <p class="vrd-conf"><span class="sr">Confiance : </span>${confBadge(r)}</p>
+    </div>
+    <div class="vrd-corps">
+      <div class="vrd-energie">
+        <p class="vrd-lib" aria-hidden="true">Étiquette énergie</p>
+        ${vrdEchelle(r)}
+        ${avant ? `<p class="hint vrd-avant">${esc(avant[0].toUpperCase() + avant.slice(1))}</p>` : ""}
+      </div>
+      <dl class="vrd-dl">
+        <div><dt>Location</dt><dd><span class="vrd-pil ${LOC_COLOR[l.level] || "grey"}"${l.detail ? ` title="${esc(l.detail)}"` : ""}>${vrdIc(VRD_LOC_IC[l.level] || "inconnu")}${esc(l.label)}</span>${r._small ? " " + smallBadge(r, false) : ""}</dd></div>
+        <div><dt>Validité</dt><dd><span class="vrd-pil ${vc}">${vrdIc(v.valid === true ? "ok" : v.valid === false ? "non" : "inconnu")}${esc(v.label)}</span></dd></div>
+        <div><dt>Émissions (GES)</dt><dd class="vrd-fort">${r.etiquette_ges ? `<span class="sr">classe </span>${lbl(r.etiquette_ges)} ` : ""}${esc(r.emission_ges_5_usages_par_m2 ?? "–")} <span class="vrd-unite">kg CO₂/m²/an</span></dd></div>
+        <div><dt>Établi le</dt><dd class="vrd-fort">${esc(fmtDate(r.date_etablissement_dpe)) || "–"}</dd></div>
+        <div><dt>Construit</dt><dd class="vrd-fort">${esc(r.annee_construction || r.periode_construction) || "–"}</dd></div>
+        <div><dt>N° ADEME</dt><dd><span class="vrd-num">${esc(num)}</span> · <a target="_blank" rel="noopener" href="${urlDpeOfficiel(r)}">voir le DPE officiel<span class="sr"> (nouvel onglet)</span></a></dd></div>
+      </dl>
+    </div>
+    <div class="vrd-actions">
+      <a class="vrd-estimer" href="${esc(vrdLienEstimer(r))}">Estimer le prix de ce bien</a>
+      <button type="button" class="vrd-sec" data-vrd-fiche>Ouvrir la fiche</button>
+      <button type="button" class="favbtn vrd-sec vrd-fav" data-fav="${esc(num)}" data-adr="${esc(adr)}" aria-pressed="${on}" aria-label="${on ? "Retirer des favoris" : "Ajouter aux favoris"} : ${esc(adr)}"><span class="ic" aria-hidden="true">${on ? "★" : "☆"}</span><span class="tx">${on ? "Retirer des favoris" : "Ajouter aux favoris"}</span></button>
+    </div>`;
+  box.hidden = false;
+}
+// Délégation : favori, fiche ; lien Estimer recalculé avant usage (prix ou rayon changés depuis l'affichage) : clic, et ci-dessous
+// clic milieu, pointeur posé (menu « Copier le lien ») ou focus clavier.
+$("#verdict")?.addEventListener("click", e => {
+  const r = vrdRow(); if (!r) return;
+  if (e.target.closest("button[data-fav]")) { favToggleRow(r); return; }
+  if (e.target.closest("[data-vrd-fiche]")) { Router.openBien(r.numero_dpe); return; }
+  const a = e.target.closest("a.vrd-estimer");
+  if (a) a.href = vrdLienEstimer(r);
+});
+for (const ev of ["auxclick", "pointerdown", "focusin"]) $("#verdict")?.addEventListener(ev, e => {
+  const a = e.target.closest && e.target.closest("a.vrd-estimer"), r = a && vrdRow();
+  if (r) a.href = vrdLienEstimer(r);
+});
 
 // Export CSV des résultats affichés (ordre du tri courant).
 const csvNum = v => v == null || v === "" ? "" : v;
@@ -473,7 +576,7 @@ const RESULT_CSV = [
   { h:"Construction", get:r => r.annee_construction || r.periode_construction || "" }, { h:"DPE établi le", get:r => fmtDate(r.date_etablissement_dpe) },
   { h:"Validité", get:r => r._val?.label || "" }, { h:"Confiance", get:r => r._conf?.level ? `${r._conf.label} (${r._s}/100)` : "" },
   { h:"Avant recalcul 2026", get:r => avantNote(r) },
-  { h:"Lien observatoire", get:r => "https://observatoire-dpe-audit.ademe.fr/afficher-dpe/" + encodeURIComponent(r.numero_dpe) },
+  { h:"Lien observatoire", get:urlDpeOfficiel },
 ];
 function exportResults() { if (S.rows.length) downloadCsv(`dpe-resultats-${expDay()}.csv`, RESULT_CSV, sortedRows()); }
 
@@ -502,20 +605,31 @@ const fitResults = () => { if (resultPts.length) map.fitBounds(resultPts, { padd
 function updateStatus() {
   const shown = S.rows.length, actions = [];
   const n = S.filtered ? shown : S.total; // filtre client : le total API n'est plus le total retenu
-  let text;
+  let text, ecartes = 0;
   if (S.filtered && S.next) {
     text = shown ? `Au moins ${shown} DPE correspondent — d'autres résultats sont à charger.` : "Aucun DPE retenu parmi les premiers résultats — d'autres sont à charger.";
     actions.push(["Charger plus", loadMore]);
   } else if (!n && S.d?.numero) text = "Numéro de DPE introuvable dans la base ADEME (DPE depuis juillet 2021 uniquement).";
   else if (!n) { text = "Aucun DPE trouvé : élargissez les tolérances ou retirez des critères."; actions.push(["Élargir automatiquement", widen]); }
-  else if (S.filtered) text = `${n} DPE trouvé${n > 1 ? "s" : ""}${S.dropped ? ` (${S.dropped} écarté${S.dropped > 1 ? "s" : ""} : conso ou étiquette incompatible, même après recalcul 2026)` : ""}.`;
+  else if (S.filtered) { // DPE écartés par le filtre : nombre annoncé dans le statut, motif dans le bloc #resEcartes
+    ecartes = S.dropped;
+    text = `${n} DPE trouvé${n > 1 ? "s" : ""}${ecartes ? `, ${ecartes} autre${ecartes > 1 ? "s" : ""} écarté${ecartes > 1 ? "s" : ""}` : ""}.`;
+  }
   else if (n > shown) {
     text = `${n} DPE correspondent — ${shown} affichés. Ajoutez des critères pour affiner.`;
     if (S.next) actions.push([`Charger plus (${n - shown} restants)`, loadMore]);
   } else text = `${n} DPE trouvé${n > 1 ? "s" : ""}.`;
   const inc = S.d && !S.d.numero ? etiqIncoherenceMessage(S.d) : ""; // recherche faite sur la classe GES (et la plage de conso)
   setStatus(S.note + (inc ? inc + " " : "") + text, actions);
+  renderEcartes(ecartes);
   if (typeof parcoursMaj === "function") parcoursMaj(); // parcours « J'ai une annonce » : DPE trouvés ou non
+}
+// Bloc d'information « N autres DPE écartés » (motif du filtre côté client, rowMatchesForm) ; masqué si aucun.
+function renderEcartes(n) {
+  const box = $("#resEcartes"); if (!box) return;
+  box.hidden = !n;
+  box.innerHTML = n ? `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>
+    <p><strong>${n} autre${n > 1 ? "s" : ""} DPE écarté${n > 1 ? "s" : ""}</strong> <span>Consommation ou étiquette incompatible, même après le recalcul 2026.</span></p>` : "";
 }
 function renderAll(fit) { renderTable(); renderMap(fit); updateStatus(); }
 
@@ -523,7 +637,7 @@ function resetResults() {
   Object.assign(S, { d:null, rows:[], total:0, next:null, dropped:0, filtered:false, listHash:null, note:"", sel:null, best:null });
   ++S.token; busy(false);
   formEffacerErreurs(form);
-  closeDetail(false); renderTable(); renderMap(false);
+  closeDetail(false); renderTable(); renderMap(false); renderEcartes(0);
   setStatus(""); // pas de message d'erreur avant validation du formulaire (srchErreurs l'affiche alors sous le champ)
 }
 

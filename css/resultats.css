@@ -1,0 +1,156 @@
+/* Résultats de « Retrouver un DPE » (style A « sobre institutionnel », étape 3) : bloc « Meilleure correspondance » (#verdict),
+   DPE écartés (#resEcartes), tableau des résultats (#res) en grand écran et en cartes sur mobile. Rendu : js/search.js
+   (renderVerdict, renderEcartes, COLS). Contrastes ≥ 4,5:1 : texte foncé sur les classes A à F, blanc sur G (règles .A … .G de app.css). */
+
+/* --- Bloc « Meilleure correspondance » --- */
+.vrd { margin:0 0 16px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius-card); box-shadow:var(--shadow-card); overflow:hidden; }
+.vrd[hidden], .vrd-info[hidden] { display:none; }
+/* Fiche ouverte : elle remplace le bloc et l'information sur les DPE écartés (le tableau reste dessous, comme avant). */
+#detail:not([hidden]) ~ .vrd, #detail:not([hidden]) ~ .vrd-info { display:none; }
+.vrd-tete { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px; padding:20px 24px; border-bottom:1px solid var(--line-soft); }
+.vrd-titres { flex:1 1 320px; min-width:0; }
+.vrd-sur { margin:0; font-size:13px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--accent); }
+.vrd h2 { margin:4px 0 0; font-size:24px; font-weight:800; line-height:1.2; overflow-wrap:anywhere; }
+.vrd h2:focus { outline:none; }
+.vrd-sous { margin:4px 0 0; color:var(--muted); }
+.vrd-conf { margin:0; }
+.vrd-conf .bdg { font-size:14px; padding:5px 14px; }
+.vrd-corps { display:flex; flex-wrap:wrap; gap:24px 32px; padding:20px 24px; }
+.vrd-energie { flex:1 1 240px; min-width:0; }
+.vrd-lib { margin:0 0 8px; font-weight:700; }
+/* Échelle officielle A → G : barres de longueur croissante, classe du DPE agrandie et cerclée, avec sa consommation en texte. */
+.vrd-echelle { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+.vrd-barre { display:block; width:calc(34% + var(--i, 0) * 9%); height:20px; padding-left:9px; border-radius:3px 10px 10px 3px; font-size:13px; font-weight:800; line-height:20px; white-space:nowrap; }
+.vrd-barre.on { width:calc(40% + var(--i, 0) * 9%); min-width:fit-content; height:34px; margin:3px 0; padding-right:14px; border-radius:3px 17px 17px 3px; font-size:20px; line-height:34px; box-shadow:0 0 0 3px var(--card), 0 0 0 5px var(--ink); }
+.vrd-val { font-size:15px; font-weight:700; }
+.vrd-avant { margin:10px 0 0; }
+.vrd-dl { flex:1 1 260px; min-width:0; margin:0; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px 20px; align-content:start; }
+.vrd-dl dt { font-size:14px; font-weight:600; color:var(--muted-2); }
+.vrd-dl dd { margin:4px 0 0; }
+.vrd-fort { font-size:17px; font-weight:700; }
+.vrd-fort .lbl { font-size:15px; }
+.vrd-unite { font-size:14px; font-weight:600; color:var(--muted); }
+.vrd-num { font-weight:600; overflow-wrap:anywhere; }
+/* Pastilles Location / Validité : icône + libellé complet (jamais la couleur seule). */
+.vrd-pil { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:6px; font-size:15px; font-weight:700; line-height:1.35; background:var(--neutre-bg); color:var(--neutre); }
+.vrd-pil.green { background:var(--ok-bg); color:var(--ok); }
+.vrd-pil.red { background:var(--danger-bg); color:var(--danger); }
+.vrd-pil.orange { background:var(--warn-bg); color:var(--warn); }
+.vrd-ic { flex:none; }
+.vrd-actions { display:flex; flex-wrap:wrap; gap:10px; padding:14px 24px; background:#f8f9fc; border-top:1px solid var(--line-soft); }
+.vrd-estimer { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 22px; border-radius:var(--radius); background:var(--accent); color:#fff; font-weight:700; text-decoration:none; box-shadow:var(--shadow-btn); }
+.vrd-estimer:hover { background:var(--accent-hover); color:#fff; }
+#verdict .vrd-sec { display:inline-flex; align-items:center; justify-content:center; gap:8px; width:auto; min-width:0; min-height:48px; padding:0 18px; background:var(--card); color:var(--ink); border:1.5px solid var(--input-line); border-radius:var(--radius); font-size:16px; font-weight:600; box-shadow:none; }
+#verdict .vrd-sec:hover { background:var(--accent-soft); }
+#verdict .vrd-fav .ic { color:#8a6100; font-size:18px; line-height:1; }
+#verdict .vrd-fav[aria-pressed="true"] { border-color:#e0a100; background:#fff8e6; }
+
+/* --- DPE écartés par le filtre : bloc d'information --- */
+.vrd-info { display:flex; align-items:flex-start; gap:12px; margin:0 0 16px; padding:14px 18px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius); color:var(--muted); }
+.vrd-info svg { flex:none; color:var(--accent); margin-top:1px; }
+.vrd-info p { margin:0; }
+.vrd-info strong { color:var(--ink); }
+.vrd-info span { display:block; }
+
+/* --- Tableau des résultats, grand écran : en-têtes sur une ligne, lignes aérées --- */
+#res .m, #res .lien.m, #res .mini-echelle { display:none; } /* éléments des cartes mobiles */
+#res th { padding:8px 6px 8px 5px; font-size:13px; white-space:nowrap; vertical-align:bottom; border-bottom:2px solid var(--line); }
+#res td { padding:12px 5px; }
+#res .sortbtn { position:relative; display:inline-flex; align-items:center; min-height:32px; white-space:nowrap; font-size:13px; }
+#res .sortbtn:hover { text-decoration:underline; text-underline-offset:3px; }
+/* Flèche de tri hors du flux, dans la marge droite de l'en-tête : aucune largeur prise aux colonnes (12 colonnes sans défilement à 1366 px). */
+#res .sortbtn .arr::after { position:absolute; right:-6px; top:50%; transform:translateY(-50%); font-size:10px; }
+#res th:first-child, #res td:first-child { padding-left:8px; }
+#res tbody tr { transition:background-color .15s; }
+#res tbody tr:hover td { background:var(--accent-soft); }
+#res tr.best:hover td { background:#e4f4e8; }
+#res .bdg.best { margin:2px 0; white-space:normal; } /* libellé long : peut passer à la ligne dans une colonne étroite */
+#res td .bdg { padding:2px 7px; }
+#res .dpe-g { margin-left:3px; }
+#res td[data-label="Établi le"] { white-space:nowrap; }
+/* Liens : petits boutons icône + texte, cible d'au moins 24 px (WCAG 2.5.8). */
+#res .liens { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+#res .lien { display:inline-flex; align-items:center; gap:2px; min-height:26px; padding:0 5px; border:1px solid var(--input-line); border-radius:6px; background:var(--card); color:var(--accent); font-size:13px; font-weight:600; text-decoration:none; white-space:nowrap; }
+#res .lien:hover { background:var(--accent-soft); color:var(--accent-hover); }
+#res .lien-ic { font-size:12px; }
+#res .favbtn { min-width:36px; min-height:36px; font-size:16px; padding:2px 6px; }
+/* Survol : app.css donne à tout bouton le fond --accent-hover (button:hover:not(:disabled)), illisible sur l'étoile et les en-têtes. */
+#res .favbtn:hover { background:#fff8e6; }
+#res .sortbtn:hover { background:none; }
+/* Écran tactile en mode tableau (tablette) : cibles de 44 px, comme le reste du site au toucher. */
+@media (pointer:coarse) {
+  #res .sortbtn, #res .lien { min-height:44px; }
+  #res .favbtn { min-width:44px; min-height:44px; }
+}
+
+/* --- Mobile : chaque ligne devient une carte (même balisage, réordonné) --- */
+@media screen and (max-width:700px) {
+  .vrd-tete, .vrd-corps { padding:16px; }
+  .vrd-conf { order:-1; }
+  .vrd h2 { font-size:21px; }
+  .vrd-corps { gap:20px; }
+  .vrd-dl { gap:14px 16px; }
+  .vrd-dl > div:nth-child(-n+2) { grid-column:1 / -1; } /* Location, Validité : pastille sur toute la largeur */
+  .vrd-actions { flex-direction:column; padding:14px 16px; }
+  .vrd-estimer { min-height:52px; font-size:17px; }
+  #verdict .vrd-sec { width:100%; }
+  .vrd-info { padding:12px 14px; }
+
+  .tbl:has(> #res) { overflow-x:visible; } /* seul le tableau des résultats devient cartes ; les autres .tbl défilent en interne */
+  #res, #res tbody { display:block; width:100%; }
+  #res thead { display:none; }
+  #res tr { display:flex; flex-wrap:wrap; align-items:flex-start; gap:10px 12px; margin-bottom:12px; padding:14px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius-card); }
+  #res tr.best { border-color:var(--ok); box-shadow:0 0 0 1px var(--ok); }
+  #res td { display:block; min-width:0; padding:0; border:0; text-align:left; }
+  #res tbody tr:hover td, #res tr.best td, #res tr.best:hover td, #res tr.sel td { background:none; }
+  #res tr.sel { background:var(--accent-soft); }
+  #res .m { display:inline; }
+  #res .lien.m { display:inline-flex; }
+  /* Ordre de la carte : confiance, adresse, classe + consommation, location et validité, grille GES / établi / construit / surface, actions. */
+  #res td[data-label="Confiance"] { order:1; flex:1 1 0; align-self:center; }
+  #res td[data-label="Adresse"] { order:2; flex:1 0 100%; font-weight:700; }
+  #res td[data-label="Adresse"] .hint { font-weight:400; }
+  #res td[data-label="DPE / GES"] { order:3; flex:none; }
+  #res td[data-label="Conso"] { order:4; flex:1 1 calc(100% - 76px); align-self:center; } /* occupe le reste de la ligne : pastilles dessous */
+  #res td[data-label="Location"] { order:5; flex:none; }
+  #res td[data-label="Validité"] { order:6; flex:1 0 auto; }
+  #res td[data-label="GES"] { order:7; }
+  #res td[data-label="Établi le"] { order:8; }
+  #res td[data-label="Construit"] { order:9; }
+  #res td[data-label="Surface"] { order:10; }
+  #res td[data-label="GES"], #res td[data-label="Établi le"], #res td[data-label="Construit"], #res td[data-label="Surface"] { flex:1 1 calc(50% - 6px); font-weight:700; }
+  #res td[data-label="GES"]::before, #res td[data-label="Établi le"]::before, #res td[data-label="Construit"]::before, #res td[data-label="Surface"]::before {
+    content:attr(data-label); display:block; font-size:14px; font-weight:600; color:var(--muted-2); }
+  #res td[data-label="Favori"] { order:1; flex:none; margin:-4px -4px 0 0; } /* en haut à droite de la carte, en face de la confiance */
+  #res td[data-label="Liens"] { order:12; flex:1 0 100%; padding-top:12px; border-top:1px solid var(--line-soft); }
+  #res td .bdg { font-size:14px; padding:4px 12px; border-radius:6px; }
+  /* Classe énergie en grand carré ; la classe GES passe dans la cellule GES (.ges-cl), la consommation à côté avec sa mini-échelle. */
+  #res .dpe-e .lbl { display:flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:10px; font-size:34px; }
+  #res .dpe-g { display:none; }
+  #res .conso-v { display:block; font-size:22px; font-weight:800; line-height:1.2; }
+  #res .unite { font-size:14px; font-weight:600; color:var(--muted); }
+  #res .ges-cl .lbl { font-size:14px; }
+  #res .mini-echelle { display:flex; gap:2px; margin-top:6px; }
+  #res .mini-echelle i { width:18px; height:8px; border-radius:2px; }
+  #res .mini-echelle i.on { height:12px; margin-top:-2px; box-shadow:0 0 0 2px var(--ink); }
+  #res .favbtn { min-width:48px; min-height:48px; font-size:20px; }
+  #res .liens { flex-direction:row; flex-wrap:wrap; gap:8px; }
+  #res .lien { flex:1 1 auto; justify-content:center; min-height:48px; padding:0 10px; font-size:15px; color:var(--ink); border-width:1.5px; border-radius:var(--radius); }
+  #res .lien-fiche { color:var(--accent); border-color:var(--accent); }
+}
+
+@media (prefers-reduced-motion:reduce) { #res tbody tr { transition:none; } }
+
+/* --- Impression : liste des résultats (la fiche a ses propres règles, css/app.css) --- */
+@media print {
+  body.print-fiche #verdict, body.print-fiche #resEcartes { display:none !important; }
+  .vrd { box-shadow:none; border:1px solid #999; break-inside:avoid; }
+  .vrd-tete, .vrd-corps { padding:8px 10px; }
+  .vrd h2 { font-size:14pt; }
+  .vrd-actions { display:none; }
+  .vrd-barre.on { box-shadow:0 0 0 2px #000; }
+  .vrd-info { border:1px solid #999; color:#000; break-inside:avoid; }
+  #res .lien { border:0; padding:0; min-height:0; }
+  #res th .sortbtn { display:inline !important; min-height:0; } /* en-têtes imprimés (les boutons sont masqués à l'impression, css/app.css) */
+  #res .sortbtn .arr { display:none; }
+}
