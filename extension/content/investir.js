@@ -29,7 +29,7 @@ details.inv[open] > summary { border-bottom: 1px solid #e3e7eb; margin-bottom: 4
 const eiNb2 = v => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 2 }).replace(/[\u202f\u00a0]/g, " ");
 
 const ExtInvestir = {
-  ouvert: false,  // préférence : section ouverte (gardée par le service worker)
+  ouvert: false,  // préférence : section ouverte (écrite par le service worker, lue dans le stockage)
   vue: null,      // vue de l'annonce affichée (les réponses destinées à une autre vue sont ignorées)
   ops: null,      // { valide(), rendre() } fournis par content/detect.js
 
@@ -278,5 +278,6 @@ const ExtInvestir = {
   },
 };
 
-// Préférence « section ouverte » (lue une fois par page ; le panneau est rendu de nouveau à l'arrivée des données).
-ExtInvestir.envoyer({ t: "prefs" }).then(p => { if (p && typeof p.investir === "boolean") ExtInvestir.ouvert = p.investir; });
+// Préférence « section ouverte » (lue une fois par page ; le panneau est rendu de nouveau à l'arrivée des données) : lue dans le
+// stockage (extLirePrefs, content/panel.js), sans attendre le service worker, qui peut être figé quand le panneau s'affiche.
+if (typeof extLirePrefs === "function") extLirePrefs().then(p => { if (p && typeof p.investir === "boolean") ExtInvestir.ouvert = p.investir; });

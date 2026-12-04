@@ -175,7 +175,7 @@ critères DPE de l'annonce envoyés à des API publiques).
 | `content/panel.js` | panneau en Shadow DOM **fermé**, contenu inséré par `textContent` uniquement (les pages ne sont pas fiables) |
 | `content/liste.js` | pages de résultats (pur) : données intégrées de la liste (Leboncoin `__NEXT_DATA__` → `searchData.ads` ; SeLoger `__UFRN_FETCHER__` → `classifiedsData`), repli sur l'affichage des cartes, rattachement carte ↔ annonce par l'id du lien, textes des badges |
 | `content/badges.js` | badges des pages de résultats : cartes (`MutationObserver`, au plus un parcours toutes les 500 ms, 300 cartes au plus), Shadow DOM fermé par carte, comparaison mutualisée par commune (12 communes au plus par page, 4 requêtes en parallèle au plus, via le message `marche`), historique par lot (message `histoListe`, lecture seule), option du menu (le service worker prévient les onglets des portails ; pas d'écoute du stockage dans les pages) |
-| `content/detect.js` | scripts de contenu injectés à `document_start` : départ dès la fin de l'analyse HTML (`readyState` « interactive », `extDomPret` de `panel.js`), sans attendre les scripts différés de la page (`DOMContentLoaded`) ni ses images, cadres et publicités (`load`) ; feuilles de style attendues 1,5 s au plus avant la première lecture (`innerText`) ; détection de l'annonce, navigation interne (message du service worker, `popstate`, `<title>`, contrôle de l'URL chaque seconde, anti-rebond), lectures répétées jusqu'à stabilisation |
+| `content/detect.js` | scripts de contenu injectés à `document_start` : départ dès la fin de l'analyse HTML (`readyState` « interactive », `extDomPret` de `panel.js`), sans attendre les scripts différés de la page (`DOMContentLoaded`) ni ses images, cadres et publicités (`load`) ; feuilles de style attendues 1,5 s au plus avant la première lecture (`innerText`) ; détection de l'annonce, navigation interne (message du service worker, `popstate`, `<title>`, contrôle de l'URL chaque seconde, anti-rebond), lectures répétées jusqu'à stabilisation ; **affichage sans attendre le service worker** (il peut être figé plusieurs secondes, Windows 11 en mode « efficacité ») : préférences lues dans `storage.local` (clé `prefs` seule ; le service worker reste seul à les écrire), annonce lue affichée aussitôt, puis historique (message `vu`, envoyé une seule fois) et comparaison avec la commune (`marche`) à leur réponse ; au-delà de 3 s, « l'extension tarde à répondre », et la réponse tardive est affichée à son arrivée |
 | `lib/parse.js`, `lib/site.js`, `lib/investir.js`, `lib/encadrement.js` | **copies générées** des modules purs du site (`js/parse.js`, extraits de `js/estimer.js`, `js/verdict.js`, `js/valeurverte.js`, `js/investir.js`, `js/encadrement.js`) : ne pas modifier, lancer `node scripts/extension/sync.js` après un changement de `js/` (un test échoue sinon) |
 | `popup/` | menu de l'extension (ouvert aussi dans un onglet : import sous Firefox, `?demande=` depuis le panneau) : historique, fonctions facultatives et leurs autorisations, compteur des lectures partielles |
 
@@ -192,6 +192,8 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
   historique (baisses, purge, import hostile), verdict, liens relus par le site, manifeste (permissions), copies de `lib/`, noms globaux ;
   `tests/extension-liste.test.js` : pages de résultats (extraction, rattachement carte ↔ annonce, données périmées, badges, option) ;
   `tests/extension-portails-dvf.test.js` : PAP, précision des positions, vente DVF (appariement, planification, service worker simulé) ;
+  `tests/extension-panneau-sw.test.js` : service worker lent ou figé (préférences lues dans le stockage, annonce affichée avant
+  la réponse à « vu », état « lent », réponse tardive, un seul « vu ») ;
   `tests/extension-dpe.test.js` : DPE probables (critères envoyés, parité de la requête et des scores avec le site, aucun résultat,
   ex aequo, annonce sans consommation, DPE d'avant le recalcul 2026, service worker simulé : autorisation, cache, pages, débit,
   requête simple).
@@ -199,7 +201,8 @@ fourni par Leboncoin (`district_id`) n'est qu'un indice transmis à geo.api.gouv
   `PLAYWRIGHT_CORE=<chemin de playwright-core> [CHROMIUM=<chrome.exe>] node scripts/extension/essai-navigateur.js [--visible]`.
   Les autorisations facultatives y sont accordées d'avance (Chromium automatisé ne valide pas la boîte de dialogue de
   `permissions.request`) ; un second lancement avec le manifeste réel vérifie l'état d'une installation neuve (rien d'accordé, rien
-  demandé à ces hôtes, panneau qui propose l'accès).
+  demandé à ces hôtes, panneau qui propose l'accès) ; un service worker figé y est simulé (réponses retardées de 9 s dans la copie
+  de l'extension) : annonce affichée en moins de 3 s, historique affiché à la réponse tardive.
 
 ## Limites
 

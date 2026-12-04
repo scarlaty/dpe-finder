@@ -16,6 +16,8 @@
 // DPE officiels probables : l'API de l'ADEME (data.ademe.fr) est simulée dans la copie de l'extension (réponse figée
 // tests/fixtures/extension/ademe-dpe.json, journal des requêtes : adresse et options de fetch) ; une recherche sur le réseau réel est
 // faite à la fin, à titre d'information (non bloquante).
+// Service worker figé (Windows 11, mode « efficacité ») : réponses aux messages retardées dans la copie de l'extension (GEL_SIMULE,
+// étape 7 ter) ; le panneau doit afficher l'annonce lue (prix au m²) en moins de 3 s, puis l'historique à la réponse tardive.
 "use strict";
 const fs = require("node:fs");
 const os = require("node:os");
@@ -52,9 +54,25 @@ function copieChrome({ accorder = true } = {}) {
   fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(m, null, 2));
   // ADEME simulée dans le service worker de la copie (aucune modification de l'extension livrée)
   const bg = path.join(dir, "bg.js");
-  fs.writeFileSync(bg, ADEME_SIMULEE(JSON.parse(fs.readFileSync(path.join(FX, "ademe-dpe.json"), "utf8"))) + fs.readFileSync(bg, "utf8"));
+  fs.writeFileSync(bg, ADEME_SIMULEE(JSON.parse(fs.readFileSync(path.join(FX, "ademe-dpe.json"), "utf8"))) + GEL_SIMULE + fs.readFileSync(bg, "utf8"));
   return dir;
 }
+// Code ajouté en tête du service worker de la copie (aucune modification de l'extension livrée) : tant que __dpefGel vaut n > 0,
+// chaque message reçu n'est traité qu'après n ms (service worker figé par le mode « efficacité » de Windows 11) ; types des
+// messages reçus relevés dans __dpefMessages (un seul « vu » par annonce affichée).
+const GEL_SIMULE = `// ESSAI : service worker figé simulé (scripts/extension/essai-navigateur.js)
+(() => {
+  const ev = chrome.runtime.onMessage, ajouter = ev.addListener.bind(ev);
+  globalThis.__dpefGel = 0; globalThis.__dpefMessages = [];
+  ev.addListener = f => ajouter((msg, sender, repondre) => {
+    globalThis.__dpefMessages.push({ t: msg && msg.t, url: sender && sender.url });
+    const gel = globalThis.__dpefGel;
+    if (!gel) return f(msg, sender, repondre);
+    setTimeout(() => { if (f(msg, sender, repondre) !== true) repondre(undefined); }, gel);
+    return true;
+  });
+})();
+`;
 // Code ajouté en tête du service worker de la copie : toute requête vers data.ademe.fr reçoit la fixture (sauf pendant la
 // vérification sur le réseau réel, __dpefAdemeReel) ; adresse et options de fetch relevées dans __dpefAdeme.
 const ADEME_SIMULEE = fx => `// ESSAI : API de l'ADEME simulée (scripts/extension/essai-navigateur.js)
@@ -185,6 +203,8 @@ async function attendrePref(sw, cle, valeur, ms = ATTENTE) {
 }
 // Comparaison avec la commune terminée (réponse « marche » reçue, donc code INSEE déjà écrit dans l'historique par le service worker).
 const marcheFini = p => /Prix au m² et ventes DVF/.test(p.texte) && !/Chargement des ventes/.test(p.texte);
+// Historique affiché (réponse « vu » reçue : vue enregistrée par le service worker). Le panneau montre l'annonce dès sa lecture, avant.
+const histoFini = p => /Historique \(vu sur cet ordinateur\)/.test(p.texte) && !/Chargement de l'historique/.test(p.texte);
 // Le nœud « touche » (désigné par CDP) est-il le nœud « cible » ou l'un de ses descendants (traversée des racines fantômes) ?
 async function contient(cdp, cible, touche) {
   if (cible === touche) return true;
@@ -376,12 +396,14 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
       document.querySelector('[data-qa-id="criteria_item_real_estate_type"]').textContent = "Type de bien Maison";
     });
     // Plafond d'attente (rendu dès que la condition est remplie) : le script de contenu relit l'affichage jusqu'à 11,2 s après le
-    // début de l'analyse (ETAPES de content/detect.js), qui commence jusqu'à 1,4 s après le changement d'URL, puis attend la réponse
-    // « prefs » puis « vu » du service worker (avant et après la lecture). Avec 12 s comptées depuis le changement d'affichage, une
+    // début de l'analyse (ETAPES de content/detect.js), qui commence jusqu'à 1,4 s après le changement d'URL ; l'historique attend
+    // ensuite la réponse « vu » du service worker (avant décembre 2026, « prefs » était aussi attendue avant même la lecture, et
+    // l'annonce n'était affichée qu'après « vu »). Avec 12 s comptées depuis le changement d'affichage, une
     // lecture faite à la 4e étape (affichage retardé par la charge) ne laissait qu'environ 8 s à ces réponses : panneau resté sur
     // « Lecture de l'annonce… », historique pas encore écrit. Atténuation seulement : sur un poste très chargé, des réponses du
     // service worker retardées de plusieurs secondes, et une fois d'environ 60 s (5 navigateurs en parallèle), ont été observées.
-    pan = await attendrePanneau(cdp1, p => /310 000 €/.test(p.texte), 30000);
+    // Annonce affichée dès sa lecture, avant la réponse à « vu » : historique attendu (réponse reçue, donc écrit) avant de le relire
+    pan = await attendrePanneau(cdp1, p => /310 000 €/.test(p.texte) && histoFini(p), 30000);
     verifier(!!pan && /310 000 €/.test(pan.texte) && /120 m²/.test(pan.texte) && /affichage/.test(pan.texte), "SPA : panneau refait pour la nouvelle annonce, lu dans l'affichage", pan && pan.texte.slice(0, 300));
     verifier(!!pan && !/remontée/.test(pan.texte) && !/26\/04\/2025/.test(pan.texte), "SPA : aucune donnée du JSON périmé (dates de l'annonce précédente)");
     const spa = await sw.evaluate(async () => (await chrome.storage.local.get("historique")).historique.annonces["lbc:3999999999"]);
@@ -566,11 +588,11 @@ async function cliquer(cdp, pageObj, backendNodeId, trouver = null) {
     const pDeg = await ctx.newPage();
     const cdpDeg = await ctx.newCDPSession(pDeg);
     await pDeg.goto("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000004");
-    pan = await attendrePanneau(cdpDeg, p => /249 900 €/.test(p.texte) && /Lecture partielle/.test(p.texte));
+    pan = await attendrePanneau(cdpDeg, p => /249 900 €/.test(p.texte) && /Lecture partielle/.test(p.texte) && histoFini(p)); // « vu » reçu : lecture comptée
     verifier(!!pan && /Lecture partielle : le site a peut-être changé de format \(données structurées « __NEXT_DATA__/.test(pan.texte) && /affichage/.test(pan.texte),
       "adaptateur dégradé : « lecture partielle » signalée dans le panneau", pan ? pan.texte.slice(0, 500) : "panneau absent");
     await pDeg.reload();
-    pan = await attendrePanneau(cdpDeg, p => /Lecture partielle/.test(p.texte));
+    pan = await attendrePanneau(cdpDeg, p => /Lecture partielle/.test(p.texte) && histoFini(p));
     await pop.reload(); await pop.waitForSelector("#liste li");
     // Le menu affiche le compteur à la réponse « lectures » du service worker : plafond large (rendu dès l'affichage), un poste chargé
     // pouvant retarder cette réponse de plusieurs secondes.
@@ -783,6 +805,37 @@ async function essaiSansAutorisations() {
     verifier(lbl.badges.length === 7 && etat !== "complete", "page lente : badges des résultats insérés avant load", `${dt} ms, ${lbl.badges.length} badges, ${etat}`);
     if (lbl.badges.length) console.log(`    (badges insérés ${dt} ms après le début de la navigation)`);
     await pl.close();
+    // 7 ter. Service worker figé (Windows 11, mode « efficacité » : gels de 8 à 11 s observés) : réponses aux messages retardées de
+    //  GEL_MS dans la copie (GEL_SIMULE). Annonce lue (prix au m²) affichée en moins de DELAI_AFFICHAGE ms, sans attendre le
+    //  service worker (préférences lues dans le stockage) ; historique « en attente » puis « lent » (3 s), puis affiché à la réponse
+    //  tardive ; « vu » reçu une seule fois.
+    const GEL_MS = 9000, DELAI_AFFICHAGE = 3000;
+    await sw.evaluate(ms => { globalThis.__dpefGel = ms; globalThis.__dpefMessages = []; }, GEL_MS);
+    try {
+      const pg = await ctx.newPage();
+      const cdpg = await ctx.newCDPSession(pg);
+      t0 = Date.now();
+      await pg.goto("https://www.leboncoin.fr/ad/ventes_immobilieres/3000000002", { waitUntil: "commit" });
+      const m2 = x => !!x && /Annonce lue/.test(x.texte) && /Prix au m² \d[\d ]* €\/m²/.test(x.texte);
+      pan = await attendrePanneau(cdpg, m2, DELAI_AFFICHAGE + 2000);
+      dt = Date.now() - t0;
+      verifier(m2(pan) && dt < DELAI_AFFICHAGE, `service worker figé : annonce lue (prix au m²) affichée en moins de ${DELAI_AFFICHAGE / 1000} s`,
+        `${dt} ms ; ${pan ? pan.texte.slice(0, 300) : "panneau absent"}`);
+      if (m2(pan)) console.log(`    (annonce affichée ${dt} ms après le début de la navigation, service worker figé ${GEL_MS} ms)`);
+      verifier(!!pan && /Chargement de l'historique/.test(pan.texte) && /Chargement des ventes DVF/.test(pan.texte) && !histoFini(pan),
+        "service worker figé : historique et commune « en attente »", pan && pan.texte.slice(0, 600));
+      pan = await attendrePanneau(cdpg, x => /tarde à répondre/.test(x.texte) || histoFini(x), GEL_MS);
+      verifier(!!pan && /Chargement de l'historique… L'extension tarde à répondre/.test(pan.texte), "service worker figé : historique signalé « lent » après 3 s", pan && pan.texte.slice(0, 600));
+      pan = await attendrePanneau(cdpg, histoFini, GEL_MS + ATTENTE);
+      verifier(!!pan && histoFini(pan) && /Première visite/.test(pan.texte), "service worker figé : réponse tardive à « vu » affichée (historique)", pan && pan.texte.slice(0, 600));
+      const recus = await sw.evaluate(() => globalThis.__dpefMessages.filter(m => /3000000002/.test(m.url || "")).map(m => m.t));
+      const vuEnr = await sw.evaluate(async () => ((await chrome.storage.local.get("historique")).historique.annonces["lbc:3000000002"] || {}).prix);
+      verifier(recus.filter(t => t === "vu").length === 1 && !recus.includes("prefs") && Array.isArray(vuEnr) && vuEnr.length === 1,
+        "service worker figé : « vu » reçu une seule fois, aucune lecture de préférence par message, vue enregistrée", `${JSON.stringify(recus)} ${JSON.stringify(vuEnr)}`);
+      await pg.close();
+    } finally {
+      await sw.evaluate(() => { globalThis.__dpefGel = 0; }).catch(() => {});
+    }
     verifier(erreurs.length === 0, "console sans erreur (sans autorisations)", erreurs.join(" | "));
   } catch (e) {
     verifier(false, "déroulement de l'essai sans autorisations", e.stack || String(e));
