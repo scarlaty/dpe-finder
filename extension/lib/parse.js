@@ -28,47 +28,78 @@ function parseNormalize(text) {
 // éventuellement répétées sur la borne basse d'une fourchette (« 181 kWh/m² à 250 kWh/m² »).
 const PARSE_U_KWH = "kwh\\s*(?:ep|ef)?\\s*(?:(?:/|\\.)?\\s*" + PARSE_M2 + ")?(?:\\s*(?:/|\\.|par)\\s*an\\b)?";
 const PARSE_U_KG = "kg\\s*(?:[ée]q\\.?\\s*)?(?:co\\s*[2₂]?\\s*(?:[ée]q\\.?)?)?\\s*(?:(?:/|\\.)?\\s*" + PARSE_M2 + ")?(?:\\s*(?:/|\\.|par)\\s*an\\b)?";
-// Séparateur d'une fourchette « X à Y », « X - Y », « X – Y » (« entre X et Y » à part ; « X/Y » n'en est pas une).
+// Séparateur d'une fourchette « X à Y », « X - Y », « X – Y » (« entre X et Y » à part ; « X/Y » n'en est pas une). Les espaces
+// autour ne traversent jamais une fin de ligne (« Charges : 120\n- 230 kWh » : puce de liste, pas fourchette).
 const PARSE_FOURCH_SEP = "(?:à|a(?![A-Za-zÀ-ÿ])|-|–|—)";
-
-// Le nombre v, écrit en t[debut, fin) (fin : après son unité), est-il une borne de fourchette (« entre 181 et 250 kWh/m²/an »,
-// « 181 à 250 kWh », « 181-250 kWh », « 181 kWh/m² à 250 kWh/m² ») plutôt qu'une valeur exacte ? Borne haute : un nombre X juste
-// avant le séparateur (seules l'unité et une parenthèse fermante peuvent s'intercaler : « D (181) à 250 kWh »). Borne basse : un
-// nombre Y juste après le séparateur, suivi de l'unité uniteY (motif ; "" : aucune exigée). Plausibilité : X < Y et, hors
-// « entre X et/à Y », X nul ou au moins le quart de Y et non précédé d'un libellé d'autre chose (lot, surface, étage, réf.,
-// pièces…) : « T3 - 230 kWh », « 2 - 230 kWh », « Surface 120 - 230 kWh » restent des valeurs exactes. Deux valeurs pleines
-// séparées par « à » ou un tiret (« 120 kWh/m²/an à 200 kWh/m²/an ») sont prises pour une fourchette. unite : motif de l'unité
-// répétée sur la borne basse.
-const PARSE_FOURCH_LIBELLE = /(?:\blot|surface|superficie|[ée]tage|\br[ée]f\.?|r[ée]f[ée]rence|n°|num[ée]ro|pi[èe]ces?|chambres?)\s*:?\s*$/i;
-function parseBorneFourchette(t, debut, fin, v, unite, uniteY) {
-  const plausible = (x, y, entre) => x != null && y != null && x >= 0 && x < y && (entre || x === 0 || x * 4 >= y);
-  const avant = t.slice(Math.max(0, debut - 80), debut);
-  const sep = "(?:" + unite + ")?\\s*[)\\]]?\\s*";
-  const reA = new RegExp("(?:\\bentre\\s+(" + PARSE_N + ")\\s*" + sep + "(?:et|" + PARSE_FOURCH_SEP + ")|(?<![A-Za-zÀ-ÿ\\d.,])(" + PARSE_N + ")\\s*" + sep + PARSE_FOURCH_SEP + ")\\s*$", "i");
-  const mA = reA.exec(avant);
-  if (mA) {
-    const entreA = mA[1] != null, x = parseNum(entreA ? mA[1] : mA[2]);
-    if (plausible(x, v, entreA) && (entreA || !PARSE_FOURCH_LIBELLE.test(avant.slice(0, mA.index)))) return true;
-  }
-  const entre = /\bentre\s+$/i.test(t.slice(Math.max(0, debut - 20), debut));
-  if (!entre && PARSE_FOURCH_LIBELLE.test(avant)) return false;
-  const reP = new RegExp("^(?:\\s*(?:/|\\.|par)\\s*an\\b)?\\s*[)\\]]?\\s*" + (entre ? "(?:et|" + PARSE_FOURCH_SEP + ")" : PARSE_FOURCH_SEP) + "\\s*(" + PARSE_N + ")(?![\\d.,])" + (uniteY ? "\\s*(?:" + uniteY + ")" : ""), "i");
-  const mP = reP.exec(t.slice(fin, fin + 80));
-  return !!(mP && plausible(v, parseNum(mP[1]), entre));
+// Contexte qui annonce une fourchette du DPE devant une borne basse sans unité : lettre de classe isolée (« D : 181 à 250 kWh »,
+// « D (181) à 250 kWh »), ou libellé énergie / émissions (« Consommation de 181 à 250 kWh », « GES : 51 - 70 kg CO2/m² »).
+// Contexte positif plutôt que liste noire : un nombre nu quelconque (« Paris 75 - 230 kWh », « Lot 40 - 120 kWh ») n'est pas une borne.
+const PARSE_FOURCH_CTX_LETTRE = /(?<![A-Za-zÀ-ÿ\d'’])[A-G][ \t]*(?:[:=][ \t]*)?[(\[]?[ \t]*$/;
+const PARSE_FOURCH_CTX_MOT = /(?:classe|\bdpe|consommation|[ée]nergie|[ée]nerg[ée]tique|[ée]missions?|\bges|effet\s+de\s+serre)[ \t]*(?:[:=][ \t]*)?(?:(?:de|d'|comprise?)[ \t]*)?[(\[]?[ \t]*$/i;
+// Nombre suivi d'une autre unité (« D (150) - 200 m² de terrain » : pas une fourchette).
+const PARSE_FOURCH_AUTRE_U = "(?![ \\t]*(?:m\\s?[²2]|㎡|m[èe]tres?|€|euros?\\b|pi[èe]ces?|%|ans?\\b))";
+const parseFourchCache = {};
+function parseFourchRe(cle, src, flags) { return parseFourchCache[cle] || (parseFourchCache[cle] = new RegExp(src, flags)); }
+// Suffixe d'une unité kWh lue : « kWhEP/m² » → "ep", « kWh EF » → "ef", « kWh/m² » ou « kg CO2 » → "".
+function parseSuffixe(u) { const m = /kwh\s*(ep|ef)?/i.exec(u || ""); return m && m[1] ? m[1].toLowerCase() : ""; }
+// Seuils hauts des classes A à F de l'échelle du DPE (en vigueur depuis juillet 2021, puis échelle antérieure), consommation en
+// kWh/m²/an et émissions en kg CO2/m²/an (métropole). Une fourchette recopiée d'une annonce va d'un seuil (ou du seuil + 1) au
+// seuil suivant : « 181 à 250 », « 180 - 250 », « 0 à 70 », « entre 51 et 70 ».
+const PARSE_FOURCH_SEUILS = {
+  kwh: [[70, 110, 180, 250, 330, 420], [50, 90, 150, 230, 330, 450]],
+  kg: [[6, 11, 30, 50, 70, 100], [5, 10, 20, 35, 55, 80]],
+};
+// Bornes x < y d'une classe du DPE ? unite : motif ou texte de l'unité (commence par « kwh » ou « kg » ; sinon les deux échelles).
+// Exiger des bornes de classe évite de prendre deux valeurs exactes (« 230 kWh/m²/an - 240 kWh/m²/an », « 150 - 190 kWh ») pour
+// une fourchette ; les fourchettes approximatives (« 100 à 450 kWh ») restent lues comme avant (borne haute).
+function parsePlausible(x, y, unite) {
+  if (x == null || y == null || !(x >= 0 && x < y)) return false;
+  const u = /^\W*kg/i.test(unite || "") ? ["kg"] : /^\W*kwh/i.test(unite || "") ? ["kwh"] : ["kwh", "kg"];
+  return u.some(k => PARSE_FOURCH_SEUILS[k].some(s => {
+    const i = s.indexOf(y);
+    return i === 0 ? x <= 1 : i > 0 && (x === s[i - 1] || x === s[i - 1] + 1);
+  }));
 }
 
-// Classe A-G (majuscule) après un mot-clé, éventuellement suivie d'une valeur entre parenthèses. Une borne de fourchette
-// (« D (181 à 250 kWh) », « D (181-250) ») n'est pas une valeur : val null.
+// Le nombre v (consommation ou émissions écrite en t à partir de debut, unité de suffixe suffixe) est-il la borne haute d'une
+// fourchette (« entre 181 et 250 kWh/m²/an », « D : 181 à 250 kWh », « 181-250 kWh », « 181 kWh/m² à 250 kWh/m² ») ? Borne basse X
+// juste avant le séparateur, avec : « entre » ; ou la même unité (même suffixe : « 100 kWhEF - 230 kWhEP » n'en est pas une) ; ou,
+// sans unité, un contexte de DPE (PARSE_FOURCH_CTX_*) ou un tiret collé (« 181-250 »). Dans tous les cas, X et Y bornes d'une
+// même classe (parsePlausible).
+function parseBorneHaute(t, debut, v, unite, suffixe) {
+  const avant = t.slice(Math.max(0, debut - 80), debut);
+  let m = parseFourchRe("e" + unite, "\\bentre\\s+(" + PARSE_N + ")[ \\t]*(" + unite + ")?[ \\t]*(?:et|" + PARSE_FOURCH_SEP + ")[ \\t]*$", "i").exec(avant);
+  if (m) return (!m[2] || parseSuffixe(m[2]) === suffixe) && parsePlausible(parseNum(m[1]), v, unite);
+  m = parseFourchRe("u" + unite, "(?<![A-Za-zÀ-ÿ\\d.,])(" + PARSE_N + ")[ \\t]*(" + unite + ")[ \\t]*" + PARSE_FOURCH_SEP + "[ \\t]*$", "i").exec(avant);
+  if (m) return parseSuffixe(m[2]) === suffixe && !/finale/i.test(avant.slice(Math.max(0, m.index - 30), m.index)) && parsePlausible(parseNum(m[1]), v, unite);
+  m = parseFourchRe("n", "(?<![A-Za-zÀ-ÿ\\d.,])(" + PARSE_N + ")([ \\t]*[)\\]])?([ \\t]*)(" + PARSE_FOURCH_SEP + ")([ \\t]*)$", "i").exec(avant);
+  if (!m) return false;
+  const x = parseNum(m[1]), ctx = avant.slice(0, m.index);
+  if (PARSE_FOURCH_CTX_LETTRE.test(ctx) || PARSE_FOURCH_CTX_MOT.test(ctx)) return parsePlausible(x, v, unite);
+  return !m[2] && !m[3] && !m[5] && /[-–]/.test(m[4]) && parsePlausible(x, v, unite); // « 181-250 kWh »
+}
+
+// Le nombre v (écrit en t[debut, fin), fin après son unité de suffixe suffixe) est-il la borne basse d'une fourchette, suivie du
+// séparateur puis de Y avec la même unité (« 181 kWh/m² à 250 kWh/m² », « entre 51 kg CO2/m² et 70 kg CO2/m² ») ?
+function parseBorneBasse(t, debut, fin, v, unite, suffixe) {
+  const entre = /\bentre\s+$/i.test(t.slice(Math.max(0, debut - 20), debut));
+  const m = parseFourchRe("b" + entre + unite, "^(?:[ \\t]*(?:/|\\.|par)[ \\t]*an\\b)?[ \\t]*(?:" + (entre ? "et|" : "") + PARSE_FOURCH_SEP + ")[ \\t]*(" + PARSE_N + ")(?![\\d.,])[ \\t]*(" + unite + ")", "i").exec(t.slice(fin, fin + 80));
+  return !!m && parseSuffixe(m[2]) === suffixe && parsePlausible(v, parseNum(m[1]), unite);
+}
+
+// Classe A-G (majuscule) après un mot-clé, éventuellement suivie d'une valeur entre parenthèses. Une borne basse de fourchette
+// n'est pas une valeur (val null) : Y dans la même parenthèse (« D (181-250) », « D (181 à 250 kWh) ») ou, après la parenthèse,
+// avec son unité (« D (181) à 250 kWh »). « D [230] - 250 », « D (150) - 200 m² », « D (230 kWh/m²/an) à 250 kWh » : valeur gardée.
 function parseLetter(t, keywords) {
   const re = new RegExp("(?:" + keywords + ")\\s*[:=\\-–]?\\s*(?:classe\\s*)?[(\\[]?\\s*([A-G])(?![\\w'’])(?:\\s*[)\\]]?\\s*[(\\[]\\s*(" + PARSE_N + "))?", "gi");
+  const reF = parseFourchRe("l", "^[ \\t]*(?:(" + PARSE_U_KWH + "|" + PARSE_U_KG + ")|([)\\]]))?[ \\t]*" + PARSE_FOURCH_SEP + "[ \\t]*(" + PARSE_N + ")(?![\\d.,])(?:[ \\t]*(kwh|kg))?" + PARSE_FOURCH_AUTRE_U, "i");
   let m;
   while ((m = re.exec(t))) {
     if (!/^[A-G]$/.test(m[1])) continue;
     let val = m[2] ? parseNum(m[2]) : null;
     if (val != null) {
-      const fin = m.index + m[0].length, u = PARSE_U_KWH + "|" + PARSE_U_KG;
-      const mU = new RegExp("^\\s*(?:" + u + ")", "i").exec(t.slice(fin));
-      if (parseBorneFourchette(t, fin - m[2].length, fin + (mU ? mU[0].length : 0), val, u, "")) val = null;
+      const fin = m.index + m[0].length, f = reF.exec(t.slice(fin, fin + 80));
+      if (f && (!f[2] || f[4]) && parsePlausible(val, parseNum(f[3]), f[4] || f[1] || "")) val = null;
     }
     return { letter: m[1], val };
   }
@@ -183,7 +214,8 @@ function parseAnnonce(text) {
       const suffix = (m[2] || "").toLowerCase();
       const before = t.slice(Math.max(0, m.index - 30), m.index);
       if (suffix === "ef" || /finale/i.test(before)) continue; // énergie finale : pas la valeur du DPE
-      if (parseBorneFourchette(t, m.index, m.index + m[0].length, parseNum(m[1]), PARSE_U_KWH, "kwh")) continue;
+      const v = parseNum(m[1]);
+      if (parseBorneHaute(t, m.index, v, PARSE_U_KWH, suffix) || parseBorneBasse(t, m.index, m.index + m[0].length, v, PARSE_U_KWH, suffix)) continue;
       if (suffix === "ep") { cEp = parseNum(m[1]); break; }
       if (cFallback == null) cFallback = parseNum(m[1]);
     }
@@ -192,7 +224,8 @@ function parseAnnonce(text) {
     let ges = null;
     const reG = new RegExp("(?<![\\d.,])(" + PARSE_N + ")\\s*kg\\s*(?:[ée]q\\.?\\s*)?co\\s*[2₂]?\\s*(?:[ée]q\\.?)?\\s*(?:/|\\.)?\\s*" + PARSE_M2, "ig");
     for (const m of t.matchAll(reG)) {
-      if (parseBorneFourchette(t, m.index, m.index + m[0].length, parseNum(m[1]), PARSE_U_KG, "kg")) continue;
+      const v = parseNum(m[1]);
+      if (parseBorneHaute(t, m.index, v, PARSE_U_KG, "") || parseBorneBasse(t, m.index, m.index + m[0].length, v, PARSE_U_KG, "")) continue;
       ges = parseNum(m[1]); break;
     }
 
