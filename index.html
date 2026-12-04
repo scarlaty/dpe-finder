@@ -11,6 +11,11 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>DPE Finder</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<!-- Amorce (js/amorce.js) : premier script defer, exécuté dès la fin de l'analyse sans attendre les scripts qui le suivent (CDN compris). Elle
+     décide si l'accueil peut s'afficher ; sur un lien direct, le contenu reste masqué jusqu'au routeur (css/accueil.css). Sans
+     JavaScript, <noscript> affiche le contenu aussitôt (style en ligne : autorisé par style-src, aucun script en ligne). -->
+<script src="js/amorce.js" defer></script>
+<noscript><style>main { visibility:visible !important; animation:none !important; } main::before { content:none !important; }</style></noscript>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.min.js" integrity="sha384-/afhbJsRXHGy6vxnKzUwacQTDFat0eLiUZYYZT+ejWlu3RQytlhScgS3zO42xtMj" crossorigin="anonymous" defer></script>
@@ -36,6 +41,8 @@
 <header>
   <div class="marque">
     <h1><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" focusable="false"><rect x="2" y="5" width="14" height="4" rx="1" fill="#009c6d"/><rect x="2" y="11" width="18" height="4" rx="1" fill="#a5cc74"/><rect x="2" y="17" width="22" height="4" rx="1" fill="#f0b50f"/><rect x="2" y="23" width="26" height="4" rx="1" fill="#d7221f"/><circle cx="24" cy="12" r="6.5" fill="none" stroke="#16357a" stroke-width="2.5"/><path d="M28.5 16.5 L32 20" stroke="#16357a" stroke-width="2.5" stroke-linecap="round"/></svg>DPE Finder</h1>
+    <!-- Menu replié (tablette et mobile, css/a11y.css) : affiché et branché par js/router.js (sans lui, aucun onglet à montrer). -->
+    <button type="button" id="navBtn" class="navbtn" aria-expanded="false" aria-controls="tabs" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu</button>
     <p id="subtitle">Retrouver le DPE d'une annonce dans la base ADEME « DPE Logements existants (depuis juillet 2021) ».</p>
   </div>
   <nav id="tabs" aria-label="Sections"></nav>
@@ -52,6 +59,9 @@
     <p class="acc-chapo">Collez le texte d'une annonce immobilière : DPE Finder retrouve le diagnostic officiel le plus probable dans la base de l'ADEME, vérifie sa validité et vous dit si le logement peut être loué.</p>
   </div>
   <form id="f">
+    <!-- Retour à l'accueil après « Saisir les critères à la main » (body[data-saisie="1"], js/accueil.js), tant qu'aucune
+         recherche n'est lancée. -->
+    <p class="acc-retour"><button type="button" id="accRetour" class="lien"><span aria-hidden="true">← </span>Retour à l'accueil</button></p>
     <fieldset class="annonce">
       <legend>Annonce</legend>
       <label for="annonce">Texte de l'annonce</label>

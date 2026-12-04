@@ -3,6 +3,25 @@
    Le reste du formulaire, la carte, les résultats et le bandeau du parcours guidé reviennent dès la première recherche. */
 .acc, .acc-seul { display:none; }
 
+/* Vue pas encore décidée (lien direct ouvert, routeur pas encore exécuté : js/amorce.js, js/router.js) : contenu principal masqué
+   (visibility : la mise en page est conservée, aucun saut au moment de l'affichage), en-tête et pied visibles. Indication
+   « Chargement… » après 0,4 s seulement (chargement rapide : rien ne clignote), gardée tant que le contenu est masqué. Filet de
+   sécurité si un script échoue : contenu rendu visible au bout de 8 s par la seule CSS (réseau lent : le routeur passe avant), dans
+   la vue posée par l'amorce (data-view) ; l'indication disparaît alors. Sans JavaScript : <noscript> d'index.html.
+   L'accueil (aucun hash ou #/dpe sans critère) n'attend pas : data-route-pret est posé par l'amorce. */
+body:not([data-route-pret]) main { position:relative; visibility:hidden; animation:route-secours 0s linear 8s forwards; }
+body:not([data-route-pret]) main::before { content:"Chargement…"; position:absolute; top:24px; left:24px; visibility:visible; opacity:0;
+  pointer-events:none; font-size:15px; color:var(--muted); animation:route-attente 8s step-end forwards; }
+@keyframes route-secours { to { visibility:visible; } }
+@keyframes route-attente { 0% { opacity:0; } 5% { opacity:1; } 100% { opacity:0; } }
+
+/* « ← Retour à l'accueil » : en tête du formulaire ouvert depuis l'accueil, tant qu'aucune recherche n'est lancée (js/accueil.js). */
+.acc-retour { display:none; margin:0 0 12px; }
+body[data-saisie="1"]:not([data-accueil="1"]) .acc-retour { display:block; }
+.acc-retour button.lien { width:auto; min-height:44px; padding:0 4px; margin-left:-4px; border:0; background:none; color:var(--accent); font-weight:600;
+  text-decoration:underline; text-underline-offset:3px; box-shadow:none; }
+.acc-retour button.lien:hover { background:none; color:var(--accent-hover); text-decoration-thickness:2px; }
+
 body[data-accueil="1"] #dpePanel, body[data-accueil="1"] #parcours, body[data-accueil="1"] #subtitle,
 body[data-accueil="1"] #f > :not(.annonce), body[data-accueil="1"] #fill { display:none !important; }
 
@@ -127,6 +146,12 @@ body[data-accueil="1"] #accExtension { display:flex; grid-area:ext; flex-wrap:wr
   body[data-accueil="1"] #accExtension { gap:28px; margin:32px 0; padding:28px 20px; }
 }
 @media (max-width:600px) {
+  /* Bandeau resserré : la zone de collage commence plus haut (en-tête d'une ligne, css/a11y.css). */
+  body[data-accueil="1"] main { padding-top:20px; row-gap:16px; }
+  body[data-accueil="1"] #accFond { margin-top:-20px; }
+  .acc-surtitre { margin-bottom:8px; }
+  #accTitre { margin-bottom:10px; font-size:28px; }
+  .acc-chapo { font-size:16px; }
   body[data-accueil="1"] #f { padding:16px; }
   body[data-accueil="1"] #accGo { width:100%; }
   body[data-accueil="1"] #annonce { min-height:104px; }
@@ -136,4 +161,4 @@ body[data-accueil="1"] #accExtension { display:flex; grid-area:ext; flex-wrap:wr
   .acc-cartes li { padding:20px; }
   .acc-ext-act a { flex:1 1 100%; justify-content:center; }
 }
-@media print { .acc, .acc-seul { display:none !important; } }
+@media print { .acc, .acc-seul, .acc-retour { display:none !important; } }

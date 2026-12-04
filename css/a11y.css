@@ -85,10 +85,28 @@ input[type=checkbox], input[type=radio] { width:24px !important; height:24px !im
 .kpis.kpis-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
 @media (max-width:900px) { .kpis.kpis-2 { grid-template-columns:1fr; } }
 @media (max-width:420px) { .tabpro > button { padding:10px 9px; font-size:15px; } }
-@media (max-width:640px) {
-  .tabpro { position:static; } /* menu calé sur la largeur de l'en-tête plutôt que sur le bouton */
-  header { position:relative; }
-  .promenu { left:16px; right:16px; top:auto; min-width:0; max-width:none; } /* sous le bouton (position statique) */
+/* Menu replié (≤ 900 px, où les onglets passaient sur 2 ou 3 lignes) : une seule ligne d'en-tête, logo à gauche, bouton « Menu »
+   (divulgation, js/router.js navMenu) à droite ; ouvert, les onglets se déplient en liste verticale DANS le flux de l'en-tête (pas
+   de superposition : rien à piéger au clavier) et « Outils pro » s'y déplie à son tour dans le flux, jamais rogné. Onglets repliés
+   seulement une fois le bouton branché par le routeur (header.nav-repliable) ; sans JavaScript, la liste est vide de toute façon
+   (rendue par js/router.js). Grand écran inchangé. */
+.navbtn { display:none; }
+@media (max-width:900px) {
+  header.nav-repliable .navbtn { display:inline-flex; align-items:center; gap:8px; width:auto; min-height:44px; margin-left:auto; padding:0 14px;
+    border:1.5px solid var(--line); border-radius:var(--radius); background:var(--card); color:var(--ink); font-weight:600; box-shadow:none; }
+  header.nav-repliable .navbtn:hover { background:var(--neutre-bg); color:var(--ink); }
+  header.nav-repliable .navbtn[aria-expanded="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+  header.nav-repliable .navbtn svg { flex:none; }
+  /* En-tête d'une ligne dès le premier rendu (avant le routeur aussi : aucun saut quand le bouton apparaît, hauteur réservée). */
+  .marque { flex-wrap:nowrap; min-height:44px; padding-bottom:12px; }
+  .marque h1 { min-width:0; }
+  #subtitle { display:none; } /* chaque vue a son propre titre : en-tête réduit à une ligne */
+  #tabs:empty, header.nav-repliable:not(.nav-ouverte) #tabs { display:none; }
+  header.nav-ouverte #tabs { flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:2px; margin:0; padding:8px 0 12px; border-top:1px solid var(--line); }
+  header.nav-ouverte #tabs a { width:100%; }
+  header.nav-ouverte .tabpro { display:block; position:static; }
+  header.nav-ouverte .tabpro > button { display:flex; align-items:center; gap:6px; width:100%; text-align:left; }
+  header.nav-ouverte .promenu { position:static; min-width:0; max-width:none; margin:2px 0 6px; box-shadow:none; }
 }
 
 /* Mode simple / détaillé (js/glossaire.js) : blocs « Détails… » repliables et bascule. */

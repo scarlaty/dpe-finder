@@ -100,6 +100,14 @@ function route(force) {
   for (const r of ROUTES) {
     const m = hash.match(r.re);
     if (m) {
+      // Vue décidée : le contenu principal, masqué depuis le chargement (js/amorce.js, css/accueil.css), peut s'afficher. Posé
+      // AVANT la vue : une vue qui met le focus sur son titre (Favoris, Estimer…) doit le trouver focalisable (visibility:hidden
+      // l'interdirait). Aucun rendu intermédiaire n'a lieu dans la tâche courante : accueil, data-view et vue sont décidés ensemble
+      // (routeDpe et routeBien tranchent l'accueil avant leur premier await). Posé en tête : une exception plus bas ne laisse pas
+      // la page masquée.
+      document.body.dataset.routePret = "1";
+      document.querySelector("main")?.removeAttribute("aria-busy");
+      navMenu(false); // menu replié (mobile) refermé : la vue choisie s'affiche dessous
       markTab(r.tab); setView(r.view || r.tab);
       const t = TABS.find(x => x.id === r.tab);
       // Fiche ouverte (#/bien/…) : sur mobile, la fiche passe avant le formulaire (css/a11y.css, body[data-fiche]).
@@ -209,12 +217,43 @@ function proMenu(ouvrir, focusBouton) {
   m.hidden = !ouvrir;
   if (!ouvrir && focusBouton) b.focus();
 }
+// Menu replié (tablette et mobile, ≤ 900 px) : bouton de divulgation « Menu » (aria-expanded, aria-controls="tabs") qui déplie les
+// onglets en liste verticale sous l'en-tête (css/a11y.css, header.nav-repliable / .nav-ouverte). Une seule ligne d'en-tête ; le
+// menu « Outils pro » s'y déplie dans le flux (jamais rogné). Grand écran : bouton masqué, onglets en ligne comme avant.
+function navMenu(ouvrir, focusBouton) {
+  const b = $("#navBtn"), h = b && b.closest("header"); if (!b || !h) return;
+  const etaitOuvert = b.getAttribute("aria-expanded") === "true";
+  b.setAttribute("aria-expanded", String(ouvrir));
+  h.classList.toggle("nav-ouverte", ouvrir);
+  if (ouvrir) return;
+  proMenu(false);
+  // Focus dans la liste qui disparaît (lien choisi au clavier) : rendu au bouton, tant qu'il est affiché (mobile). La vue ouverte
+  // peut ensuite le placer sur son titre.
+  const dansListe = document.activeElement && $("#tabs").contains(document.activeElement);
+  if (focusBouton || (etaitOuvert && dansListe && b.offsetParent !== null)) b.focus();
+}
+function navInit() {
+  const b = $("#navBtn"), h = b && b.closest("header"); if (!b || !h) return;
+  b.hidden = false; h.classList.add("nav-repliable"); // onglets repliés seulement une fois le bouton branché
+  b.addEventListener("click", () => navMenu(b.getAttribute("aria-expanded") !== "true"));
+  // Échap : referme d'abord « Outils pro » (gestionnaire de #tabs), sinon le menu, focus rendu au bouton.
+  h.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.defaultPrevented || b.getAttribute("aria-expanded") !== "true" || b.offsetParent === null) return;
+    e.preventDefault(); navMenu(false, true);
+  });
+  // Clic hors de l'en-tête : menu refermé (le focus reste où il est). click plutôt que pointerdown : le menu est dans le flux, le
+  // refermer dès l'appui déplacerait le contenu sous le doigt et ferait manquer la cible visée.
+  document.addEventListener("click", e => { if (e.target.closest && !e.target.closest("header")) navMenu(false); });
+  // Passage en grand écran menu ouvert : refermé (sinon retrouvé ouvert au retour en mobile, Échap capté par un bouton masqué).
+  const mq = window.matchMedia && window.matchMedia("(max-width:900px)");
+  if (mq && mq.addEventListener) mq.addEventListener("change", e => { if (!e.matches) navMenu(false); });
+}
 // L'onglet « Retrouver un DPE » ramène à la liste en cours (sans effacer formulaire ni résultats).
 $("#tabs").addEventListener("click", e => {
   if (e.target.closest("#proMenuBtn")) { proMenu($("#proMenuBtn").getAttribute("aria-expanded") !== "true"); return; }
   const p = e.target.closest("a[data-pro]");
   if (p) { // commune affichée, sinon la dernière consultée
-    e.preventDefault(); proMenu(false);
+    e.preventDefault(); proMenu(false); navMenu(false);
     // Vue Commune affichée : hash remplacé (pas d'entrée d'historique en double, passoires=1 étant aussitôt retiré), vue relancée.
     if (vueOf(location.hash) === "commune") { history.replaceState(null, "", lienPassoires(location.hash)); route(true); }
     else Router.navigate(lienPassoires(Router.lastHash.commune));
@@ -222,8 +261,11 @@ $("#tabs").addEventListener("click", e => {
   }
   const a = e.target.closest("a[data-tab]");
   if (!a) return;
-  proMenu(false);
+  proMenu(false); navMenu(false); // même vue (aucun hashchange) : le menu replié se referme aussi
   const t = a.dataset.tab;
+  // « Retrouver un DPE » depuis la saisie à la main (déjà sur #/dpe, aucune recherche) : pas de hashchange, retour à l'accueil
+  // comme depuis une autre vue (js/accueil.js).
+  if (t === "dpe" && !S.listHash && document.body.dataset.saisie === "1" && typeof accueilRetour === "function") { e.preventDefault(); accueilRetour(); return; }
   const last = t === "dpe" ? S.listHash : Router.lastHash[t];
   if (last) { e.preventDefault(); Router.navigate(last); }
 });
@@ -303,7 +345,9 @@ function ficheMontrerFormulaire() {
   const champ = f.querySelector("#f-loc"); if (champ) champ.focus({ preventScroll:true });
 }
 document.addEventListener("DOMContentLoaded", () => {
-  renderTabs(); route(); piedInit();
+  renderTabs(); route();
+  try { navInit(); } catch (e) { console.error(e); } // menu replié : jamais au prix du routage (page restée masquée)
+  piedInit();
   $(".skip")?.addEventListener("click", skipToContent);
   $("#showForm")?.addEventListener("click", ficheMontrerFormulaire);
 });

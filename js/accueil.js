@@ -8,9 +8,13 @@
 function accueilActif() { return document.body.dataset.accueil === "1"; }
 // on : accueil affiché ; false : formulaire complet, carte et résultats. La carte, mesurée masquée, est recalculée aussitôt
 // (avant tout ajustement aux résultats).
-function accueilAfficher(on) {
+// saisie : formulaire ouvert depuis l'accueil sans recherche lancée (« Saisir les critères à la main », annonce sans localisation) ;
+// body[data-saisie="1"] affiche alors « ← Retour à l'accueil » en tête du formulaire. Tout autre appel (routeur : recherche lancée,
+// autre vue, retour à l'accueil) le retire.
+function accueilAfficher(on, saisie) {
   const avant = accueilActif();
   document.body.dataset.accueil = on ? "1" : "";
+  document.body.dataset.saisie = !on && saisie ? "1" : "";
   if (avant && !on && typeof map !== "undefined" && map) map.invalidateSize();
 }
 // Champ à l'écran puis focus (défilement immédiat : pas d'animation imposée).
@@ -25,7 +29,7 @@ function accueilFocus(el) {
 function accueilRetrouver() {
   const n = fillFromAnnonce();
   if (!n) { accueilFocus($("#annonce")); return; }
-  accueilAfficher(false);
+  accueilAfficher(false, true); // recherche lancée ci-dessous : le routeur retire aussitôt le retour
   // Le bouton masqué perdrait le focus : il passe à « Rechercher » (comme une recherche lancée depuis le formulaire) ; une erreur
   // de saisie le déplace ensuite sur le champ concerné. Le message de lecture ne renvoie plus au bouton disparu.
   $("#go").focus({ preventScroll:true });
@@ -36,13 +40,24 @@ function accueilRetrouver() {
 }
 // « Saisir les critères à la main » : formulaire complet, focus sur la localisation.
 function accueilManuel() {
-  accueilAfficher(false);
+  accueilAfficher(false, true);
   if (typeof parcoursMaj === "function") parcoursMaj();
   accueilFocus($("#f-loc"));
+}
+// « ← Retour à l'accueil » (en tête du formulaire, sans recherche lancée) : retour à l'accueil, focus sur la zone de collage.
+// L'adresse ne change pas (#/dpe sans critère, déjà l'accueil pour le routeur) : ni entrée d'historique, ni rechargement ; la saisie
+// en cours reste dans le formulaire (masqué), retrouvée par « Saisir les critères à la main ».
+function accueilRetour() {
+  if (document.body.dataset.saisie !== "1") return;
+  accueilAfficher(true);
+  if (typeof parcoursMaj === "function") parcoursMaj();
+  window.scrollTo(0, 0);
+  accueilFocus($("#annonce"));
 }
 
 $("#accGo")?.addEventListener("click", accueilRetrouver);
 $("#accManuel")?.addEventListener("click", accueilManuel);
+$("#accRetour")?.addEventListener("click", accueilRetour);
 // Exemple : focus sur « Essayer avec un exemple », qui reste visible dans le formulaire (la carte d'exemple disparaît).
 $("#accExBtn")?.addEventListener("click", () => { const b = $("#example"); b.focus({ preventScroll:true }); b.click(); });
 // Carte « Retrouver le DPE » : ramène à la zone de collage (déjà sur #/dpe : pas de navigation).
