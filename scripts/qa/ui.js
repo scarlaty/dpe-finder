@@ -12,7 +12,9 @@
 // Parcours vérifiés : accueil (sonde de fraîcheur, zone de collage et « Retrouver le DPE », saisie à la main et retour « ← Retour
 // à l'accueil », exemple de résultat, bandeau « J'ai une annonce », menu Outils pro), liens directs sans affichage furtif de
 // l'accueil (réseau lent simulé, état relevé à chaque trame), menu replié « Menu » en 390 px, recherche autour d'une adresse,
-// résultats (bloc « Meilleure correspondance » cohérent avec la ligne, absent sans confiance, en-têtes sur une ligne, cartes en 390 px),
+// résultats (bloc « Meilleure correspondance » cohérent avec la ligne, absent sans confiance, en-têtes sur une ligne, cartes en 390 px
+// avec libellés complets et étoile dans l'ordre de tabulation, aucun défilement horizontal de 768 à 1366 px, recherche suivante en cours
+// puis en échec sans rien de la précédente),
 // fiche et ses 7 onglets (mode simple / détaillé), Estimer (et, en 390 px, sa bascule « Mode détaillé »), Investir à Lille (extrait d'encadrement du site, puis repli sur Loyer
 // Conforme quand l'extrait est absent), Commune (Outils pro → Passoires), comparateur de communes, comparateur de biens, mobile
 // 390 × 844 ; sur chaque page : console sans erreur (hors erreur explicitement attendue), aucune violation de la politique de
@@ -289,7 +291,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
   const srv = await demarrerServeur();
   const base = `http://127.0.0.1:${srv.address().port}/`;
   const browser = await chromium.launch({ headless: !VISIBLE, ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
-  let numero = "", numero2 = "", hashExemple = "";
+  let numero = "", numero2 = "", hashExemple = "", hashAdresse = "";
   try {
     const vues = new Set();
     const ctx = await nouveauContexte(browser, base, { viewport: { width: 1280, height: 900 } }, { vues });
@@ -392,6 +394,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
         "recherche par adresse : pas de bloc « Meilleure correspondance » sans confiance");
       const nums = await page.$$eval("#res tbody tr[data-num]", trs => trs.map(t => t.dataset.num));
       numero = nums[0]; numero2 = nums[1] || "";
+      hashAdresse = new URL(page.url()).hash; // rejouée en « recherche suivante » (7 sexies)
     });
 
     // 2. Fiche : ouverture depuis le tableau, puis chacun des onglets.
@@ -569,9 +572,10 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       verifier(v.num && v.texte.includes(v.num) && v.conso.startsWith("531") && /\b21 kg CO₂\/m²\/an/.test(v.texte) && v.ges.includes("21") && v.texte.includes(v.date),
         "exemple : bloc et ligne du tableau cohérents (n° ADEME, conso, GES, date)", JSON.stringify({ num: v.num, conso: v.conso, ges: v.ges, date: v.date }));
       verifier(/^5 autres DPE écartés/.test(v.ecartes) && /5 autres écartés/.test(v.statut), "exemple : DPE écartés annoncés dans le statut et détaillés dans un bloc", `${v.statut} | ${v.ecartes}`);
-      const entetes = await page.evaluate(() => ({ h: [...document.querySelectorAll("#res thead th")].map(th => Math.round(th.getBoundingClientRect().height)),
+      // En-têtes affichés seulement : à 1280 px (liste d'environ 830 px), tableau allégé sans Construit ni Établi le (css/resultats.css).
+      const entetes = await page.evaluate(() => ({ h: [...document.querySelectorAll("#res thead th")].filter(th => th.offsetParent !== null).map(th => Math.round(th.getBoundingClientRect().height)),
         // Nombre de lignes du libellé visible (texte hors .sr) : bas distincts des fragments de texte ; 1 = une seule ligne
-        lignes: [...document.querySelectorAll("#res thead th")].map(th => {
+        lignes: [...document.querySelectorAll("#res thead th")].filter(th => th.offsetParent !== null).map(th => {
           const bas = new Set(), w = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
           for (let n = w.nextNode(); n; n = w.nextNode()) {
             if (!n.textContent.trim() || n.parentElement.closest(".sr")) continue;
@@ -580,7 +584,7 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
           }
           return bas.size; }),
         defile: document.querySelector(".tbl").scrollWidth - document.querySelector(".tbl").clientWidth,
-        tri: [...document.querySelectorAll("#res th .sortbtn")].map(b => Math.round(b.getBoundingClientRect().height)) }));
+        tri: [...document.querySelectorAll("#res th .sortbtn")].filter(b => b.offsetParent !== null).map(b => Math.round(b.getBoundingClientRect().height)) }));
       verifier(entetes.lignes.every(n => n === 1) && Math.max(...entetes.h) <= 56 && entetes.defile <= 1 && entetes.tri.every(h => h >= 24),
         "tableau : en-têtes sur une ligne, boutons de tri ≥ 24 px, pas de défilement horizontal à 1280 px", JSON.stringify(entetes));
       // Favori depuis le bloc : bouton de la ligne synchronisé (favRefreshButtons), libellé visible mis à jour ; état rétabli ensuite.
@@ -591,7 +595,82 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       verifier(fav.bloc === "true" && fav.ligne === "true" && fav.tx === "Retirer des favoris", "exemple : « Ajouter aux favoris » du bloc coche aussi la ligne", JSON.stringify(fav));
       const est = await page.getAttribute("#verdict a.vrd-estimer", "href");
       verifier(/^#\/estimer\?/.test(est || "") && /surf=32\.5/.test(est) && /etiq=G/.test(est), "exemple : « Estimer le prix de ce bien » ouvre Estimer prérempli (surface, étiquette)", est);
+      // Tableau : pastilles courtes Location / Validité, libellé complet en title et pour les lecteurs d'écran ; pastilles longues des cartes masquées.
+      const pil = await page.evaluate(() => {
+        const td = l => document.querySelector(`#res tbody tr.best td[data-label="${l}"]`);
+        const court = l => td(l).querySelector(".pil-court .bdg"), long = l => td(l).querySelector(".vrd-pil.m");
+        const visible = el => [...el.childNodes].filter(n => !(n.classList && n.classList.contains("sr"))).map(n => n.textContent).join("").trim(); // hors .sr
+        return ["Location", "Validité"].map(l => ({ l, vu: visible(court(l)), title: court(l)?.getAttribute("title") || "", sr: court(l)?.querySelector(".sr")?.textContent || "",
+          long: !!long(l) && long(l).offsetParent === null }));
+      });
+      verifier(pil.every(p => /^(Interdit|Bientôt|Autorisé|Valide|Expiré|\?)$/.test(p.vu) && p.title && p.sr.includes(p.title.split(" — ")[0]) && p.long),
+        "tableau : pastilles Location / Validité courtes, libellé complet en title et pour les lecteurs d'écran", JSON.stringify(pil));
     });
+    // 7 quinquies. Largeurs intermédiaires (formulaire à gauche, colonne des résultats étroite jusqu'à environ 1350 px) : jamais de
+    //              défilement horizontal du tableau ni de la page ; cartes, tableau allégé ou complet selon la largeur de la liste.
+    await parcours("Résultats : largeurs intermédiaires", page, journal, async () => {
+      for (const w of [768, 814, 900, 1024, 1100, 1190, 1280, 1350, 1366]) { // 814, 1190, 1350 : liste d'environ 740 et 900 px (seuils)
+        await page.setViewportSize({ width: w, height: 900 });
+        const m = await attendre(page, w0 => innerWidth === w0, w).then(() => page.evaluate(() => {
+          const t = document.querySelector(".tbl:has(> #res)"), vis = s => [...document.querySelectorAll(s)].filter(e => e.offsetParent !== null).length;
+          return { tbl: t.scrollWidth - t.clientWidth, page: document.documentElement.scrollWidth - document.documentElement.clientWidth, liste: t.clientWidth,
+            mode: getComputedStyle(document.querySelector("#res tbody tr")).display, th: vis("#res thead th"), tri: document.querySelector(".sortbar").offsetParent !== null };
+        }));
+        const attendu = m.liste < 740 ? "flex" : "table-row";
+        verifier(m.tbl <= 1 && m.page <= 1 && m.mode === attendu && (m.mode === "flex" || m.th === (m.liste < 900 ? 10 : 12)) && m.tri === m.liste < 900,
+          `${w} px : liste de ${m.liste} px sans défilement horizontal (${m.mode === "flex" ? "cartes" : m.th === 12 ? "tableau complet" : "tableau allégé, menu « Trier par »"})`, JSON.stringify(m));
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+    });
+    // 7 sexies. Recherche suivante : pendant la requête, rien de la recherche précédente n'est présenté comme son résultat (bloc
+    //           « Meilleure correspondance », DPE écartés, export masqués ; tableau estompé, aria-busy) ; en échec, la liste est vidée.
+    await parcours("Recherche suivante : en cours puis échec", page, journal, async () => {
+      if (!hashAdresse || !hashExemple) throw new Error("recherches de référence absentes : parcours non testé");
+      verifier(await page.isVisible("#verdict") && await page.isVisible("#resEcartes"), "exemple affiché avant la recherche suivante (bloc, DPE écartés)");
+      let lacher, mode = "retenir";
+      const verrou = new Promise(r => { lacher = r; });
+      const ademe = /^https:\/\/data\.ademe\.fr\//;
+      await page.route(ademe, async route => {
+        if (mode === "echec") return route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, contentType: "text/plain", body: "" });
+        await verrou; return route.fallback(); // réponse enregistrée (route du contexte), une fois l'état « en cours » relevé
+      });
+      try {
+        await page.evaluate(h => { location.hash = h; }, hashAdresse);
+        await attendre(page, () => /en cours/.test(document.getElementById("status").textContent));
+        await attendre(page, () => Number(getComputedStyle(document.getElementById("res")).opacity) < 1, undefined, 2000).catch(() => {}); // fondu de 0,2 s
+        const enCours = await page.evaluate(() => ({ verdict: !document.getElementById("verdict").hidden, ecartes: !document.getElementById("resEcartes").hidden,
+          resBar: !document.getElementById("resBar").hidden, busy: document.getElementById("res").getAttribute("aria-busy"), estompe: Number(getComputedStyle(document.getElementById("res")).opacity) < 1,
+          best: [...document.querySelectorAll("#res .bdg.best")].some(b => b.offsetParent !== null), statut: document.getElementById("status").textContent }));
+        verifier(!enCours.verdict && !enCours.ecartes && !enCours.resBar && !enCours.best && enCours.busy === "true" && enCours.estompe,
+          "recherche en cours : bloc, DPE écartés, export et pastille « Meilleure correspondance » de la précédente masqués, tableau estompé (aria-busy)", JSON.stringify(enCours));
+        // Recherche abandonnée (retour arrière vers la liste chargée, js/router.js) : la liste précédente revient entière.
+        await page.evaluate(() => history.back());
+        await attendre(page, () => !document.getElementById("res").hasAttribute("aria-busy") && !document.getElementById("verdict").hidden);
+        const retour = await page.evaluate(() => ({ ecartes: !document.getElementById("resEcartes").hidden, resBar: !document.getElementById("resBar").hidden,
+          estompe: document.getElementById("res").classList.contains("attente"), statut: document.getElementById("status").textContent }));
+        verifier(retour.ecartes && retour.resBar && !retour.estompe && /écartés/.test(retour.statut), "recherche abandonnée : liste précédente rétablie (bloc, DPE écartés, export)", JSON.stringify(retour));
+        lacher(); // la réponse périmée arrive : ignorée (jeton)
+        await page.evaluate(h => { location.hash = h; }, hashAdresse);
+        // Recherche par adresse : sans meilleure correspondance, donc sans bloc (le bloc affiché est encore celui de l'exemple)
+        await attendre(page, () => !document.getElementById("res").hasAttribute("aria-busy") && document.getElementById("verdict").hidden
+          && document.querySelectorAll("#res tbody tr[data-num]").length > 1);
+        const apres = await page.evaluate(() => ({ verdict: !document.getElementById("verdict").hidden, estompe: document.getElementById("res").classList.contains("attente"),
+          resBar: !document.getElementById("resBar").hidden }));
+        verifier(!apres.verdict && !apres.estompe && apres.resBar, "nouveaux résultats : tableau rétabli, pas de bloc sans meilleure correspondance", JSON.stringify(apres));
+        // Échec de la recherche suivante (API indisponible) : ni bloc, ni lignes de la recherche précédente sous le message d'erreur.
+        mode = "echec";
+        await page.evaluate(h => { location.hash = h; }, hashExemple);
+        await attendre(page, () => /^Erreur/.test(document.getElementById("status").textContent));
+        const echec = await page.evaluate(() => ({ verdict: !document.getElementById("verdict").hidden, ecartes: !document.getElementById("resEcartes").hidden,
+          table: !document.getElementById("res").hidden, lignes: document.querySelectorAll("#res tbody tr").length, busy: document.getElementById("res").hasAttribute("aria-busy"),
+          reessayer: [...document.querySelectorAll("#actions button")].some(b => b.textContent === "Réessayer"), statut: document.getElementById("status").textContent }));
+        verifier(!echec.verdict && !echec.ecartes && !echec.table && !echec.lignes && !echec.busy && echec.reessayer,
+          "recherche en échec : liste précédente retirée, message d'erreur et « Réessayer »", JSON.stringify(echec));
+      } finally { lacher(); await page.unroute(ademe); }
+      await page.click("#actions button");
+      await attendre(page, () => !document.getElementById("verdict").hidden && document.querySelectorAll("#res tbody tr[data-num]").length > 0);
+      verifier(await page.isVisible("#resEcartes"), "« Réessayer » : exemple rechargé (bloc et DPE écartés)");
+    }, { tolerer: [/503/] });
     await finContexte("bureau", page, journal);
     await ctx.close();
 
@@ -657,6 +736,29 @@ const texte = (page, sel) => page.$eval(sel, el => el.innerText.replace(/\s+/g, 
       verifier(res.deb <= 1, "mobile : résultats sans défilement horizontal", `${res.deb} px de trop : ${await pm.evaluate(debordants)}`);
       verifier(res.entete === "none" && res.carte === "flex" && res.carre >= 56 && res.verdict, "mobile : résultats en cartes (grande classe énergie), bloc « Meilleure correspondance » affiché", JSON.stringify(res));
       verifier(!res.petits.length, "mobile : actions des résultats et du bloc d'au moins 44 × 44 px", JSON.stringify(res.petits));
+      // Carte : ordre de tabulation (balisage) = ordre visuel (WCAG 2.4.3, 1.3.2) : l'étoile vient après les données, avant les liens
+      // sur la même rangée ; chaque élément focalisable est plus bas, ou sur la même rangée et plus à droite, que le précédent.
+      const ordre = await pm.evaluate(() => {
+        const tr = document.querySelector("#res tbody tr.best") || document.querySelector("#res tbody tr[data-num]");
+        const pos = e => { const r = e.getBoundingClientRect(); return { t: (e.getAttribute("aria-label") || e.textContent).trim().slice(0, 18), x: Math.round(r.left), y: Math.round(r.top) }; };
+        const foc = [...tr.querySelectorAll("a, button")].filter(e => e.offsetParent !== null).map(pos);
+        const donnees = Math.max(...[...tr.querySelectorAll("td:not([data-label='Favori']):not([data-label='Liens'])")].map(td => td.getBoundingClientRect().bottom));
+        const etoile = tr.querySelector("button[data-fav]").getBoundingClientRect();
+        return { foc, apresDonnees: etoile.top >= donnees, premier: !!foc[0] && /favori/.test(foc[0].t),
+          croissant: foc.every((f, i) => !i || f.y > foc[i - 1].y + 2 || (Math.abs(f.y - foc[i - 1].y) <= 2 && f.x > foc[i - 1].x)) };
+      });
+      verifier(ordre.premier && ordre.apresDonnees && ordre.croissant, "mobile : étoile des favoris à sa place dans l'ordre de tabulation (après les données, avant les liens)", JSON.stringify(ordre));
+      // Cartes : Location et Validité au libellé complet visible (celui du bloc), pastille courte masquée, sans débordement à 390 px.
+      const lib = await pm.evaluate(() => {
+        const tr = document.querySelector("#res tbody tr.best"), carte = tr.getBoundingClientRect();
+        const td = l => tr.querySelector(`td[data-label="${l}"]`);
+        const bloc = [...document.querySelectorAll("#verdict .vrd-pil")].map(p => p.textContent.trim());
+        return ["Location", "Validité"].map(l => { const p = td(l).querySelector(".vrd-pil.m"), r = p.getBoundingClientRect();
+          return { l, vu: td(l).innerText.replace(/\s+/g, " ").trim(), court: td(l).querySelector(".pil-court").offsetParent !== null, bloc: bloc.includes(p.textContent.trim()),
+            dedans: r.left >= carte.left && r.right <= carte.right + 0.5 }; });
+      });
+      verifier(lib.every(x => !x.court && x.bloc && x.dedans) && /^Location interdite depuis 2025$/.test(lib[0].vu) && /^Valide jusqu'au \d\d\/\d\d\/\d{4}$/.test(lib[1].vu),
+        "mobile : cartes avec libellés complets « Location interdite depuis 2025 », « Valide jusqu'au … » (ceux du bloc), dans la largeur", JSON.stringify(lib));
       if (!numero) throw new Error("aucun numéro de DPE (recherche en échec)");
       await pm.goto(base + "index.html#/bien/" + encodeURIComponent(numero));
       await attendre(pm, () => !document.getElementById("detail").hidden && document.getElementById("dTitle").textContent.trim() !== "");

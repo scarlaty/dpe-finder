@@ -52,8 +52,24 @@
 .vrd-info strong { color:var(--ink); }
 .vrd-info span { display:block; }
 
+/* --- Liste des résultats : conteneur de requêtes de taille (.res-liste, index.html). La colonne des résultats n'a pas la largeur de
+   l'écran (formulaire à sa gauche au-delà de 900 px : environ 570 px de liste à 1024 px, 830 px à 1280 px) ; la mise en page suit donc
+   la largeur de la liste : tableau complet dès 900 px (12 colonnes : environ 880 px), tableau allégé de 740 à 899 px, cartes en
+   dessous. Impression : toujours le tableau complet (requêtes réservées à l'écran). --- */
+/* inline-size : confinement de taille et de style (compteurs). Navigateurs sans requêtes de conteneur (Safari < 16, Firefox < 110) :
+   tableau complet, défilant dans .tbl (cible Baseline 2023, comme :has déjà utilisé). */
+.res-liste { container:resliste / inline-size; }
+
 /* --- Tableau des résultats, grand écran : en-têtes sur une ligne, lignes aérées --- */
-#res .m, #res .lien.m, #res .mini-echelle { display:none; } /* éléments des cartes mobiles */
+#res .m, #res .lien.m, #res .mini-echelle { display:none; } /* éléments des cartes */
+/* Recherche en cours (srchAttente, js/search.js) : tableau de la recherche précédente estompé, marqué aria-busy, jusqu'aux nouveaux résultats. */
+#res { transition:opacity .2s; }
+#res.attente { opacity:.6; } /* texte encore lisible : la liste reste utilisable (ouvrir une fiche abandonne la recherche) */
+/* Aucune mention « Meilleure correspondance » de la recherche précédente pendant l'attente (pastille retirée, ligne neutre). */
+#res.attente .bdg.best { display:none; }
+#res.attente tr.best td, #res.attente tr.best:hover td { background:none; }
+#res.attente tr.best { border-color:var(--line); box-shadow:none; } /* cartes */
+@media print { #res.attente { opacity:1; } }
 #res th { padding:8px 6px 8px 5px; font-size:13px; white-space:nowrap; vertical-align:bottom; border-bottom:2px solid var(--line); }
 #res td { padding:12px 5px; }
 #res .sortbtn { position:relative; display:inline-flex; align-items:center; min-height:32px; white-space:nowrap; font-size:13px; }
@@ -83,7 +99,7 @@
   #res .favbtn { min-width:44px; min-height:44px; }
 }
 
-/* --- Mobile : chaque ligne devient une carte (même balisage, réordonné) --- */
+/* --- Mobile : bloc « Meilleure correspondance » et DPE écartés (la liste suit sa propre largeur, ci-dessous) --- */
 @media screen and (max-width:700px) {
   .vrd-tete, .vrd-corps { padding:16px; }
   .vrd-conf { order:-1; }
@@ -95,34 +111,51 @@
   .vrd-estimer { min-height:52px; font-size:17px; }
   #verdict .vrd-sec { width:100%; }
   .vrd-info { padding:12px 14px; }
+}
 
+@media screen {
+/* Tableau allégé (liste de 740 à 899 px) : Construit et Établi le retirés (dans la fiche, le bloc et les cartes) ; le menu « Trier par »
+   s'affiche pour trier aussi sur ces colonnes. */
+@container resliste (max-width:899px) {
+  .sortbar:not([hidden]) { display:block; }
+  #res th[data-k="an"], #res th[data-k="date"], #res td[data-label="Construit"], #res td[data-label="Établi le"] { display:none; }
+}
+@container resliste (min-width:740px) and (max-width:899px) { .sortbar select { width:auto; min-width:220px; } } /* au-dessus du tableau : pas sur toute la largeur */
+/* Cartes (liste de moins de 740 px : mobile, tablette, colonne étroite) : chaque ligne devient une carte (même balisage, réordonné),
+   en grille de deux colonnes dès que la place le permet. */
+@container resliste (max-width:739px) {
   .tbl:has(> #res) { overflow-x:visible; } /* seul le tableau des résultats devient cartes ; les autres .tbl défilent en interne */
-  #res, #res tbody { display:block; width:100%; }
+  #res { display:block; width:100%; }
+  #res[hidden] { display:none; }
+  #res tbody { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap:12px; }
   #res thead { display:none; }
-  #res tr { display:flex; flex-wrap:wrap; align-items:flex-start; gap:10px 12px; margin-bottom:12px; padding:14px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius-card); }
+  #res tr { display:flex; flex-wrap:wrap; align-items:flex-start; align-content:flex-start; gap:10px 12px; min-width:0; padding:14px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius-card); }
   #res tr.best { border-color:var(--ok); box-shadow:0 0 0 1px var(--ok); }
   #res td { display:block; min-width:0; padding:0; border:0; text-align:left; }
   #res tbody tr:hover td, #res tr.best td, #res tr.best:hover td, #res tr.sel td { background:none; }
   #res tr.sel { background:var(--accent-soft); }
   #res .m { display:inline; }
-  #res .lien.m { display:inline-flex; }
-  /* Ordre de la carte : confiance, adresse, classe + consommation, location et validité, grille GES / établi / construit / surface, actions. */
+  #res .lien.m, #res .vrd-pil.m { display:inline-flex; }
+  #res .pil-court { display:none; } /* pastille courte du tableau : remplacée par le libellé complet (vrdPilLoc, vrdPilVal) */
+  /* Ordre de la carte : confiance, adresse, classe + consommation, location et validité, grille GES / établi / construit / surface,
+     puis favori et liens. L'étoile suit les données comme dans le balisage : ordre visuel = ordre de tabulation (WCAG 2.4.3). */
   #res td[data-label="Confiance"] { order:1; flex:1 1 0; align-self:center; }
   #res td[data-label="Adresse"] { order:2; flex:1 0 100%; font-weight:700; }
   #res td[data-label="Adresse"] .hint { font-weight:400; }
   #res td[data-label="DPE / GES"] { order:3; flex:none; }
   #res td[data-label="Conso"] { order:4; flex:1 1 calc(100% - 76px); align-self:center; } /* occupe le reste de la ligne : pastilles dessous */
-  #res td[data-label="Location"] { order:5; flex:none; }
-  #res td[data-label="Validité"] { order:6; flex:1 0 auto; }
+  #res td[data-label="Location"] { order:5; flex:0 1 auto; }
+  #res td[data-label="Validité"] { order:6; flex:0 1 auto; }
   #res td[data-label="GES"] { order:7; }
   #res td[data-label="Établi le"] { order:8; }
   #res td[data-label="Construit"] { order:9; }
   #res td[data-label="Surface"] { order:10; }
-  #res td[data-label="GES"], #res td[data-label="Établi le"], #res td[data-label="Construit"], #res td[data-label="Surface"] { flex:1 1 calc(50% - 6px); font-weight:700; }
+  #res td[data-label="GES"], #res td[data-label="Établi le"], #res td[data-label="Construit"], #res td[data-label="Surface"] { display:block; flex:1 1 calc(50% - 6px); font-weight:700; }
   #res td[data-label="GES"]::before, #res td[data-label="Établi le"]::before, #res td[data-label="Construit"]::before, #res td[data-label="Surface"]::before {
     content:attr(data-label); display:block; font-size:14px; font-weight:600; color:var(--muted-2); }
-  #res td[data-label="Favori"] { order:1; flex:none; margin:-4px -4px 0 0; } /* en haut à droite de la carte, en face de la confiance */
-  #res td[data-label="Liens"] { order:12; flex:1 0 100%; padding-top:12px; border-top:1px solid var(--line-soft); }
+  /* Rangée d'actions séparée par un filet : étoile puis liens (le filet des liens recouvre l'espace entre les deux cellules). */
+  #res td[data-label="Favori"] { order:11; flex:none; padding-top:12px; border-top:1px solid var(--line-soft); }
+  #res td[data-label="Liens"] { order:12; flex:1 1 0; margin-left:-12px; padding:12px 0 0 12px; border-top:1px solid var(--line-soft); }
   #res td .bdg { font-size:14px; padding:4px 12px; border-radius:6px; }
   /* Classe énergie en grand carré ; la classe GES passe dans la cellule GES (.ges-cl), la consommation à côté avec sa mini-échelle. */
   #res .dpe-e .lbl { display:flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:10px; font-size:34px; }
@@ -138,8 +171,9 @@
   #res .lien { flex:1 1 auto; justify-content:center; min-height:48px; padding:0 10px; font-size:15px; color:var(--ink); border-width:1.5px; border-radius:var(--radius); }
   #res .lien-fiche { color:var(--accent); border-color:var(--accent); }
 }
+}
 
-@media (prefers-reduced-motion:reduce) { #res tbody tr { transition:none; } }
+@media (prefers-reduced-motion:reduce) { #res, #res tbody tr { transition:none; } }
 
 /* --- Impression : liste des résultats (la fiche a ses propres règles, css/app.css) --- */
 @media print {
